@@ -3,7 +3,7 @@
        "Tag" dropdown beside the brand selector and language toggle: All tags | one campaign tag.
        A presentation filter, never a permission input. Its border wears the view's applicability
        (tagScope.mjs::TAG_APPLICABILITY): blue applies, orange partly applies, grey not
-       applicable; off All a text note beside it names the tag (colour is never the only signal).
+       applicable; off All the hover title says what is filtered (no text beside the dropdown).
        Hidden without a campaign read permission, and with no tags under All. -->
   <div v-if="shown" class="tag-selector" :class="`tag-app-${applicability.state}`" data-cy="tag-selector"
     :title="noteText || $t('tags.selector')">
@@ -12,7 +12,6 @@
       <option value="">{{ $t('tags.all') }}</option>
       <option v-for="t in values" :key="t" :value="t">{{ t }}</option>
     </b-select>
-    <span v-if="noteText" class="tag-note is-size-7 has-text-grey" data-cy="tag-note">{{ noteText }}</span>
   </div>
 </template>
 
@@ -69,12 +68,5 @@ export default Vue.extend({
 .tag-selector {
   display: inline-flex;
   align-items: center;
-  .tag-note {
-    margin-left: 0.5rem;
-    max-width: 18rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 </style>

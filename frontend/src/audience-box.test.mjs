@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  audienceBox, cloneAttribs, hasEnSplit, enSplit, foldSilentSkip, foldSmartSending, silentSkipOf, skipSplitOf,
+  audienceBox, cloneAttribs, hasEnSplit, enSplit, foldSilentSkip, foldSmartSending, silentSkipOf, skipRowsOf, skipSplitOf,
   smartSendingOf, toSendOf,
 } from './audience-box.mjs'; // eslint-disable-line import/extensions
 
@@ -214,7 +214,7 @@ test('60-day opens: the switch reads the top-level field; the fold owns silent_s
 // erinos.476 hid Smart Sending: its row and the 60-day row were each `position: absolute` at the same
 // measured top, so the second painted over the first. Both rows must render, in order, inside ONE
 // positioned stack, and a row must never be positioned itself.
-test('both switches render: Smart Sending first, 60-day engaged directly under it, in one stack', () => {
+test('the switch rows render: Smart Sending, Unengaged 60d, then Purchased, in one stack', () => {
   const view = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
   const open = view.indexOf('class="audience-switches"');
   assert.ok(open > 0, 'the stack exists');
@@ -224,16 +224,22 @@ test('both switches render: Smart Sending first, 60-day engaged directly under i
   assert.match(stack.slice(0, stack.indexOf('>')), /:style="audienceBoxStyle"/);
   const smart = stack.indexOf('data-cy="btn-smart-sending"');
   const silent = stack.indexOf('data-cy="btn-silent-skip"');
-  assert.ok(smart > 0 && silent > smart, 'Smart Sending first, the 60-day row after it, both in the stack');
-  // Exactly two rows, and neither carries the measured (positioning) style.
+  const bought = stack.indexOf('data-cy="row-purchased"');
+  assert.ok(smart > 0 && silent > smart && bought > silent, 'Smart Sending, Unengaged 60d, Purchased -- all in the stack');
+  // Exactly three rows, and none carries the measured (positioning) style.
   const rows = stack.match(/<div[^>]*class="audience-switch"[^>]*>/g) || [];
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   rows.forEach((r) => assert.doesNotMatch(r, /audienceBoxStyle/));
   assert.match(rows[0], /btn-smart-sending/);
   assert.doesNotMatch(rows[0], /v-if/, 'Smart Sending shows whenever the stack does');
   assert.match(rows[1], /btn-silent-skip/);
+  assert.match(rows[2], /v-if="showPurchasedRow"/, 'Purchased only where it applies');
   // No switch row exists outside the stack.
-  assert.equal((view.match(/class="audience-switch"/g) || []).length, 2);
+  assert.equal((view.match(/class="audience-switch"/g) || []).length, 3);
+  // User 2026-11-29: every row ends in its count; the Purchased row has no switch.
+  const purchasedRow = stack.slice(bought, stack.indexOf('</div>', bought));
+  assert.doesNotMatch(purchasedRow, /<b-switch/, 'Purchased is not a switch');
+  ['smart', 'silent', 'purchased'].forEach((k) => assert.match(stack, new RegExp(`data-cy="skip-count-${k}"`)));
 
   // The stylesheet: the stack is the positioned element; a row is never absolute.
   const css = readFileSync(new URL('./assets/style.scss', import.meta.url), 'utf8');
@@ -245,15 +251,22 @@ test('both switches render: Smart Sending first, 60-day engaged directly under i
   assert.match(block('.audience-switches'), /position: absolute/);
   assert.match(block('.audience-switches'), /flex-direction: column/);
   assert.doesNotMatch(block('.audience-switch'), /position:/);
+  // Three columns, the count column a fixed width so the switches line up.
+  assert.match(block('.audience-switch'), /display: grid;/);
+  assert.match(block('.audience-switch'), /grid-template-columns: minmax\(0, 1fr\) auto 2\.75rem;/);
 });
 
-// User 2026-11-26: a blue spinner right after the 60-day label while its live preview is in flight.
-test('the 60-day row shows a spinner after its label while the preview loads', () => {
+// User 2026-11-26: a blue spinner while the Unengaged 60d live preview is in flight -- since
+// 2026-11-29 in the row's count column, after the switch, where the number will show.
+test('the Unengaged 60d row shows a spinner in its count column while the preview loads', () => {
   const view = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
-  const row = view.slice(view.indexOf('data-cy="btn-silent-skip"'), view.indexOf('</div>', view.indexOf('data-cy="btn-silent-skip"')));
+  const at = view.indexOf('data-cy="btn-silent-skip"');
+  const row = view.slice(at, view.indexOf('data-cy="row-purchased"', at));
   const label = row.indexOf("$t('campaigns.silentSkip')");
+  const sw = row.indexOf('<b-switch');
+  const count = row.indexOf('data-cy="skip-count-silent"');
   const spin = row.indexOf('data-cy="silent-skip-loading"');
-  assert.ok(label > 0 && spin > label && spin < row.indexOf('<b-switch'), 'label, spinner, switch -- in that order');
+  assert.ok(label > 0 && sw > label && count > sw && spin > count, 'label, switch, then the spinner inside the count');
   assert.match(row, /v-if="silentPreviewLoading && silentPreviewKey"/);
   // The flag is raised when the watcher starts a request (Stage 4 F1) ...
   assert.match(view, /this\.silentPreview = null;\s*this\.silentPreviewLoading = true;/);
@@ -261,11 +274,48 @@ test('the 60-day row shows a spinner after its label while the preview loads', (
   assert.match(view, /\.catch\(\(\) => \{\}\)\.finally\(\(\) => \{\s*if \(this\.silentPreviewFor === key\) \{\s*this\.silentPreviewLoading = false;/);
 });
 
-test('the 60-day switch is labelled "60-day engaged" everywhere it is shown', () => {
+// User 2026-11-29: "60-day engaged" read as skipping the engaged; the switch is "Unengaged 60d".
+test('the 60-day switch is labelled "Unengaged 60d" everywhere it is shown', () => {
   const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
-  assert.equal(en['campaigns.silentSkip'], '60-day engaged');
-  assert.equal(en['analytics.matrix.skippedSilent'], '60-day engaged');
-  Object.entries(en).forEach(([k, v]) => assert.doesNotMatch(String(v), /60-day opens/i, k));
+  assert.equal(en['campaigns.silentSkip'], 'Unengaged 60d');
+  assert.equal(en['analytics.matrix.skippedSilent'], 'Unengaged 60d');
+  assert.equal(en['campaigns.purchasedSkip'], 'Purchased');
+  Object.entries(en).forEach(([k, v]) => assert.doesNotMatch(String(v), /60-day (opens|engaged)/i, k));
+});
+
+// User 2026-11-29 -- the switch rows' counts: each row's share of the badge, '—' (null) while off or
+// unsaved, Purchased only where it applies, and none once started.
+test('skipRowsOf: the rows add up to the badge, null while off or unsaved', () => {
+  // Served: the TOTAL 66 = 6 Smart Sending + 20 purchased + 40 silent, every switch stored on.
+  const c = {
+    id: 9, status: 'draft', evergreen: false, audience: 1000, audienceSkipped: 66, audiencePurchasedSkipped: 20, audienceSilentSkipped: 40, silentSkip: true,
+  };
+  const all = {
+    smartOn: true, silent: { on: true, count: null }, purchased: null, purchasedApplies: true,
+  };
+  const r = skipRowsOf(c, all);
+  assert.deepEqual(r, { smart: 6, silent: 40, purchased: 20 });
+  assert.equal(r.smart + r.silent + r.purchased, audienceBox(c, true, all.silent, null).skipped, 'the rows add up to the badge');
+  // Off on the form: '—', and the badge loses that share.
+  const off = skipRowsOf(c, { ...all, smartOn: false, silent: { on: false, count: null } });
+  assert.deepEqual(off, { smart: null, silent: null, purchased: 20 });
+  assert.equal(audienceBox(c, false, { on: false, count: null }, null).skipped, 20);
+  // Purchased does not apply: null (the row is hidden).
+  assert.equal(skipRowsOf(c, { ...all, purchasedApplies: false }).purchased, null);
+  // Smart Sending switched on over a stored off: not counted until saved.
+  const storedOff = { ...c, smartSending: false, audienceSkipped: 60 };
+  assert.equal(skipRowsOf(storedOff, all).smart, null);
+  // Unengaged 60d switched on over a stored off: null while the preview loads, its count after.
+  const quiet = {
+    ...c, silentSkip: false, audienceSkipped: 26, audienceSilentSkipped: 0,
+  };
+  assert.equal(skipRowsOf(quiet, { ...all, silent: { on: true, count: 0 }, silentLoading: true }).silent, null);
+  assert.equal(skipRowsOf(quiet, { ...all, silent: { on: true, count: 33 } }).silent, 33);
+  // No counts once started, for an evergreen, or without an audience.
+  assert.equal(skipRowsOf({ ...c, status: 'running' }, all), null);
+  assert.equal(skipRowsOf({ ...c, evergreen: true }, all), null);
+  assert.equal(skipRowsOf({ ...c, audience: null }, all), null);
+  assert.equal(skipRowsOf(null, all), null);
 });
 
 // --- integrations PROMO-SERIES-SPEC T14 (I6, I14) ---
@@ -309,6 +359,6 @@ test('promo series: the Promo series group sits in the Campaign tab form flow, n
   assert.ok(group < view.indexOf('</form>'), 'inside the Campaign form');
   const tag = view.slice(view.lastIndexOf('<', group), view.indexOf('>', group));
   assert.doesNotMatch(tag, /audienceBoxStyle/, 'not positioned at the measured top');
-  // Still exactly the two switch rows in the stack.
-  assert.equal((view.match(/class="audience-switch"/g) || []).length, 2);
+  // Still exactly the three switch rows in the stack.
+  assert.equal((view.match(/class="audience-switch"/g) || []).length, 3);
 });

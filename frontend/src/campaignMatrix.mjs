@@ -47,7 +47,7 @@ export const GAP_FIELDS = Object.freeze(['gmail_open', 'yahoo_open', 'gmail_gap'
 
 // Integrations SIXTY-DAY-OPENS-SPEC D5 -- Skipped by reason (the server's three counts, which sum to
 // skipped): the sub-columns the Skipped header's glyph expands, in this order.
-// Integrations PROMO-SERIES-SPEC D5 -- a fourth reason, Purchased, after 60-day engaged.
+// Integrations PROMO-SERIES-SPEC D5 -- a fourth reason, Purchased, after Unengaged 60d.
 export const REASON_FIELDS = Object.freeze(['skipped_lookback', 'skipped_lookahead', 'skipped_silent', 'skipped_purchased']);
 
 // Integrations PROMO-SERIES-SPEC D7 -- the Code and Step columns after Campaign.

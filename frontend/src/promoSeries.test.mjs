@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyStepChange, codeProblem, foldPromo, parseTags, pickerLabel, previewKey, previewQuery, promoCells,
-  promoEditable, promoFormOf, promoNotes, purchasedArg, samePromo, settleForFold, silentDefaultOnStep, silentSkipForFold, tagProblem,
+  promoEditable, promoFormOf, promoNotes, promoSkipApplies, purchasedArg, samePromo, settleForFold, silentDefaultOnStep, silentSkipForFold, tagProblem,
 } from './promoSeries.mjs'; // eslint-disable-line import/extensions
 
 test('the tag parser mirrors D1 for display: trim, drop empties, case-insensitive dedupe, the shape rules', () => {
@@ -101,7 +101,7 @@ test('Stage 4 V3: emptying the Code resets the Step as picking blank does -- a n
   };
   form = { ...form, promoCode: 'BFCM-D3' };
   form = { ...form, ...applyStepChange(form, 2, ctx) };
-  assert.deepEqual([form.promoStep, form.silentSkip], [2, true], 'step 2 turns 60-day engaged on');
+  assert.deepEqual([form.promoStep, form.silentSkip], [2, true], 'step 2 turns Unengaged 60d on');
   assert.deepEqual(settleForFold(form, ctx), { promoStep: 2, silentSkip: true }, 'with a Code the fold reads the form');
   // Saved with the Code emptied: the fold reads a blank Step and its default (off).
   form = { ...form, promoCode: '' };
@@ -158,6 +158,16 @@ test('the preview key: a saved not-finished broadcast with a Code and valid tags
   assert.equal(previewKey(c, { ...form, promoTagsText: '' }, true), null);
   assert.equal(previewKey(c, { ...form, promoTagsText: 'a*' }, true), null, 'a malformed tag');
   assert.equal(previewKey(c, { ...form, promoCode: '' }, true), null);
+});
+
+// User 2026-11-29 -- the campaign page's Purchased row shows only on a step 2 or 3 with a Code and tags.
+test('promoSkipApplies: step 2 or 3, a Code and at least one valid tag', () => {
+  assert.equal(promoSkipApplies({ promoCode: 'C', promoStep: 2, promoTagsText: 'x-1' }), true);
+  assert.equal(promoSkipApplies({ promoCode: 'C', promoStep: '3', promoTagsText: 'x-1' }), true);
+  assert.equal(promoSkipApplies({ promoCode: 'C', promoStep: 1, promoTagsText: 'x-1' }), false);
+  assert.equal(promoSkipApplies({ promoCode: 'C', promoStep: '', promoTagsText: 'x-1' }), false);
+  assert.equal(promoSkipApplies({ promoCode: '', promoStep: 2, promoTagsText: 'x-1' }), false);
+  assert.equal(promoSkipApplies({ promoCode: 'C', promoStep: 2, promoTagsText: '' }), false);
 });
 
 test('the notes and the editable rule', () => {

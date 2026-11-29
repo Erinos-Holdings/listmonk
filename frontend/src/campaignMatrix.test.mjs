@@ -931,7 +931,7 @@ test('matrix views wiring', () => {
 // --- integrations SIXTY-DAY-OPENS-SPEC D5 (frontend tests) ---
 
 // PROMO-SERIES-SPEC T14: collapsed, the Skipped section is one column (as before); expanded adds
-// exactly FOUR reasons -- Purchased after 60-day engaged.
+// exactly FOUR reasons -- Purchased after Unengaged 60d.
 test('SIXTY-DAY-OPENS D5 / PROMO-SERIES T14: collapsed columns are today\'s; expanded adds exactly the four reasons right of Skipped', () => {
   const today = ['status', 'date', 'brand', 'name', 'lang', 'promo_step', 'promo_code', 'sent', 'skipped'];
   assert.deepEqual(leftColumns(true, true).map((c) => c.field), today);

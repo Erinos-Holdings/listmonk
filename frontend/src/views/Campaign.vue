@@ -154,10 +154,13 @@
            non-evergreen regular campaign only, editable while canEdit (a scheduled launch can still be
            switched; a paused one applies from the re-claim). The description is the hover on the
            label. Folded into attribs.smart_sending (foldAttribs). -->
-      <!-- ONE positioned stack holds every switch row, in order (Smart Sending first, 60-day engaged
-           directly under it). The rows themselves are in the stack's flow: two rows each positioned
-           at the measured top painted over one another (erinos.476 hid Smart Sending under the
-           60-day row). Pinned by audience-box.test.mjs. -->
+      <!-- ONE positioned stack holds every switch row, in order (Smart Sending first, Unengaged 60d
+           directly under it, then Purchased when it applies). The rows themselves are in the stack's
+           flow: two rows each positioned at the measured top painted over one another (erinos.476 hid
+           Smart Sending under the 60-day row). Pinned by audience-box.test.mjs.
+           User 2026-11-29: each row is three columns -- label, switch, and the row's share of the red
+           badge right-aligned under it (audience-box.mjs skipRowsOf; '—' while off or unsaved; no
+           count once the campaign has started). -->
       <div v-if="showSmartSending" class="audience-switches" :style="audienceBoxStyle" data-cy="audience-switches">
         <div class="audience-switch" data-cy="btn-smart-sending">
           <b-tooltip :label="$t('campaigns.smartSendingHelp')" type="is-dark" multilined position="is-left"
@@ -165,8 +168,9 @@
             <span class="audience-switch-label" tabindex="0">{{ $t('campaigns.smartSending') }}</span>
           </b-tooltip>
           <b-switch v-model="form.smartSending" size="is-small" type="is-success" :disabled="!canEdit" />
+          <span class="audience-switch-count" data-cy="skip-count-smart">{{ skipRowText('smart') }}</span>
         </div>
-        <!-- Fork (60-day engaged, integrations SIXTY-DAY-OPENS-SPEC D4) -- directly under Smart
+        <!-- Fork (Unengaged 60d, integrations SIXTY-DAY-OPENS-SPEC D4) -- directly under Smart
              Sending, the same visibility. Off by default. Editable while draft or paused only: on a
              scheduled campaign it is disabled (the review gate refuses a save that changes a scheduled
              campaign's hash, and this key is hashed) and the hover says to unschedule. Turning it on
@@ -177,14 +181,27 @@
             type="is-dark" multilined position="is-left" append-to-body>
             <span class="audience-switch-label" tabindex="0">{{ $t('campaigns.silentSkip') }}</span>
           </b-tooltip>
-          <!-- User 2026-11-26: the live preview takes seconds, so a blue spinner right after the label
-               says the count is still coming (silentPreviewLoading). -->
-          <span v-if="silentPreviewLoading && silentPreviewKey" class="audience-switch-spinner" data-cy="silent-skip-loading"
-            aria-hidden="true" />
           <!-- Promo series (PROMO-SERIES-SPEC D6): a user click marks the switch touched for this page
                session, so a later Step change never overrides it. -->
           <b-switch v-model="form.silentSkip" size="is-small" type="is-success" :disabled="!silentSkipEditable"
             @input="silentTouched = true" />
+          <!-- User 2026-11-26: the live preview takes seconds, so a blue spinner says the count is still
+               coming (silentPreviewLoading) -- since 2026-11-29 in the count column, where it will show. -->
+          <span class="audience-switch-count" data-cy="skip-count-silent">
+            <span v-if="silentPreviewLoading && silentPreviewKey" class="audience-switch-spinner" data-cy="silent-skip-loading"
+              aria-hidden="true" />
+            <template v-else>{{ skipRowText('silent') }}</template>
+          </span>
+        </div>
+        <!-- User 2026-11-29 (PROMO-SERIES-SPEC D5) -- the purchased share, no switch (it follows the
+             Promo series fields); only where it applies (a step 2 or 3 with a Code and Purchase tags). -->
+        <div v-if="showPurchasedRow" class="audience-switch" data-cy="row-purchased">
+          <b-tooltip :label="$t('campaigns.purchasedSkipHelp')" type="is-dark" multilined position="is-left"
+            append-to-body>
+            <span class="audience-switch-label" tabindex="0">{{ $t('campaigns.purchasedSkip') }}</span>
+          </b-tooltip>
+          <span class="audience-switch-none" />
+          <span class="audience-switch-count" data-cy="skip-count-purchased">{{ skipRowText('purchased') }}</span>
         </div>
       </div>
     </div>
@@ -736,11 +753,11 @@ import {
   CAMPAIGN_LANGS, campaignLangLabel, isSendPlus, sendLangLabel,
 } from '../langs';
 import {
-  audienceBox, hasEnSplit, enSplit, foldSilentSkip, foldSmartSending, silentSkipOf, skipSplitOf, smartSendingOf,
+  audienceBox, hasEnSplit, enSplit, foldSilentSkip, foldSmartSending, silentSkipOf, skipRowsOf, skipSplitOf, smartSendingOf,
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
 import {
   codeProblem, foldPromo, parseTags, previewKey as promoPreviewKeyOf, previewQuery, promoEditable as promoEditableOf,
-  promoFormOf, promoNotes, purchasedArg, applyStepChange, settleForFold, silentSkipForFold,
+  promoFormOf, promoNotes, promoSkipApplies, purchasedArg, applyStepChange, settleForFold, silentSkipForFold,
 } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
 import {
   OPENER_POST_SCHEDULE_MS, SELECT_POLL_CAP_MS, SELECT_POLL_MS, focusControl, isValidBlockId, newToken, openerMessage, openerReachable, runMessage,
@@ -916,7 +933,7 @@ export default Vue.extend({
       // spinner also needs a live silentPreviewKey, so switching off hides it at once).
       silentPreviewLoading: false,
       // Fork (promo series, PROMO-SERIES-SPEC D5/D6) -- the group's live preview ({orders, skipped,
-      // stale}) and its key; whether the user clicked the 60-day engaged switch this page session.
+      // stale}) and its key; whether the user clicked the Unengaged 60d switch this page session.
       promoPreview: null,
       promoPreviewFor: null,
       promoPreviewTimer: null,
@@ -1080,6 +1097,16 @@ export default Vue.extend({
       this.nameTouched = true;
       this.$utils.toast(this.$t('naming.nameBlocked'), 'is-danger');
       return true;
+    },
+
+    // User 2026-11-29 -- a switch row's count: '' once the campaign has started (no count column),
+    // '—' for a switch off or unsaved, else the formatted number.
+    skipRowText(row) {
+      const r = this.skipRows;
+      if (!r) {
+        return '';
+      }
+      return r[row] === null ? '—' : this.$utils.formatNumber(r[row]);
     },
 
     // Fork (name guardrails, NAME-GUARDRAILS-SPEC §4) -- leaving the field marks it touched (D6).
@@ -1928,7 +1955,7 @@ export default Vue.extend({
     },
 
     // Fork (promo series, PROMO-SERIES-SPEC D6) -- a USER Step change (the select's input; a load never
-    // reaches here): on a draft, new or saved, the 60-day engaged switch follows the new step's default
+    // reaches here): on a draft, new or saved, the Unengaged 60d switch follows the new step's default
     // unless the user clicked it this session or it differs from the default of the step being left
     // (promoSeries.mjs::silentDefaultOnStep).
     onPromoStep(v) {
@@ -3128,6 +3155,26 @@ export default Vue.extend({
       }
       const pv = this.silentPreview;
       return { on, count: pv ? pv.skipped : 0 };
+    },
+
+    // User 2026-11-29 -- the switch rows' counts (audience-box.mjs skipRowsOf), the same arguments the
+    // badge is built from, so the rows add up to it.
+    skipRows() {
+      if (!this.isEditing) {
+        return null;
+      }
+      return skipRowsOf(this.data, {
+        smartOn: this.smartSendingFormOn,
+        silent: this.silentArg,
+        silentLoading: !!(this.silentPreviewLoading && this.silentPreviewKey),
+        purchased: this.promoPurchased,
+        purchasedApplies: promoSkipApplies(this.form),
+      });
+    },
+
+    // The Purchased row: only on a saved campaign whose form is a promo step 2 or 3 with tags.
+    showPurchasedRow() {
+      return this.showSilentSkip && promoSkipApplies(this.form);
     },
 
     // Fork (promo series, PROMO-SERIES-SPEC D1/D5) -- the group shows where Smart Sending's switch does.

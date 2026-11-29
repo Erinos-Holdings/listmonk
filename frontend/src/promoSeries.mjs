@@ -1,7 +1,7 @@
 // Fork (promo series, integrations listmonk/PROMO-SERIES-SPEC D1, D5, D6, D7). Every decision of the
 // Campaign page's Promo series group, pure so it is testable (node --test src/promoSeries.test.mjs):
 // the form's view of the three served fields, the tag parser (D1's rule mirrored FOR DISPLAY -- the
-// server's models/promo.go is the rule), the owned-key fold (the only normaliser), the 60-day engaged
+// server's models/promo.go is the rule), the owned-key fold (the only normaliser), the Unengaged 60d
 // default on a Step change, the preview's query and which purchased count the audience box uses, the
 // notes, and the analytics picker label. Whether a campaign skips anyone is never decided here: that
 // is the server's SQL (promo_applicable_tags / promo_purchasers).
@@ -181,10 +181,17 @@ export const promoNotes = (form, preview) => {
   };
 };
 
+// User 2026-11-29 -- whether the purchased skip applies to the form: a step 2 or 3 with a Code and at
+// least one valid Purchase tag (the campaign page's Purchased row shows only then).
+export const promoSkipApplies = (form) => {
+  const v = promoValues(form);
+  return !!v.code && (v.step === 2 || v.step === 3) && v.tags.length > 0 && !parseTags(form.promoTagsText).problem;
+};
+
 // Editable while draft or paused (a new campaign is a draft); shown disabled on a scheduled one.
 export const promoEditable = (status, canEdit, isNew = false) => !!canEdit && (isNew || status === 'draft' || status === 'paused');
 
-// D6 -- the 60-day engaged default a Step change applies: on for step 2, off for 1, 3 and blank.
+// D6 -- the Unengaged 60d default a Step change applies: on for step 2, off for 1, 3 and blank.
 export const silentDefaultFor = (step) => stepOf(step) === 2;
 
 // D6 -- on a Step CHANGE of a draft (new or saved), the new step's default, only when the user has not
@@ -203,7 +210,7 @@ export const silentDefaultOnStep = ({
 };
 
 // D6 -- a Step change applied to the form: { promoStep, silentSkip } after the user picks `nextStep`
-// (blank as ''), the 60-day engaged default re-applied by silentDefaultOnStep. `ctx` is
+// (blank as ''), the Unengaged 60d default re-applied by silentDefaultOnStep. `ctx` is
 // { draft, touched }. A new object; the form is not mutated.
 export const applyStepChange = (form, nextStep, ctx) => {
   const promoStep = nextStep === null || nextStep === undefined ? '' : nextStep;

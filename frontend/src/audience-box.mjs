@@ -62,6 +62,32 @@ export const toSendOf = (c, on = true, silent = null, purchased = null) => {
   return { count: total - skipped, skipped, total };
 };
 
+// User 2026-11-29 -- the per-row counts under the box, one per skip reason, in the page's row order
+// (Smart Sending, Unengaged 60d, Purchased) and right-aligned under the red badge. Each is the row's
+// share of skipSplitOf, which follows the send-time precedence (Smart Sending, then purchased, then
+// silent) -- every skipped person is in exactly one row, so the shown numbers add up to the badge.
+// A number, or null (the page shows '—'): a switch off, or switched on over a stored off and not
+// yet saved (Smart Sending: the server has not counted it; Unengaged 60d: while its live preview is
+// in flight). `purchased` is null when the row does not apply (a promo step 2 or 3 with a Code and
+// Purchase tags) -- the page hides that row. Counts only for a not-started broadcast (the badge's
+// own states); `null` for every other campaign (no count column).
+// `p` = { smartOn, silent, silentLoading, purchased, purchasedApplies } -- the page's arguments to
+// audienceBox (`silent` is silentArg's { on, count }, `purchased` promoPurchased).
+export const skipRowsOf = (c, p = {}) => {
+  if (!c || !c.id || c.evergreen || !isNotStarted(c) || c.audience === null || c.audience === undefined) {
+    return null;
+  }
+  const smartOn = p.smartOn !== false;
+  const silent = p.silent || { on: c.silentSkip === true, count: null };
+  const split = skipSplitOf(c, smartOn, silent, p.purchased);
+  const smartCounted = smartOn && c.smartSending !== false;
+  return {
+    smart: smartCounted ? split.smart : null,
+    silent: silent.on && !p.silentLoading ? split.silent : null,
+    purchased: p.purchasedApplies ? split.purchased : null,
+  };
+};
+
 // Fork (60-day opens, D4) -- whether the toggle is on as the page reads it: the server's effective
 // top-level field (`silent_skip`, camelCased to `silentSkip`), off when absent. Never read from attribs.
 export const silentSkipOf = (c) => !!(c && c.silentSkip === true);
