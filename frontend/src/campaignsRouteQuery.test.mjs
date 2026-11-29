@@ -133,6 +133,9 @@ test('I2 (stage 2 F1): "select all N" is never offered under the route scope, th
   ['en', 'es', 'fr', 'de', 'it'].forEach((lang) => assert.equal(canSelectAll({ ...base, lang }), false, lang));
   assert.equal(canSelectAll({ ...base, lang: 'all' }), true);
   assert.equal(canSelectAll({ ...base, lang: '' }), true);
+  // CAMPAIGN-TAG-FILTER-SPEC D5 -- nor under a tag (the by-query delete carries none).
+  assert.equal(canSelectAll({ ...base, tag: 'BFCM-2026' }), false);
+  assert.equal(canSelectAll({ ...base, tag: '' }), true);
   // After the route scope clears, the affordance comes back.
   const cleared = selectList({ listID: null, routeListIDs: [3, 9] }, null);
   assert.equal(canSelectAll({ ...base, ...cleared }), true);

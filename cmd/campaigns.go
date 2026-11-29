@@ -71,18 +71,24 @@ type campaignListFilters struct {
 	lang      string
 }
 
+// campaignListScope is the permission scope of GET /api/campaigns: campaigns:get_all reads every
+// campaign, else those on the lists the user has get|manage access to. GET /api/campaigns/tags
+// (integrations CAMPAIGN-TAG-FILTER-SPEC D3) reads it too -- one rule.
+func campaignListScope(user auth.User) (all bool, permitted []int) {
+	if user.HasPerm(auth.PermCampaignsGetAll) {
+		return true, nil
+	}
+	return user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
+}
+
 // parseCampaignListFilters reads the user's scope and the list endpoint's filter params
 // (query, tag, evergreen, list_id, id, lang). status, paging and ordering are not filters here.
 func (a *App) parseCampaignListFilters(c echo.Context) (campaignListFilters, error) {
 	// Get the authenticated user.
 	user := auth.GetUser(c)
 
-	f := campaignListFilters{hasAllPerm: user.HasPerm(auth.PermCampaignsGetAll)}
-	if !f.hasAllPerm {
-		// Either the user has campaigns:get_all permissions and can view all campaigns,
-		// or the campaigns are filtered by the lists the user has get|manage access to.
-		f.hasAllPerm, f.permittedLists = user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
-	}
+	var f campaignListFilters
+	f.hasAllPerm, f.permittedLists = campaignListScope(user)
 
 	f.tags = c.QueryParams()["tag"]
 	f.query = strings.TrimSpace(c.FormValue("query"))
@@ -1282,6 +1288,13 @@ func (a *App) GetAnalyticsCampaigns(c echo.Context) error {
 			a.i18n.Ts("globals.messages.errorInvalidIDs", "error", err.Error()))
 	}
 
+	// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D5/D7) -- optional tag, ignored with ids exactly as
+	// list_id is: the ?id= prefill is never filtered.
+	tag, err := a.tagFor(c.QueryParams())
+	if err != nil {
+		return err
+	}
+
 	query := ""
 	perPage := analyticsPickerPerPage
 	if len(ids) == 0 {
@@ -1290,21 +1303,21 @@ func (a *App) GetAnalyticsCampaigns(c echo.Context) error {
 			perPage = min(n, analyticsPickerMaxPerPage)
 		}
 	} else {
-		scopeLists = nil
+		scopeLists, tag = nil, ""
 	}
 
 	// Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D6) -- grouped=true in search mode returns
 	// top-level rows (series, sets, campaigns) with their members' picker rows, per_page limiting
 	// top-level rows; the ?id= prefill ignores it and returns campaigns as before.
 	if grouped, _ := strconv.ParseBool(c.QueryParam("grouped")); grouped && len(ids) == 0 {
-		groups, err := a.core.QueryAnalyticsCampaignGroups(query, allCampaigns, permittedLists, isAnalyticsOnly(user), fullLists, perPage, scopeLists)
+		groups, err := a.core.QueryAnalyticsCampaignGroups(query, allCampaigns, permittedLists, isAnalyticsOnly(user), fullLists, perPage, scopeLists, tag)
 		if err != nil {
 			return err
 		}
 		return c.JSON(http.StatusOK, okResp{groups})
 	}
 
-	out, err := a.core.QueryAnalyticsCampaigns(ids, query, allCampaigns, permittedLists, isAnalyticsOnly(user), fullLists, perPage, scopeLists)
+	out, err := a.core.QueryAnalyticsCampaigns(ids, query, allCampaigns, permittedLists, isAnalyticsOnly(user), fullLists, perPage, scopeLists, tag)
 	if err != nil {
 		return err
 	}

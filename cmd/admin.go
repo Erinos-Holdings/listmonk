@@ -211,8 +211,13 @@ func (a *App) GetDashboardCharts(c echo.Context) error {
 	// list-scoped user, or any list_id, reads live, scoped charts; blanket list access with no
 	// list_id reads the same live statement unscoped (integrations DASHBOARD-SENDS-SPEC D2 -- no
 	// longer mat_dashboard_charts). GLOBAL-LANG-SPEC D5 -- an optional lang narrows the campaigns
-	// and makes the sends listmonk's own (sends_source).
+	// and makes the sends listmonk's own (sends_source). CAMPAIGN-TAG-FILTER-SPEC D6/D7 -- an
+	// optional tag, the same.
 	lang, err := a.dashboardLangFor(c)
+	if err != nil {
+		return err
+	}
+	tag, err := a.tagFor(c.QueryParams())
 	if err != nil {
 		return err
 	}
@@ -221,7 +226,7 @@ func (a *App) GetDashboardCharts(c echo.Context) error {
 		return err
 	}
 	if sc.scoped {
-		out, err := a.core.GetDashboardChartsScoped(sc.listIDs, sc.allCampaigns, lang)
+		out, err := a.core.GetDashboardChartsScoped(sc.listIDs, sc.allCampaigns, lang, tag)
 		if err != nil {
 			return err
 		}
@@ -229,7 +234,7 @@ func (a *App) GetDashboardCharts(c echo.Context) error {
 	}
 
 	// Get the chart data from the DB.
-	out, err := a.core.GetDashboardCharts(lang)
+	out, err := a.core.GetDashboardCharts(lang, tag)
 	if err != nil {
 		return err
 	}
@@ -242,7 +247,12 @@ func (a *App) GetDashboardCounts(c echo.Context) error {
 	// Fork (brand analytics, BRAND-ANALYTICS-SPEC D6/D7; global brand, GLOBAL-BRAND-SPEC D5) -- as
 	// GetDashboardCharts: list-scoped users and any list_id get live counts over the scope
 	// (scoped: true), never the global numbers. GLOBAL-LANG-SPEC D5 -- an optional lang.
+	// CAMPAIGN-TAG-FILTER-SPEC D7 -- an optional tag.
 	lang, err := a.dashboardLangFor(c)
+	if err != nil {
+		return err
+	}
+	tag, err := a.tagFor(c.QueryParams())
 	if err != nil {
 		return err
 	}
@@ -251,7 +261,7 @@ func (a *App) GetDashboardCounts(c echo.Context) error {
 		return err
 	}
 	if sc.scoped {
-		out, err := a.core.GetDashboardCountsScoped(sc.listIDs, sc.allCampaigns, lang)
+		out, err := a.core.GetDashboardCountsScoped(sc.listIDs, sc.allCampaigns, lang, tag)
 		if err != nil {
 			return err
 		}
@@ -260,7 +270,7 @@ func (a *App) GetDashboardCounts(c echo.Context) error {
 
 	// Fork (dashboard counts, integrations DASHBOARD-COUNTS-SPEC D5) -- the unscoped read is the
 	// same live query over every list and campaign (scoped: false), no longer mat_dashboard_counts.
-	out, err := a.core.GetDashboardCounts(lang)
+	out, err := a.core.GetDashboardCounts(lang, tag)
 	if err != nil {
 		return err
 	}
@@ -275,8 +285,12 @@ func (a *App) GetDashboardCounts(c echo.Context) error {
 // gate, because each row carries the brand's health document. The campaigns get_all argument does
 // not apply: a brand's campaigns are those on its lists.
 func (a *App) GetDashboardBrandMatrix(c echo.Context) error {
-	// GLOBAL-LANG-SPEC D6 -- an optional lang.
+	// GLOBAL-LANG-SPEC D6 -- an optional lang. CAMPAIGN-TAG-FILTER-SPEC D6/D7 -- an optional tag.
 	lang, err := a.dashboardLangFor(c)
+	if err != nil {
+		return err
+	}
+	tag, err := a.tagFor(c.QueryParams())
 	if err != nil {
 		return err
 	}
@@ -285,7 +299,7 @@ func (a *App) GetDashboardBrandMatrix(c echo.Context) error {
 		return err
 	}
 
-	out, err := a.core.GetDashboardBrandMatrix(sc.listIDs, !sc.scoped, lang)
+	out, err := a.core.GetDashboardBrandMatrix(sc.listIDs, !sc.scoped, lang, tag)
 	if err != nil {
 		return err
 	}
@@ -299,8 +313,12 @@ func (a *App) GetDashboardBrandMatrix(c echo.Context) error {
 // The panel's own ?brand= picker is gone (GLOBAL-BRAND-SPEC D5, superseding CLIENT-STATS-SPEC D7):
 // the global brand selector's list_id is the one filter.
 func (a *App) GetDashboardClients(c echo.Context) error {
-	// GLOBAL-LANG-SPEC D5 -- an optional lang (both statements).
+	// GLOBAL-LANG-SPEC D5 -- an optional lang (both statements). CAMPAIGN-TAG-FILTER-SPEC D7 -- and tag.
 	lang, err := a.dashboardLangFor(c)
+	if err != nil {
+		return err
+	}
+	tag, err := a.tagFor(c.QueryParams())
 	if err != nil {
 		return err
 	}
@@ -309,14 +327,14 @@ func (a *App) GetDashboardClients(c echo.Context) error {
 		return err
 	}
 	if sc.scoped {
-		rows, err := a.core.GetDashboardClientsScoped(sc.listIDs, sc.allCampaigns, lang)
+		rows, err := a.core.GetDashboardClientsScoped(sc.listIDs, sc.allCampaigns, lang, tag)
 		if err != nil {
 			return err
 		}
 		return c.JSON(http.StatusOK, okResp{models.DashboardClients{Scoped: true, Clients: rows}})
 	}
 
-	rows, err := a.core.GetDashboardClients(lang)
+	rows, err := a.core.GetDashboardClients(lang, tag)
 	if err != nil {
 		return err
 	}
@@ -327,8 +345,12 @@ func (a *App) GetDashboardClients(c echo.Context) error {
 // counts, integrations DASHBOARD-COUNTS-SPEC R4): GetDashboardClients keyed by country, with the
 // same dashboardScopeFor branching, window and raw count.
 func (a *App) GetDashboardCountries(c echo.Context) error {
-	// GLOBAL-LANG-SPEC D5 -- an optional lang (both statements).
+	// GLOBAL-LANG-SPEC D5 -- an optional lang (both statements). CAMPAIGN-TAG-FILTER-SPEC D7 -- and tag.
 	lang, err := a.dashboardLangFor(c)
+	if err != nil {
+		return err
+	}
+	tag, err := a.tagFor(c.QueryParams())
 	if err != nil {
 		return err
 	}
@@ -337,14 +359,14 @@ func (a *App) GetDashboardCountries(c echo.Context) error {
 		return err
 	}
 	if sc.scoped {
-		rows, err := a.core.GetDashboardCountriesScoped(sc.listIDs, sc.allCampaigns, lang)
+		rows, err := a.core.GetDashboardCountriesScoped(sc.listIDs, sc.allCampaigns, lang, tag)
 		if err != nil {
 			return err
 		}
 		return c.JSON(http.StatusOK, okResp{models.DashboardCountries{Scoped: true, Countries: rows}})
 	}
 
-	rows, err := a.core.GetDashboardCountries(lang)
+	rows, err := a.core.GetDashboardCountries(lang, tag)
 	if err != nil {
 		return err
 	}

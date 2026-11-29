@@ -30,7 +30,7 @@
          grouped response flattened (campaignGroups.mjs::flattenGroups): group rows, each followed by
          its member rows -- the unmodified server rows, through the same column templates -- when
          expanded. Not checkable then, and no bulk bar (bulk actions are Phase 2/3). -->
-    <b-table :data="tableData" :caption="$filterCaption()" :loading="loading.campaigns" :row-class="highlightedRow"
+    <b-table :data="tableData" :caption="$filterCaption({ tag: true })" :loading="loading.campaigns" :row-class="highlightedRow"
       @check-all="onTableCheck" @check="onTableCheck" :checked-rows.sync="bulk.checked" paginated backend-pagination
       pagination-position="both" @page-change="onPageChange" :current-page="queryParams.page"
       :per-page="campaigns.perPage" :total="campaigns.total" hoverable :checkable="!groupMode" backend-sorting @sort="onSort">
@@ -1092,6 +1092,7 @@ export default Vue.extend({
         routeListIDs: this.queryParams.routeListIDs,
         scopeListIds: this.scopeListIds,
         langSelection: this.langSelection,
+        tagSelection: this.tagSelection,
       };
     },
 
@@ -1392,6 +1393,7 @@ export default Vue.extend({
     // Fork (naming standard, NAMING-STANDARD-SPEC D2) -- the navbar language toggle; All while
     // app.lang_enable is off (GLOBAL-LANG-SPEC D1: the toggle is hidden then).
     ...mapGetters({ langSelection: 'langEffective', campaignMode: 'campaignMode' }),
+    ...mapGetters(['tagSelection']),
 
     // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D9) -- the navbar toggle; the table's rows
     // (flattened top-level rows in Campaign mode, the server rows otherwise).
@@ -1498,6 +1500,8 @@ export default Vue.extend({
         routeIDs: this.queryParams.routeIDs,
         // NAMING-STANDARD-SPEC D2 (review S4-1) -- the by-query delete carries no language.
         lang: this.langSelection,
+        // CAMPAIGN-TAG-FILTER-SPEC D5 -- nor a tag.
+        tag: this.tagSelection,
       });
     },
   },
@@ -1515,6 +1519,14 @@ export default Vue.extend({
 
     // Fork (naming standard, NAMING-STANDARD-SPEC D2) -- a toggle change refetches from page 1.
     langSelection() {
+      this.queryParams.page = 1;
+      this.bulk.checked = [];
+      this.bulk.all = false;
+      this.refreshCampaigns();
+    },
+
+    // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D5) -- a Tag selector change, the same.
+    tagSelection() {
       this.queryParams.page = 1;
       this.bulk.checked = [];
       this.bulk.all = false;

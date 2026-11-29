@@ -16,8 +16,9 @@ import {
   mergeGapCounts,
   midColumns, nameCell, normalizeState, saveState, shapeRow, shapeRows, showBrandColumn,
   sortRows, statusCell, statusRank, tableRows, totalsRow,
-  brandCell, langCell, mountainDay, showLangColumn, sortForView,
+  brandCell, langCell, mountainDay, showLangColumn, sortForView, filterByTag,
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
+import { groupedTableRows } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { scopedCell } from './conversionCells.mjs'; // eslint-disable-line import/extensions
 
 const api = [
@@ -839,7 +840,47 @@ test('langCell and the Lang column', () => {
   assert.match(vue, /langCell\(row\)/);
   assert.doesNotMatch(vue, /chipsFor\(|matrixChips|b-tag[^>]*class="is-small lang"/);
   assert.doesNotMatch(vue, /brand-chip/);
-  assert.match(vue, /<caption v-if="\$filterCaption\(\)" class="filter-caption"/);
+  // CAMPAIGN-TAG-FILTER-SPEC D6 -- the Matrix's caption names the tag too.
+  assert.match(vue, /<caption v-if="\$filterCaption\(\{ tag: true \}\)" class="filter-caption"/);
+});
+
+// Integrations CAMPAIGN-TAG-FILTER-SPEC I4 -- the Matrix rows carry tags and are filtered in the
+// client, before the totals and the Campaign-mode grouping.
+test('filterByTag: exact tag membership; the totals and the groups follow the filtered rows', () => {
+  const rows = shapeRows([
+    {
+      ...api[0], id: 1, name: 'Spring', sent: 100, views: 10, tags: ['x', 'BFCM-2026'], set_key: 'k',
+    },
+    {
+      ...api[0], id: 2, name: 'Spring', sent: 200, views: 20, tags: ['BFCM-2026-other'], set_key: 'k',
+    },
+    {
+      ...api[0], id: 3, name: 'Spring', sent: 300, views: 30, tags: ['BFCM-2026'], set_key: 'k',
+    },
+    {
+      ...api[0], id: 4, name: 'Summer', sent: 400, views: 40,
+    },
+  ]);
+  assert.deepEqual(rows[3].tags, []);
+  assert.equal(filterByTag(rows, '').length, 4);
+  assert.deepEqual(filterByTag(rows, 'BFCM-2026').map((r) => r.id), [1, 3]);
+  assert.deepEqual(filterByTag(rows, 'bfcm-2026'), []);
+
+  const totals = totalsRow(filterByTag(rows, 'BFCM-2026'), 'Total');
+  assert.equal(totals.sent, 400);
+  assert.equal(totals.views, 40);
+
+  const grouped = groupedTableRows(filterByTag(rows, 'BFCM-2026'), {
+    sort: DEFAULT_STATE.sort, mode: 'num', totalsLabel: 'Total',
+  });
+  const set = grouped.find((r) => r.group);
+  assert.equal(set.sent, 400);
+  assert.equal(grouped.find((r) => r.totals).sent, 400);
+  // The pane applies it with the selector's tag, after the language and before grouping.
+  const vue = readFileSync(new URL('./components/CampaignMatrix.vue', import.meta.url), 'utf8');
+  assert.match(vue, /filterByTag\(rows\.filter\(\(r\) => langMatches\(r\.lang, this\.langSelection\)\), this\.tagSelection\)/);
+  // The Matrix request carries no tag.
+  assert.doesNotMatch(vue, /p\.tag\b/);
 });
 
 test('sortRows by lang: by code, a row without one last in both orders', () => {

@@ -130,6 +130,8 @@ ORDER BY %order% OFFSET $7 LIMIT (CASE WHEN $8 < 1 THEN NULL ELSE $8 END);
 --   $9 (integrations BRAND-ROLES-SPEC D3, S4) the user's get|manage list ids; unless $4, a campaign
 --      none of whose lists is in $9 -- reached only through analytics-level lists -- is returned only
 --      once started (the started-only rule applied per campaign)
+--   $10 the campaign tag (integrations CAMPAIGN-TAG-FILTER-SPEC D7; '' = All), bound -- only the
+--      campaigns whose tags contain exactly $10. A filter ANDed with the scoping, never in its place.
 --   c.sent feeds the page's rates (views / clicks / bounces over Sent, the campaigns list's rule).
 --   skipped and smart_off (integrations DOC-ALIGNMENT-SPEC D7) are derived exactly as
 --   get-campaign-matrix derives them -- a broadcast's campaign_smart_skips rows (NULL for a
@@ -185,6 +187,7 @@ WHERE (
             SELECT 1 FROM campaign_lists cl WHERE cl.campaign_id = c.id AND cl.list_id = ANY($8::INT[])
         )
     )
+    AND ($10::TEXT = '' OR $10::TEXT = ANY(c.tags))
 ORDER BY c.created_at DESC, c.id DESC
 LIMIT (CASE WHEN CARDINALITY($1::INT[]) > 0 THEN NULL ELSE $7::INT END);
 
@@ -1052,6 +1055,8 @@ SELECT JSON_BUILD_OBJECT(
 --     in afterwards with a second request, get-campaign-gmail-gap over its broadcast ids.
 --   brand = the ONE brand of the campaign's ACTIVE lists (list_brand_tag, unattributed excluded --
 --     the Brand Matrix's lst rule); NULL with zero or several.
+--   tags (integrations CAMPAIGN-TAG-FILTER-SPEC D7) = the stored tags ([] for none). There is no tag
+--     parameter -- the pane filters its rows by the selected tag, as it does the language.
 --   gp_rate / gp_thresholds (broadcasts with a brand, $6 only) = the GP point of the broadcast's
 --     Mountain send day from brand_health rows of that brand with day in [sendDay, sendDay + 14] --
 --     the newest row whose series holds the day with ANY Gmail rate (Brands.vue's spamSeries rule),
@@ -1256,6 +1261,7 @@ SELECT JSON_BUILD_OBJECT(
             -- former-name hover of the title cell.
             'lang', (SELECT NULLIF(cp.attribs->>'lang', '') FROM campaigns cp WHERE cp.id = k.id),
             'former_name', (SELECT f.name FROM former_names f WHERE f.kind = 'campaign' AND f.id = k.id),
+            'tags', (SELECT COALESCE(cp.tags, '{}') FROM campaigns cp WHERE cp.id = k.id),
             'status', k.status,
             'evergreen', k.evergreen,
             'started_at', k.started_at,
@@ -1787,6 +1793,31 @@ UPDATE campaigns SET
     archive_meta=(CASE WHEN $5::TEXT != '' THEN $5::JSONB ELSE archive_meta END),
     updated_at=NOW()
     WHERE id=$1;
+
+-- name: update-campaign-tags
+-- Fork (integrations listmonk/CAMPAIGN-TAG-FILTER-SPEC D2) -- the tags-only write, any status. $2 =
+-- add, $3 = remove (normalised and validated by the handler, $2 without duplicates). One atomic
+-- UPDATE -- the existing tags minus $3, then the $2 tags not already present, existing order kept.
+-- NULL tags read as empty and an empty result is stored as an empty array. It writes tags and
+-- nothing else (updated_at is not bumped, the name-only rename's precedent).
+UPDATE campaigns SET tags = ARRAY(
+    SELECT x.tag FROM (
+        SELECT t.tag, 0 AS part, t.o FROM UNNEST(campaigns.tags) WITH ORDINALITY AS t(tag, o)
+            WHERE NOT (t.tag = ANY($3::TEXT[]))
+        UNION ALL
+        SELECT a.tag, 1 AS part, a.o FROM UNNEST($2::TEXT[]) WITH ORDINALITY AS a(tag, o)
+            WHERE NOT (a.tag = ANY(COALESCE(campaigns.tags, '{}')::TEXT[]))
+    ) x ORDER BY x.part, x.o
+)::VARCHAR(100)[]
+WHERE id = $1
+RETURNING tags;
+
+-- name: get-campaign-tags
+-- Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D3) -- the distinct tags, sorted, of the campaigns $1.
+-- The ids come from query-campaigns and query-analytics-campaigns, the one home of each scope.
+SELECT DISTINCT t.tag FROM campaigns c CROSS JOIN LATERAL UNNEST(c.tags) AS t(tag)
+WHERE c.id = ANY($1::INT[])
+ORDER BY t.tag;
 
 -- name: delete-campaign
 DELETE FROM campaigns WHERE id=$1;

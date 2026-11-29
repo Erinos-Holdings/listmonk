@@ -223,6 +223,9 @@ type Queries struct {
 	UpdateCampaignStatus     *sqlx.Stmt `query:"update-campaign-status"`
 	UpdateCampaignCounts     *sqlx.Stmt `query:"update-campaign-counts"`
 	UpdateCampaignArchive    *sqlx.Stmt `query:"update-campaign-archive"`
+	// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D2/D3) -- the tags-only write and the tag options.
+	UpdateCampaignTags *sqlx.Stmt `query:"update-campaign-tags"`
+	GetCampaignTags    *sqlx.Stmt `query:"get-campaign-tags"`
 	RegisterCampaignView     *sqlx.Stmt `query:"register-campaign-view"`
 	DeleteCampaign           *sqlx.Stmt `query:"delete-campaign"`
 	DeleteCampaigns          *sqlx.Stmt `query:"delete-campaigns"`

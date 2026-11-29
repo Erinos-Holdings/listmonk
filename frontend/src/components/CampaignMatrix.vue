@@ -63,8 +63,9 @@
     </div>
     <div class="table-container">
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="cm-table">
-        <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
-        <caption v-if="$filterCaption()" class="filter-caption" data-cy="filter-caption">{{ $filterCaption() }}</caption>
+        <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs);
+             CAMPAIGN-TAG-FILTER-SPEC D6, and the tag. -->
+        <caption v-if="$filterCaption({ tag: true })" class="filter-caption" data-cy="filter-caption">{{ $filterCaption({ tag: true }) }}</caption>
         <thead>
           <!-- MATRIX-POLISH-SPEC D4/D5: no Views group (Views is one column); CONVERSIONS after
                Clicks, then the view's groups (campaignMatrix.mjs::groupHeaders, derived from the
@@ -209,7 +210,7 @@ import { mapGetters, mapState } from 'vuex';
 import { sessionStore } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 import {
   CONVERSION_FIELDS, GAP_FAILED, GAP_FIELDS, GAP_PENDING, GAP_READY, REASON_FIELDS, brandCell, cellText, clickSort, conversionValue,
-  dateCell, filterByName, gapClass, gapRequestIds, gapTip, gpClass, gpTip, groupHeaders, langCell, leftColumns, leftGroupHeaders,
+  dateCell, filterByName, filterByTag, gapClass, gapRequestIds, gapTip, gpClass, gpTip, groupHeaders, langCell, leftColumns, leftGroupHeaders,
   loadState,
   mergeGapCounts, midColumns, nameCell, promoCell, saveState, shapeRows, showBrandColumn, showLangColumn, sortForView,
   statusCell, tableRows,
@@ -255,6 +256,7 @@ export default Vue.extend({
     // GLOBAL-LANG-SPEC D1 -- langSelection is All while app.lang_enable is off.
     ...mapGetters(['launch', 'campaignMode']),
     ...mapGetters({ langSelection: 'langEffective' }),
+    ...mapGetters(['tagSelection']),
     ...mapState({ healthDocs: 'brandHealth' }),
 
     // D7: the GP S% column only for a brands:get holder (the server returns no GP otherwise).
@@ -308,7 +310,9 @@ export default Vue.extend({
       });
       // NAMING-STANDARD-SPEC D2: the language toggle, client-side (naming.mjs::langMatches, the
       // server's lang predicate -- a row with no language is always kept).
-      const langRows = rows.filter((r) => langMatches(r.lang, this.langSelection));
+      // CAMPAIGN-TAG-FILTER-SPEC D7 -- the Tag selector, client-side as the language, before
+      // grouping and the totals.
+      const langRows = filterByTag(rows.filter((r) => langMatches(r.lang, this.langSelection)), this.tagSelection);
       const locale = (this.$i18n && this.$i18n.locale) || 'en';
       const totalsLabel = this.$t('dashboard.matrix.total');
       // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D7) -- bucketed by the server's keys

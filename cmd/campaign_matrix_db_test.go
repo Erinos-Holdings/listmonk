@@ -455,7 +455,7 @@ func TestCampaignMatrixDB(t *testing.T) {
 			"hard_bounces", "id", "lang", "last_sent", "matched", "name", "promo_code", "promo_step", "send_day", "sent",
 			"series_key", "set_key", "shop_corp", "shop_creator", "shop_founder", "shop_self", "skipped", "skipped_lookahead",
 			"skipped_lookback", "skipped_purchased", "skipped_silent", "smart_off", "soft_bounces", "started_at", "status",
-			"tracked", "views"}
+			"tags", "tracked", "views"}
 		for _, r := range rawRows.Data.Rows {
 			keys := []string{}
 			for k := range r {

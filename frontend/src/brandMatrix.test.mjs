@@ -370,6 +370,14 @@ test('GLOBAL-LANG I10b: engagement colouring off under a language', () => {
   assert.equal(allLanguagesNote('all'), null);
   assert.equal(allLanguagesNote(''), null);
   assert.equal(allLanguagesNote('fr'), ALL_LANGUAGES_HELP);
+  // CAMPAIGN-TAG-FILTER-SPEC D5/D6 -- under a tag the same: listmonk denominators, so no colouring,
+  // and the brand-level hover.
+  ['clicks', 'hard_bounces', 'complaints'].forEach((f) => {
+    assert.deepEqual(engagementCell(r, f, 'pct', 'all', ''), { cls: BREACH_CLASS });
+    assert.deepEqual(engagementCell(r, f, 'pct', 'all', 'BFCM-2026'), { cls: '' });
+  });
+  assert.equal(allLanguagesNote('all', 'BFCM-2026'), ALL_LANGUAGES_HELP);
+  assert.equal(allLanguagesNote('all', ''), null);
 });
 
 test('I2 / POLISH3 I1: engagementCell -- stored values only, both modes alike, no thresholds colors nothing', () => {

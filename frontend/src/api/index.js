@@ -555,6 +555,11 @@ export const getCampaignStatuses = async (params) => http.get('/api/campaigns/st
   params, camelCase: false, disableToast: true,
 });
 
+// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D3) -- the navbar Tag selector's options.
+export const getCampaignTags = async () => http.get('/api/campaigns/tags', {
+  camelCase: false, disableToast: true,
+});
+
 export const getCampaign = async (id) => http.get(`/api/campaigns/${id}`, {
   loading: models.campaigns,
   camelCase: campaignCamel(''),

@@ -65,8 +65,9 @@ export function campaignSearchText(q) {
 // campaignFilterParams is the filter params of GET /api/campaigns for the page state: the
 // sanitised search (always sent, as before), kind/status/id (kindStatusParams), list_id
 // (listParam: the single filter, else the route list scope, else the brand-selector scope; absent
-// under "All lists") and lang (absent under All).
-// state: { query, evergreen, routeStatus, routeIDs, listID, routeListIDs, scopeListIds, langSelection }
+// under "All lists"), lang (absent under All) and tag (the navbar Tag selector,
+// CAMPAIGN-TAG-FILTER-SPEC D5; absent under All).
+// state: { query, evergreen, routeStatus, routeIDs, listID, routeListIDs, scopeListIds, langSelection, tagSelection }
 export function campaignFilterParams(state) {
   const s = state || {};
   const params = {
@@ -80,6 +81,9 @@ export function campaignFilterParams(state) {
   const lang = langParam(s.langSelection);
   if (lang) {
     params.lang = lang;
+  }
+  if (s.tagSelection) {
+    params.tag = s.tagSelection;
   }
   return params;
 }

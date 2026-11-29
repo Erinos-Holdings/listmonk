@@ -403,6 +403,22 @@ $trigger-label-indent: calc(2rem - 1px);
     .language-toggle {
       margin-left: 1.5rem;
     }
+    // Fork (CAMPAIGN-TAG-FILTER-SPEC D4) -- the Tag selector, the same gap and the selector's box.
+    .tag-selector {
+      margin-left: 1.5rem;
+      .select select {
+        border: 1px solid $primary;
+        font-size: 1rem;
+        padding-top: 7px;
+        padding-bottom: 7px;
+      }
+      &.tag-app-partial .select select {
+        border-color: var(--lang-partial);
+      }
+      &.tag-app-none .select select {
+        border-color: var(--lang-none);
+      }
+    }
   }
   .favicon {
     display: none;
@@ -2986,6 +3002,9 @@ th.role-toggle-select a {
     padding-right: 0.75rem;
     .launch-filter {
       margin-left: 0.5rem; // last in the row since polish 2026-11-14
+    }
+    .tag-selector {
+      margin-left: 0.5rem;
     }
   }
 }

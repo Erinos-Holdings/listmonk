@@ -26,7 +26,7 @@
     <div class="table-container">
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="matrix-table">
         <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
-        <caption v-if="$filterCaption()" class="filter-caption" data-cy="filter-caption">{{ $filterCaption() }}</caption>
+        <caption v-if="$filterCaption({ tag: true })" class="filter-caption" data-cy="filter-caption">{{ $filterCaption({ tag: true }) }}</caption>
         <thead>
           <tr class="bm-groups">
             <th colspan="3" />
@@ -131,6 +131,7 @@ import {
 } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 import { conversionTooltip, scopedCell } from '../conversionCells.mjs'; // eslint-disable-line import/extensions
 import { langParam } from '../langScope.mjs'; // eslint-disable-line import/extensions
+import { dashboardParams } from '../tagScope.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 
 export default Vue.extend({
@@ -154,11 +155,11 @@ export default Vue.extend({
   },
 
   computed: {
-    ...mapGetters(['launch', 'langEffective']),
+    ...mapGetters(['launch', 'langEffective', 'tagSelection']),
 
-    // GLOBAL-LANG D6 -- the all-languages hover on GP S% and the chip, under a language.
+    // GLOBAL-LANG D6 -- the brand-level hover on GP S% and the chip, under a language or a tag.
     allLangsTip() {
-      return allLanguagesNote(this.langEffective);
+      return allLanguagesNote(this.langEffective, this.tagSelection);
     },
 
     conversionFields() {
@@ -212,11 +213,10 @@ export default Vue.extend({
   },
 
   methods: {
-    // GLOBAL-LANG D6 -- the effective language rides the read (none under All).
+    // GLOBAL-LANG D6 -- the effective language rides the read (none under All), and the Tag
+    // selector's tag (CAMPAIGN-TAG-FILTER-SPEC D5).
     scopeParams() {
-      const p = this.scopeListIds ? { list_id: this.scopeListIds } : {};
-      const lang = langParam(this.langEffective);
-      return lang ? { ...p, lang } : p;
+      return dashboardParams(this.scopeListIds, langParam(this.langEffective), this.tagSelection);
     },
 
     fetchMatrix() {
@@ -286,7 +286,7 @@ export default Vue.extend({
     },
 
     engagementCell(row, field) {
-      return engagementCell(row, field, this.state.mode, this.langEffective);
+      return engagementCell(row, field, this.state.mode, this.langEffective, this.tagSelection);
     },
   },
 
@@ -300,6 +300,11 @@ export default Vue.extend({
 
     // GLOBAL-LANG D6 -- a language change refetches (once the lists have loaded).
     langEffective() {
+      this.afterListsLoaded(() => this.fetchMatrix());
+    },
+
+    // CAMPAIGN-TAG-FILTER-SPEC D5 -- a Tag selector change, the same.
+    tagSelection() {
       this.afterListsLoaded(() => this.fetchMatrix());
     },
   },

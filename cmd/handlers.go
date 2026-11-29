@@ -206,6 +206,9 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Fork (integrations CAMPAIGN-STATUS-FILTER-SPEC D5) -- the Status header dropdown's counts.
 		// Exactly GET /api/campaigns' permission middleware; no hasID (a static segment).
 		g.GET("/api/campaigns/statuses", pm(a.GetCampaignStatuses, "campaigns:get_all", "campaigns:get"))
+		// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D3) -- the navbar Tag selector's options; the
+		// handler includes each half only under that route's own permission. Static, before :id.
+		g.GET("/api/campaigns/tags", pm(a.GetCampaignTags, "campaigns:get_all", "campaigns:get", "campaigns:get_analytics"))
 		g.GET("/api/campaigns/running/stats", pm(a.GetRunningCampaignStats, "campaigns:get_all", "campaigns:get"))
 		// Fork (campaign review, CAMPAIGN-INSPECT-SPEC §3.1). Static segments before :id.
 		g.GET("/api/campaigns/reviews/stats", pm(a.GetReviewStats, "campaigns:get_all"))
@@ -277,6 +280,9 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Fork (naming standard, NAMING-STANDARD-SPEC D13 §4.2) -- the name-only rename in every
 		// status; the handler adds campaigns:review_structure.
 		g.PUT("/api/campaigns/:id/name", pm(hasID(a.RenameCampaign), "campaigns:manage_all"))
+		// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D2) -- the tags-only write in every status,
+		// UpdateCampaign's permission (the handler adds its per-campaign list check).
+		g.PUT("/api/campaigns/:id/tags", pm(hasID(a.UpdateCampaignTags), "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id/archive", pm(hasID(a.UpdateCampaignArchive), "campaigns:manage_all", "campaigns:manage"))
 		g.DELETE("/api/campaigns", pm(a.DeleteCampaigns, "campaigns:manage", "campaigns:manage_all"))
 		g.DELETE("/api/campaigns/:id", pm(hasID(a.DeleteCampaign), "campaigns:manage_all", "campaigns:manage"))

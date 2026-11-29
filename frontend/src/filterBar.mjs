@@ -59,8 +59,10 @@ export function subscriberCaptionLang(v, labels = {}, split = null, format = Str
 // Fork (brand groups, integrations BRAND-GROUPS-SPEC D6) -- a group selection ({ kind: 'group',
 // group, slugs }) is named by its label (groups: { incubating, established }, English defaults)
 // where a brand's name would be.
+// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D6) -- tag: the selected campaign tag, passed only by
+// the tables it narrows; named last, as stored.
 export function filterCaption({
-  selection, lang, brands = [], noBrand = 'No brand', groups = {}, applies = {}, langText,
+  selection, lang, brands = [], noBrand = 'No brand', groups = {}, applies = {}, langText, tag = '',
 } = {}) {
   const ap = { brand: true, lang: true, ...applies };
   const parts = [];
@@ -82,6 +84,9 @@ export function filterCaption({
   // names nothing.
   if (ap.lang && g !== 'all' && captionLangName(g)) {
     parts.push(captionLangName(g));
+  }
+  if (tag) {
+    parts.push(tag);
   }
   return parts.join(CAPTION_SEPARATOR);
 }

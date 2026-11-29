@@ -146,7 +146,9 @@ func statusCountsStmt(listStmt string) string {
 // Fork (brand roles, integrations listmonk/BRAND-ROLES-SPEC D3, S4) -- fullLists is the user's
 // get|manage lists: a campaign none of whose lists is in it (reached only through analytics-level
 // lists) is returned only once started. Ignored under allCampaigns.
-func (c *Core) QueryAnalyticsCampaigns(ids []int, searchStr string, allCampaigns bool, permittedLists []int, startedOnly bool, fullLists []int, limit int, scopeLists []int) ([]models.AnalyticsCampaign, error) {
+// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D7) -- a non-empty tag keeps the campaigns carrying
+// exactly that tag; like scopeLists it only narrows.
+func (c *Core) QueryAnalyticsCampaigns(ids []int, searchStr string, allCampaigns bool, permittedLists []int, startedOnly bool, fullLists []int, limit int, scopeLists []int, tag string) ([]models.AnalyticsCampaign, error) {
 	if ids == nil {
 		ids = []int{}
 	}
@@ -162,7 +164,7 @@ func (c *Core) QueryAnalyticsCampaigns(ids []int, searchStr string, allCampaigns
 
 	out := []models.AnalyticsCampaign{}
 	if err := c.q.QueryAnalyticsCampaigns.Select(&out, pq.Array(ids), makeSearchString(searchStr), analyticsIDMatch(searchStr),
-		allCampaigns, pq.Array(permittedLists), startedOnly, limit, pq.Array(scopeLists), pq.Array(fullLists)); err != nil {
+		allCampaigns, pq.Array(permittedLists), startedOnly, limit, pq.Array(scopeLists), pq.Array(fullLists), tag); err != nil {
 		c.log.Printf("error fetching analytics campaigns: %v", err)
 		return nil, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorFetching", "name", "{globals.terms.campaigns}", "error", pqErrMsg(err)))

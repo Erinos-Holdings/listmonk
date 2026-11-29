@@ -51,6 +51,19 @@ test('I3: syncDecision never returns adopt when unsaved is true', () => {
   });
 });
 
+// Integrations CAMPAIGN-TAG-FILTER-SPEC I9 -- a tags-only write elsewhere (PUT
+// /api/campaigns/:id/tags) reads as changed, so an open editor adopts or asks and never saves over it.
+test('CAMPAIGN-TAG-FILTER I9: a tags-only difference is a change, never a silent save', async () => {
+  const changed = !sameDraft(view(), view({ tags: ['BFCM-2026'] }));
+  assert.equal(changed, true);
+  assert.equal(syncDecision({ changed, unsaved: false }), 'adopt');
+  assert.equal(syncDecision({ changed, unsaved: true }), 'ask');
+  // The compared view carries the server copy's tags.
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
+  assert.match(/\n {4}draftFromCampaign\(c\) \{[\s\S]*?\n {4}\},\n/.exec(src)[0], /\n {8}tags: c\.tags,\n/);
+});
+
 test('I2: sameDraft -- equal views are the same; a differing bodySource, subject or attribs string is not', () => {
   assert.equal(sameDraft(view(), view()), true);
   assert.equal(sameDraft(view(), view({

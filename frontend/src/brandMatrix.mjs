@@ -215,10 +215,12 @@ export function cellText(row, field, mode, fmt = (n) => String(n)) {
 // plain one. The totals row carries no spam signal. Returns { cls, style, tooltip } (tooltip is an
 // i18n key); Dashboard.vue binds them and decides nothing.
 // GLOBAL-LANG-SPEC D6: under a language, GP S% and the health chip are shown unchanged but marked
-// on hover -- they are brand-level, all languages. null under All.
+// on hover -- they are brand-level, all languages. null under All. Integrations
+// CAMPAIGN-TAG-FILTER-SPEC D5/D6 -- under a tag too (brand-level, every campaign).
 export const ALL_LANGUAGES_HELP = 'dashboard.matrix.allLanguages';
-export function allLanguagesNote(lang) {
-  return typeof lang === 'string' && lang !== '' && lang !== 'all' ? ALL_LANGUAGES_HELP : null;
+const narrowedByLang = (lang) => typeof lang === 'string' && lang !== '' && lang !== 'all';
+export function allLanguagesNote(lang, tag = '') {
+  return narrowedByLang(lang) || tag ? ALL_LANGUAGES_HELP : null;
 }
 
 export const SPAM_HELP = 'dashboard.matrix.spamHelp';
@@ -305,9 +307,10 @@ export function displayedRate(row, field) {
 // Fork (global language, integrations GLOBAL-LANG-SPEC D6, S2-8b, I10b): under a language
 // selection (lang other than 'all') the colouring is OFF -- the stored thresholds were set for
 // all-language rates over SES sends, and a language's rates are over listmonk's own sends.
+// CAMPAIGN-TAG-FILTER-SPEC D6 -- under a tag the denominator is the same, so OFF too.
 // eslint-disable-next-line no-unused-vars
-export function engagementCell(row, field, mode = DEFAULT_STATE.mode, lang = 'all') {
-  if (!row || (typeof lang === 'string' && lang !== '' && lang !== 'all')) {
+export function engagementCell(row, field, mode = DEFAULT_STATE.mode, lang = 'all', tag = '') {
+  if (!row || narrowedByLang(lang) || tag) {
     return { cls: '' };
   }
   const hit = breachesThreshold(row.thresholds, field, displayedRate(row, field), { sent: row.sent, complaints: row.complaints });

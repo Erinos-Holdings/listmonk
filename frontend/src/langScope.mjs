@@ -157,7 +157,8 @@ export function viewPaneValue(view, pane) {
   return `${view}:${pane}`;
 }
 
-function paneOf(def, paneValue) {
+// The pane a paned view's entry applies for a '<view>:<pane>' value (tagScope.mjs reads it too).
+export function paneOf(def, paneValue) {
   const s = typeof paneValue === 'string' ? paneValue : '';
   const prefix = `${def.view}:`;
   const p = s.startsWith(prefix) ? s.slice(prefix.length) : '';

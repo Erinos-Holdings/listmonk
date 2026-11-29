@@ -377,6 +377,7 @@ import {
   ANALYTICS_PAGE, analyticsClearsState, analyticsRestoreQuery, saveAnalyticsPage,
 } from '../analyticsPage.mjs'; // eslint-disable-line import/extensions
 import { viewPaneValue } from '../langScope.mjs'; // eslint-disable-line import/extensions
+import { pickerParams } from '../tagScope.mjs'; // eslint-disable-line import/extensions
 import { analyticsSkippedRows } from '../campaignMatrix.mjs'; // eslint-disable-line import/extensions
 import { pickerLabel } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
 import {
@@ -781,15 +782,14 @@ export default Vue.extend({
       }
       this.lastQuery = query;
       this.isSearchLoading = true;
-      const params = { query };
-      if (this.scopeListIds) {
-        params.list_id = this.scopeListIds;
-      }
+      // CAMPAIGN-TAG-FILTER-SPEC D5 -- and the Tag selector's tag; the picked campaigns stay.
+      const params = pickerParams({
+        query, scopeListIds: this.scopeListIds, tag: this.tagSelection, grouped: this.campaignMode === 'groups',
+      });
       // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D6) -- the dropdown lists top-level rows:
       // a group row labelled with its name (a series its Code) and its count; a single campaign as
       // today. The input still holds campaigns.
       if (this.campaignMode === 'groups') {
-        params.grouped = true;
         this.$api.getAnalyticsCampaigns(params).then((data) => {
           this.isSearchLoading = false;
           this.queriedCampaigns = (Array.isArray(data) ? data : []).map((g, i) => {
@@ -1042,7 +1042,7 @@ export default Vue.extend({
     ...mapState(['serverConfig']),
     ...mapState({ storeLists: 'lists' }),
     // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D6) -- the navbar toggle.
-    ...mapGetters(['campaignMode']),
+    ...mapGetters(['campaignMode', 'tagSelection']),
 
     locale() {
       return (this.$i18n && this.$i18n.locale) || 'en';
@@ -1233,6 +1233,14 @@ export default Vue.extend({
     // Fork (campaign mode, CAMPAIGN-MODE-SPEC D1/D6) -- the toggle re-runs the picker's last search;
     // the picked campaigns stay.
     campaignMode() {
+      if (this.lastQuery !== null) {
+        this.queryCampaigns(this.lastQuery);
+      }
+    },
+
+    // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D5) -- a Tag selector change re-runs the picker's
+    // last search; the picked campaigns stay.
+    tagSelection() {
       if (this.lastQuery !== null) {
         this.queryCampaigns(this.lastQuery);
       }

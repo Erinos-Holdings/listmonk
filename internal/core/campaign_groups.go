@@ -242,8 +242,10 @@ func IDsStmt(listStmt string) string {
 // the hits with the search (ids only, QueryAnalyticsCampaignIDs), the groups (QueryAnalyticsCampaignsGrouped, prepared at boot) over the
 // empty search, BOTH with $7 NULL (no hit cap, so an older matching member is never cut), and only
 // limit (per_page) limiting top-level rows; then the members' picker rows by id. Scoping (the
-// permission lists, started-only, the brand scope) is the inner statement's, unchanged.
-func (c *Core) QueryAnalyticsCampaignGroups(searchStr string, allCampaigns bool, permittedLists []int, startedOnly bool, fullLists []int, limit int, scopeLists []int) ([]models.AnalyticsCampaignGroup, error) {
+// permission lists, started-only, the brand scope) is the inner statement's, unchanged; so is the
+// tag (integrations CAMPAIGN-TAG-FILTER-SPEC D7), bound to every step, so groups hold only tagged
+// campaigns.
+func (c *Core) QueryAnalyticsCampaignGroups(searchStr string, allCampaigns bool, permittedLists []int, startedOnly bool, fullLists []int, limit int, scopeLists []int, tag string) ([]models.AnalyticsCampaignGroup, error) {
 	if permittedLists == nil {
 		permittedLists = []int{}
 	}
@@ -264,7 +266,7 @@ func (c *Core) QueryAnalyticsCampaignGroups(searchStr string, allCampaigns bool,
 	if hitOn {
 		// The ids only (QueryAnalyticsCampaignIDs, review S2): no per-row skip counts for every match.
 		if err := c.q.QueryAnalyticsCampaignIDs.Select(&hits, pq.Array([]int{}), makeSearchString(searchStr), analyticsIDMatch(searchStr),
-			allCampaigns, pq.Array(permittedLists), startedOnly, nil, pq.Array(scopeLists), pq.Array(fullLists)); err != nil {
+			allCampaigns, pq.Array(permittedLists), startedOnly, nil, pq.Array(scopeLists), pq.Array(fullLists), tag); err != nil {
 			return nil, fail(err)
 		}
 		if len(hits) == 0 {
@@ -274,7 +276,7 @@ func (c *Core) QueryAnalyticsCampaignGroups(searchStr string, allCampaigns bool,
 
 	var groups []models.AnalyticsCampaignGroup
 	if err := c.q.QueryAnalyticsCampaignsGrouped.Select(&groups, pq.Array([]int{}), "", 0,
-		allCampaigns, pq.Array(permittedLists), startedOnly, nil, pq.Array(scopeLists), pq.Array(fullLists),
+		allCampaigns, pq.Array(permittedLists), startedOnly, nil, pq.Array(scopeLists), pq.Array(fullLists), tag,
 		pq.Array(hits), hitOn, 0, limit); err != nil {
 		return nil, fail(err)
 	}
@@ -288,7 +290,7 @@ func (c *Core) QueryAnalyticsCampaignGroups(searchStr string, allCampaigns bool,
 			union = append(union, int(id))
 		}
 	}
-	members, err := c.QueryAnalyticsCampaigns(union, "", allCampaigns, permittedLists, startedOnly, fullLists, 0, scopeLists)
+	members, err := c.QueryAnalyticsCampaigns(union, "", allCampaigns, permittedLists, startedOnly, fullLists, 0, scopeLists, tag)
 	if err != nil {
 		return nil, err
 	}

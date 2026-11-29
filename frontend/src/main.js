@@ -22,10 +22,12 @@ Vue.use(Buefy, {});
 // Fork (polish 2026-11-14) -- the filter caption of every narrowed matrix/table ("BNKD Wellness ·
 // English"; filterBar.mjs). Read in render, so the store getters it touches keep it reactive. opts:
 // { brand, lang } -- whether that global filter narrows the table (both default true); langText --
-// the page's own language filter, named by the page, in place of the global language.
+// the page's own language filter, named by the page, in place of the global language; tag: true --
+// the Tag selector narrows the table too (CAMPAIGN-TAG-FILTER-SPEC D6; false by default).
 Vue.prototype.$filterCaption = function filterCaptionOf(opts = {}) {
-  const { langText, ...applies } = opts;
+  const { langText, tag, ...applies } = opts;
   return filterCaption({
+    tag: tag === true ? this.$store.getters.tagSelection : '',
     selection: this.$store.getters.brandSelection,
     lang: this.$store.getters.langEffective,
     brands: this.$store.state.brandRows,

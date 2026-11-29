@@ -94,6 +94,16 @@ test('I9: the statuses request carries the list request\'s filter params minus s
   assert.deepEqual(statusCountParams({ ...base, routeListIDs: [5, 9], scopeListIds: [2] }).list_id, [5, 9]);
 });
 
+// Integrations CAMPAIGN-TAG-FILTER-SPEC I8 -- the Campaigns list and its status counts send the tag.
+test('CAMPAIGN-TAG-FILTER: the list and status-count params carry tag, absent under All', () => {
+  const state = { query: '', evergreen: false, tagSelection: 'BFCM-2026' };
+  assert.equal(campaignFilterParams(state).tag, 'BFCM-2026');
+  assert.equal(statusCountParams(state).tag, 'BFCM-2026');
+  ['', undefined, null].forEach((tagSelection) => {
+    assert.equal('tag' in campaignFilterParams({ ...state, tagSelection }), false);
+  });
+});
+
 test('I10: a status pick sets the one status state, page 1, and clears the selection; the id scope is kept', () => {
   const state = {
     page: 4, routeStatus: 'draft', routeIDs: [7, 8], bulk: { checked: [{ id: 1 }, { id: 2 }], all: true },

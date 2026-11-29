@@ -17,12 +17,16 @@
 -- is exactly $4 (a no-language campaign counts under All only), so every campaign number follows.
 -- The subscriber grid is unchanged (already per language; the client reads its line); never a
 -- permission input -- the scope is still $1/$2/$3.
+-- integrations CAMPAIGN-TAG-FILTER-SPEC D5/D7 -- $5 = the campaign tag ('' = All), a BOUND
+-- parameter, never a permission input -- C keeps only the campaigns whose tags contain exactly $5
+-- (NULL tags match no tag); subscribers and lists are unchanged.
 WITH camps AS (
     SELECT c.id, c.status, c.sent FROM campaigns c
     WHERE ($2::BOOLEAN OR EXISTS (
         SELECT 1 FROM campaign_lists cl WHERE cl.campaign_id = c.id AND cl.list_id = ANY($1::INT[])
     ))
         AND ($4::TEXT = '' OR c.attribs->>'lang' = $4::TEXT)
+        AND ($5::TEXT = '' OR $5::TEXT = ANY(c.tags))
 ),
 lst AS (
     SELECT id, type, optin, status FROM lists WHERE $3::BOOLEAN OR id = ANY($1::INT[])
@@ -181,12 +185,16 @@ SELECT JSON_BUILD_OBJECT(
 -- leak sends outside a list-scoped user's scope -- narrowed by the same rule, zero-filled under the
 -- unchanged live_on rule, every point live. sends_source names the source ('listmonk' under a
 -- language, else 'ses'). scoped is unchanged by $4.
+-- integrations CAMPAIGN-TAG-FILTER-SPEC D5-D7 -- $5 = the campaign tag ('' = All), bound; it narrows
+-- C and live_camps exactly as $4 does (live_camps keeps its own scope rule, narrowed further), and
+-- with $4 OR $5 set the sends are listmonk's own over the whole window and sends_source 'listmonk'.
 WITH camps AS (
     SELECT c.id FROM campaigns c
     WHERE ($2::BOOLEAN OR EXISTS (
         SELECT 1 FROM campaign_lists cl WHERE cl.campaign_id = c.id AND cl.list_id = ANY($1::INT[])
     ))
         AND ($4::TEXT = '' OR c.attribs->>'lang' = $4::TEXT)
+        AND ($5::TEXT = '' OR $5::TEXT = ANY(c.tags))
 ),
 zone AS (
     SELECT 'America/Denver'::TEXT AS tz
@@ -260,7 +268,7 @@ ses_last AS (
 live AS (
     SELECT lf.d AS live_from, (lf.d::TIMESTAMP AT TIME ZONE win.tz) AS tl
     FROM ses_last sl, win,
-        LATERAL (SELECT CASE WHEN $4::TEXT <> '' THEN win.d0 ELSE COALESCE(sl.d + 1, win.d1) END AS d) lf
+        LATERAL (SELECT CASE WHEN $4::TEXT <> '' OR $5::TEXT <> '' THEN win.d0 ELSE COALESCE(sl.d + 1, win.d1) END AS d) lf
 ),
 live_on AS (
     SELECT $3::BOOLEAN OR EXISTS (
@@ -276,6 +284,7 @@ live_camps AS (
             AND LEFT(t, 6) = 'brand:' AND SUBSTR(t, 7) <> 'unattributed'
     ))
         AND ($4::TEXT = '' OR c.attribs->>'lang' = $4::TEXT)
+        AND ($5::TEXT = '' OR $5::TEXT = ANY(c.tags))
 ),
 live_hours AS (
     SELECT (h.hour AT TIME ZONE (SELECT tz FROM zone))::DATE AS d, SUM(h.n)::BIGINT AS n
@@ -328,7 +337,7 @@ SELECT JSON_BUILD_OBJECT(
     'clicks', COALESCE((SELECT * FROM clicks), '[]'),
     'conversions', COALESCE((SELECT * FROM conversions), '[]'),
     'today', (SELECT TO_CHAR(d1, 'YYYY-MM-DD') FROM win),
-    'sends_source', CASE WHEN $4::TEXT = '' THEN 'ses' ELSE 'listmonk' END,
+    'sends_source', CASE WHEN $4::TEXT = '' AND $5::TEXT = '' THEN 'ses' ELSE 'listmonk' END,
     'scoped', NOT $3::BOOLEAN
 ) AS data;
 
@@ -396,6 +405,10 @@ SELECT JSON_BUILD_OBJECT(
 -- campaign_send_hours of the narrowed C over the WHOLE window (live_from = d0, no SES day -- the SES
 -- document cannot be split by language). health, usage and thresholds are unchanged (brand-level).
 -- sends_source names the denominator ('listmonk' under a language, else 'ses').
+-- integrations CAMPAIGN-TAG-FILTER-SPEC D5-D7 -- $4 = the campaign tag ('' = All), BOUND, never a
+-- permission input. With $4 set, C and tracked / matched keep only the campaigns whose tags contain
+-- exactly $4, and sent is listmonk's own over the whole window as under a language (sends_source
+-- 'listmonk'). subscribers, health, usage and thresholds are unchanged by $4.
 WITH lst AS (
     SELECT id, type, optin, list_brand_tag(tags) AS brand FROM lists
     WHERE ($2::BOOLEAN OR id = ANY($1::INT[])) AND status = 'active'
@@ -422,7 +435,8 @@ subs AS (
 bcamps AS (
     SELECT DISTINCT l.brand, cl.campaign_id AS id FROM lst l JOIN campaign_lists cl ON (cl.list_id = l.id)
     JOIN campaigns c ON (c.id = cl.campaign_id)
-    WHERE $3::TEXT = '' OR c.attribs->>'lang' = $3::TEXT
+    WHERE ($3::TEXT = '' OR c.attribs->>'lang' = $3::TEXT)
+        AND ($4::TEXT = '' OR $4::TEXT = ANY(c.tags))
 ),
 zone AS (
     SELECT 'America/Denver'::TEXT AS tz
@@ -507,7 +521,7 @@ ses_last AS (
 live AS (
     SELECT lf.d AS live_from, (lf.d::TIMESTAMP AT TIME ZONE win.tz) AS tl
     FROM ses_last sl, win,
-        LATERAL (SELECT CASE WHEN $3::TEXT <> '' THEN win.d0 ELSE COALESCE(sl.d + 1, win.d1) END AS d) lf
+        LATERAL (SELECT CASE WHEN $3::TEXT <> '' OR $4::TEXT <> '' THEN win.d0 ELSE COALESCE(sl.d + 1, win.d1) END AS d) lf
 ),
 ses_sent AS (
     SELECT r->>'brand' AS brand, SUM((x->>'sends')::NUMERIC)::BIGINT AS n FROM sesdoc,
@@ -541,6 +555,9 @@ conv AS (
     WHERE cc.purchased_at >= (SELECT t0 FROM bounds) AND cc.purchased_at < (SELECT t1 FROM bounds)
         AND ($3::TEXT = '' OR EXISTS (
             SELECT 1 FROM campaigns c WHERE c.id = cc.campaign_id AND c.attribs->>'lang' = $3::TEXT
+        ))
+        AND ($4::TEXT = '' OR EXISTS (
+            SELECT 1 FROM campaigns c WHERE c.id = cc.campaign_id AND $4::TEXT = ANY(c.tags)
         ))
     GROUP BY 1, 2
 ),
@@ -595,7 +612,7 @@ SELECT JSON_BUILD_OBJECT(
         LEFT JOIN conv ct ON (ct.brand = b.brand AND ct.measure = 'tracked')
         LEFT JOIN conv cm ON (cm.brand = b.brand AND cm.measure = 'matched')
     ), '[]'),
-    'sends_source', CASE WHEN $3::TEXT = '' THEN 'ses' ELSE 'listmonk' END,
+    'sends_source', CASE WHEN $3::TEXT = '' AND $4::TEXT = '' THEN 'ses' ELSE 'listmonk' END,
     'scoped', NOT $2::BOOLEAN
 ) AS data;
 
@@ -685,9 +702,12 @@ FROM agg;
 -- the empty string. integrations GLOBAL-LANG-SPEC D5 -- $1 = the language ('' = All, else a
 -- models.CampaignLangs code, validated by the handler), a BOUND parameter -- only the campaigns whose
 -- attribs.lang is exactly $1. The window is then that language's own latest event (not a partition).
+-- integrations CAMPAIGN-TAG-FILTER-SPEC D7 -- $2 = the campaign tag ('' = All), bound; only the
+-- campaigns whose tags contain exactly $2.
 WITH camps AS (
     SELECT c.id FROM campaigns c
-    WHERE $1::TEXT = '' OR c.attribs->>'lang' = $1::TEXT
+    WHERE ($1::TEXT = '' OR c.attribs->>'lang' = $1::TEXT)
+        AND ($2::TEXT = '' OR $2::TEXT = ANY(c.tags))
 ),
 vd AS (
     SELECT MAX(created_at)::DATE AS to_date FROM campaign_views WHERE campaign_id IN (SELECT id FROM camps)
@@ -717,13 +737,15 @@ SELECT COALESCE(v.client, c.client) AS client, COALESCE(v.n, 0) AS views, COALES
 -- scope, with $1/$2 exactly as get-dashboard-counts-scoped ($1 = the scope's list ids, $2 =
 -- campaigns get_all, else the campaigns with ANY campaign_lists row on $1; always false under a
 -- global brand list_id). Same window and counting. $3 = the language, bound, exactly as
--- get-dashboard-clients' $1 (integrations GLOBAL-LANG-SPEC D5).
+-- get-dashboard-clients' $1 (integrations GLOBAL-LANG-SPEC D5). $4 = the campaign tag, bound,
+-- exactly as get-dashboard-clients' $2 (integrations CAMPAIGN-TAG-FILTER-SPEC D7).
 WITH camps AS (
     SELECT c.id FROM campaigns c
     WHERE ($2::BOOLEAN OR EXISTS (
         SELECT 1 FROM campaign_lists cl WHERE cl.campaign_id = c.id AND cl.list_id = ANY($1::INT[])
     ))
         AND ($3::TEXT = '' OR c.attribs->>'lang' = $3::TEXT)
+        AND ($4::TEXT = '' OR $4::TEXT = ANY(c.tags))
 ),
 vd AS (
     SELECT MAX(created_at)::DATE AS to_date FROM campaign_views WHERE campaign_id IN (SELECT id FROM camps)
@@ -756,9 +778,11 @@ SELECT COALESCE(v.client, c.client) AS client, COALESCE(v.n, 0) AS views, COALES
 -- (subscriber, campaign) under individual tracking -- a recorded divergence). Unknown country
 -- (NULL) is reported as the empty string. Any scope reads get-dashboard-countries-scoped.
 -- integrations GLOBAL-LANG-SPEC D5 -- $1 = the language, bound, exactly as get-dashboard-clients.
+-- $2 = the campaign tag, bound, exactly as get-dashboard-clients' (CAMPAIGN-TAG-FILTER-SPEC D7).
 WITH camps AS (
     SELECT c.id FROM campaigns c
-    WHERE $1::TEXT = '' OR c.attribs->>'lang' = $1::TEXT
+    WHERE ($1::TEXT = '' OR c.attribs->>'lang' = $1::TEXT)
+        AND ($2::TEXT = '' OR $2::TEXT = ANY(c.tags))
 ),
 vd AS (
     SELECT MAX(created_at)::DATE AS to_date FROM campaign_views WHERE campaign_id IN (SELECT id FROM camps)
@@ -785,13 +809,14 @@ SELECT COALESCE(v.country, c.country) AS country, COALESCE(v.n, 0) AS views, COA
 
 -- name: get-dashboard-countries-scoped
 -- Fork (dashboard counts, integrations DASHBOARD-COUNTS-SPEC R4). get-dashboard-countries over a
--- scope, with $1/$2/$3 exactly as get-dashboard-clients-scoped. Same window and counting.
+-- scope, with $1/$2/$3/$4 exactly as get-dashboard-clients-scoped. Same window and counting.
 WITH camps AS (
     SELECT c.id FROM campaigns c
     WHERE ($2::BOOLEAN OR EXISTS (
         SELECT 1 FROM campaign_lists cl WHERE cl.campaign_id = c.id AND cl.list_id = ANY($1::INT[])
     ))
         AND ($3::TEXT = '' OR c.attribs->>'lang' = $3::TEXT)
+        AND ($4::TEXT = '' OR $4::TEXT = ANY(c.tags))
 ),
 vd AS (
     SELECT MAX(created_at)::DATE AS to_date FROM campaign_views WHERE campaign_id IN (SELECT id FROM camps)

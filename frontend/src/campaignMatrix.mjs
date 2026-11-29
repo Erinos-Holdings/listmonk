@@ -23,6 +23,7 @@
 // (the language is langCell).
 import { matchesLaunch, normalizeLaunch } from './brandScope.mjs'; // eslint-disable-line import/extensions
 import { langColumnText, showLangColumn } from './naming.mjs'; // eslint-disable-line import/extensions
+import { tagMatches } from './tagScope.mjs'; // eslint-disable-line import/extensions
 import { normalizeMeasure } from './conversionCells.mjs'; // eslint-disable-line import/extensions
 import {
   gapClass as gapTierClass, gapCounts, gapOf, gapReasonTip, gapText, poolCounts,
@@ -351,6 +352,8 @@ export function shapeRow(r, brandLabel = (s) => s, gapThresholds = null, gapStat
     name: str(r.name),
     // Fork (naming standard, NAMING-STANDARD-SPEC D1/D10) -- the language chip and the former-name hover.
     lang: str(r.lang),
+    // Integrations CAMPAIGN-TAG-FILTER-SPEC D7 -- the stored tags (filterByTag reads them).
+    tags: Array.isArray(r.tags) ? r.tags : [],
     former_name: typeof r.former_name === 'string' && r.former_name !== '' ? r.former_name : null,
     status: str(r.status),
     evergreen: r.evergreen === true,
@@ -406,6 +409,13 @@ export function filterByLaunch(rows, launch, docs) {
     return rows;
   }
   return rows.filter((r) => r.brand !== '' && matchesLaunch(r.brand, l, docs));
+}
+
+// Integrations CAMPAIGN-TAG-FILTER-SPEC D5/D7 -- the navbar Tag selector over shaped rows, applied as
+// the language is: before the totals and the Campaign-mode grouping. The Matrix takes no tag
+// parameter.
+export function filterByTag(rows, tag) {
+  return rows.filter((r) => tagMatches(r.tags, tag));
 }
 
 // shapeRows is the API rows flattened, then narrowed by the launch filter. The server has applied

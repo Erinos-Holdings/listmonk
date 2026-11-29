@@ -141,14 +141,15 @@ export function afterBrandChange(state, scopeListIds) {
 // the brand-selector scope, (POLISH3 D2) the route status scope or (MATRIX-POLISH-SPEC D10.2) the
 // route id scope, since the by-query bulk delete carries only query + evergreen. Fork (naming
 // standard, NAMING-STANDARD-SPEC D2, review S4-1) -- nor under the language toggle: offered only when
-// it is All ('all', '' or absent).
+// it is All ('all', '' or absent). Fork (CAMPAIGN-TAG-FILTER-SPEC D5) -- nor under a tag: the by-query
+// delete carries none, so "all N" would reach untagged campaigns.
 export function canSelectAll({
   bulkAll = false, total = 0, perPage = 0, listID = null, routeListIDs = null, scopeListIds = null, routeStatus = null,
-  routeIDs = null, lang = 'all',
+  routeIDs = null, lang = 'all', tag = '',
 } = {}) {
   const langAll = lang === 'all' || lang === '' || lang === null || lang === undefined;
   return !bulkAll && total > perPage && (listID === null || listID === undefined)
-    && !hasRouteScope(routeListIDs) && !scopeListIds && !routeStatus && !hasRouteScope(routeIDs) && langAll;
+    && !hasRouteScope(routeListIDs) && !scopeListIds && !routeStatus && !hasRouteScope(routeIDs) && langAll && !tag;
 }
 
 // ---------------------------------------------------------------------------------------------

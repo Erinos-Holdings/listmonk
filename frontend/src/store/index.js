@@ -11,6 +11,9 @@ import {
   LANG_PREF, effectiveLang, normalizeLang, subscribersLang,
 } from '../langScope.mjs'; // eslint-disable-line import/extensions
 import { MODE_PREF, normalizeMode } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
+import {
+  TAG_PERMS, TAG_PREF, effectiveTag, normalizeTag,
+} from '../tagScope.mjs'; // eslint-disable-line import/extensions
 
 Vue.use(Vuex);
 
@@ -25,6 +28,12 @@ const prefs = new Utils();
 // BRAND-GROUPS-SPEC D2) -- shared by the launch value and the group rules.
 function canBrands() {
   return typeof Vue.prototype.$can === 'function' && Vue.prototype.$can('brands:get');
+}
+
+// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D3/D4) -- whether the user holds a campaign read
+// permission (the canBrands rule: a call, not reactive state).
+function canTags() {
+  return typeof Vue.prototype.$can === 'function' && Vue.prototype.$can(...TAG_PERMS);
 }
 
 export default new Vuex.Store({
@@ -55,6 +64,10 @@ export default new Vuex.Store({
     // Fork (naming standard, NAMING-STANDARD-SPEC D2) -- the language toggle's stored value
     // (pref `brand.lang`); the langSelection getter resolves an unknown one to 'all'.
     langStored: prefs.getPref(LANG_PREF) || 'all',
+    // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D3/D4) -- the Tag selector's stored value (pref
+    // `brand.tag`, '' = All tags) and the GET /api/campaigns/tags options.
+    tagStored: prefs.getPref(TAG_PREF) || '',
+    tagOptions: [],
     // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D1) -- the Campaign mode toggle's stored
     // value (pref `campaigns.mode`); the campaignMode getter resolves an unknown one to 'off'.
     campaignModeStored: prefs.getPref(MODE_PREF) || 'off',
@@ -128,6 +141,18 @@ export default new Vuex.Store({
       prefs.setPref(LANG_PREF, v);
     },
 
+    // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D4) -- the Tag selector's change: the store and
+    // the pref, no reload. The `brand.tag` pref's one writer; only TagSelector.vue calls it.
+    selectTag(state, tag) {
+      const v = normalizeTag(tag);
+      state.tagStored = v;
+      prefs.setPref(TAG_PREF, v);
+    },
+
+    setTagOptions(state, tags) {
+      state.tagOptions = Array.isArray(tags) ? tags : [];
+    },
+
     // Fork (campaign mode, CAMPAIGN-MODE-SPEC D1, I14) -- the toggle's change: the store and the
     // pref, no reload. The `campaigns.mode` pref's one writer; only CampaignModeToggle.vue calls it.
     // A presentation choice, never a permission input.
@@ -168,6 +193,18 @@ export default new Vuex.Store({
   },
 
   actions: {
+    // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D4) -- the tag options (app load and each open of
+    // the dropdown); no request for a user without a campaign read permission. A failed read keeps
+    // the options already held.
+    loadTagOptions({ commit }) {
+      if (!canTags()) {
+        return Promise.resolve();
+      }
+      return Vue.prototype.$api.getCampaignTags().then((tags) => {
+        commit('setTagOptions', tags);
+      }).catch(() => {});
+    },
+
     // Fork (launch filter, LAUNCH-FILTER-SPEC D3) -- the one fetch path of the health documents
     // (App.vue on mount under brands:get, the Brands page on mount and refresh). A failed read
     // commits nothing. $api is set on the prototype before the app mounts (main.js); importing
@@ -286,6 +323,9 @@ export default new Vuex.Store({
     // apply: the normalised value while the toggle is visible, else All.
     langSubscribers: (state) => subscribersLang(state.langStored, state[models.serverConfig]),
     viewPane: (state) => state.viewPane,
+    // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D4) -- the tag the views apply ('' = All; All for
+    // a user without a campaign read permission). Never a permission input.
+    tagSelection: (state) => effectiveTag(state.tagStored, canTags()),
     // Fork (campaign mode, CAMPAIGN-MODE-SPEC D1) -- 'off' | 'groups'.
     campaignMode: (state) => normalizeMode(state.campaignModeStored),
   },

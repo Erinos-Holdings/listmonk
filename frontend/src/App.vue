@@ -24,6 +24,9 @@
           <!-- Fork (naming standard, NAMING-STANDARD-SPEC D2; GLOBAL-LANG-SPEC D1) -- the language
                toggle, beside the selector, on every navbar route (hidden with app.lang_enable off). -->
           <language-toggle />
+          <!-- Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D4) -- the campaign Tag selector, beside
+               the language toggle (hidden with no tags under All, or no campaign read permission). -->
+          <tag-selector />
           <launch-filter />
           <!-- Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D1) -- the "Campaign mode" switch,
                right of the launch filter. -->
@@ -31,6 +34,7 @@
         </div>
         <div v-else class="navbar-item brand-context">
           <language-toggle />
+          <tag-selector />
           <campaign-mode-toggle />
         </div>
       </template>
@@ -153,6 +157,7 @@ import Navigation from './components/Navigation.vue';
 import BrandSelector from './components/BrandSelector.vue';
 import LaunchFilter from './components/LaunchFilter.vue';
 import LanguageToggle from './components/LanguageToggle.vue';
+import TagSelector from './components/TagSelector.vue';
 import CampaignModeToggle from './components/CampaignModeToggle.vue';
 import HealthSync from './components/HealthSync.vue';
 
@@ -164,6 +169,7 @@ export default Vue.extend({
     BrandSelector,
     LaunchFilter,
     LanguageToggle,
+    TagSelector,
     CampaignModeToggle,
     HealthSync,
   },

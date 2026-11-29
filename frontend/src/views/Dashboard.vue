@@ -420,6 +420,7 @@ import {
 } from '../dashboardSubs.mjs'; // eslint-disable-line import/extensions
 import { isSendPlus, sendLangCode } from '../langs';
 import { langParam } from '../langScope.mjs'; // eslint-disable-line import/extensions
+import { dashboardParams } from '../tagScope.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 
 export default Vue.extend({
@@ -495,10 +496,9 @@ export default Vue.extend({
 
     // GLOBAL-LANG-SPEC D5 -- every Dashboard read also carries the effective language (no lang
     // under All). A presentation filter: the server binds it, never a permission input (D9).
+    // CAMPAIGN-TAG-FILTER-SPEC D5 -- and the Tag selector's tag (tagScope.mjs::dashboardParams).
     scopeParams() {
-      const p = this.scopeListIds ? { list_id: this.scopeListIds } : {};
-      const lang = langParam(this.langEffective);
-      return lang ? { ...p, lang } : p;
+      return dashboardParams(this.scopeListIds, langParam(this.langEffective), this.tagSelection);
     },
 
     // The Tracked/Matched tooltip (definition, floor, as-of, stale note) -- conversionCells.mjs.
@@ -675,7 +675,7 @@ export default Vue.extend({
   computed: {
     ...mapState(['settings', 'serverConfig']),
     // GLOBAL-LANG-SPEC D5 -- the effective language selection (All with app.lang_enable off).
-    ...mapGetters(['langEffective']),
+    ...mapGetters(['langEffective', 'tagSelection']),
 
     // The Sends + Clicks chart's axes, legend and tooltip (sendsClicksChart.mjs); the Clicks axis
     // max follows the fetched data (the chart re-reads options on change).
@@ -810,6 +810,11 @@ export default Vue.extend({
 
     // GLOBAL-LANG-SPEC D5 -- a language change re-issues them too (once the lists have loaded).
     langEffective() {
+      this.afterListsLoaded(() => this.fetchData());
+    },
+
+    // CAMPAIGN-TAG-FILTER-SPEC D5 -- a Tag selector change, the same.
+    tagSelection() {
       this.afterListsLoaded(() => this.fetchData());
     },
   },
