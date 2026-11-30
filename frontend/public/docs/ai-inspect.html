@@ -80,10 +80,10 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (why every link must be the reader's own shop link) · <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (the copy direction the journey drafts follow).</p>
 
 <h2>How Inspect works</h2>
-<p>Inspect runs 82 questions on every campaign before it can start: 64 fixed checks and 18 AI questions. Use this as the reference for writers, translators and any AI that drafts our emails. Write to it and the inspection comes back clean.</p>
+<p>Inspect runs 80 questions on every campaign before it can start: 64 fixed checks and 16 AI questions. Use this as the reference for writers, translators and any AI that drafts our emails. Write to it and the inspection comes back clean.</p>
 <ul class="plain">
   <li><b>Fixed checks (64)</b> are rules the software applies the same way every time: a missing preheader, a broken link, a footer that isn&#x27;t the official one. The same email always gets the same answer.</li>
-  <li><b>AI questions (18)</b> need judgment: is this in the right language, does the subject match the body, does the button go where it says. An AI model reads the email and answers each one. Its answers can vary from run to run (see <i>How the AI questions can go wrong</i> below).</li>
+  <li><b>AI questions (16)</b> need judgment: is this in the right language, does the subject match the body, does the button go where it says. An AI model reads the email and answers each one. Its answers can vary from run to run (see <i>How the AI questions can go wrong</i> below).</li>
 </ul>
 <p>Each result lands in one of three places in the Inspect window:</p>
 <div class="tablewrap"><table>
@@ -110,8 +110,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Placeholders</td><td>No <code>[bracket]</code> placeholder, TODO, lorem or <code>XX%</code> left in</td><td>Fixed check + AI question</td></tr>
   <tr><td>Language</td><td>Body, subject, preheader and any text drawn in images in the campaign&#x27;s language. Brand and product names are fine in any language</td><td>AI questions</td></tr>
   <tr><td>Language</td><td>Dates, prices, decimal commas and quotation marks written the local way</td><td>AI question</td></tr>
-  <tr><td>Dates and offers</td><td>The same offer shows the same date, price and percentage everywhere; no deadline already past</td><td>AI question. The AI only quotes each deadline; the software decides whether it is past</td></tr>
-  <tr><td>Claims</td><td>Health, guarantee, &quot;win&quot; or before-and-after claims are flagged for a person to check</td><td>AI question</td></tr>
+  <tr><td>Dates and offers</td><td>No deadline already past</td><td>AI question. The AI only quotes each deadline; the software decides whether it is past</td></tr>
   <tr><td>Images</td><td>Text inside an image readable on a phone (about 14 px or larger); total images under 1 MB; every image ready for dark mode</td><td>Fixed check + AI question</td></tr>
   <tr><td>Buttons and text</td><td>Easy to read against their background (4.5:1 contrast for text, 3:1 for buttons)</td><td>WCAG 2.2, the web accessibility standard</td></tr>
   <tr><td>Length</td><td>Short enough that Gmail won&#x27;t cut the email off (about 90 KB)</td><td>Gmail clips at about 102 KB</td></tr>
@@ -171,8 +170,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </ul></li>
 </ol>
 
-<h2>The 18 AI questions</h2>
-<p>The AI reads the subject, preheader, body text, every image and every link, and answers 18 questions in three passes. The weight of each question is fixed in advance, never chosen by the AI. <b>Must decide</b> means the finding must be fixed or accepted before the send; <b>Advisory</b> never stops it; a <b>Suggestion</b> is acknowledged on its own row.</p>
+<h2>The 16 AI questions</h2>
+<p>The AI reads the subject, preheader, body text, every image and every link, and answers 16 questions in three passes. The weight of each question is fixed in advance, never chosen by the AI. <b>Must decide</b> means the finding must be fixed or accepted before the send; <b>Advisory</b> never stops it; a <b>Suggestion</b> is acknowledged on its own row.</p>
 <div class="tablewrap"><table>
   <tr><th>Group</th><th>Question</th><th>Weight</th></tr>
   <tr><td><b>Language</b></td><td>Are the subject and preheader in the campaign&#x27;s language?</td><td>Must decide</td></tr>
@@ -181,11 +180,9 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td></td><td>Has a line in another language slipped in (a greeting, a legal line)?</td><td>Advisory</td></tr>
   <tr><td><b>Copy accuracy</b></td><td>Is any placeholder or sample copy left in (lorem, TODO, <code>XX%</code>)?</td><td>Must decide</td></tr>
   <tr><td></td><td>Do the subject and preheader match what the body delivers (offer, product, date)?</td><td>Must decide</td></tr>
-  <tr><td></td><td>Are dates, prices and percentages consistent everywhere the same offer appears?</td><td>Must decide</td></tr>
   <tr><td></td><td>Is a deadline already past? The AI quotes each deadline; the software compares it with the send time</td><td>Must decide</td></tr>
   <tr><td></td><td>Spelling and grammar, and brand and product names spelled as the brand spells them</td><td>Advisory</td></tr>
   <tr><td><b>Reader safety</b></td><td>Does every sentence still read right when the first name is missing?</td><td>Must decide</td></tr>
-  <tr><td></td><td>Does a claim need a disclaimer (health, guarantee, sweepstakes, before-and-after)? The AI only flags it; a person decides</td><td>Advisory</td></tr>
   <tr><td><b>Links and buttons</b></td><td>Is there one clear main call to action?</td><td>Must decide</td></tr>
   <tr><td></td><td>Does the main button go where its label says (&quot;Shop&quot; goes to the reader&#x27;s own shop link)?</td><td>Must decide</td></tr>
   <tr><td></td><td>Does every link and linked image go where its text or picture promises?</td><td>Advisory</td></tr>
@@ -194,7 +191,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td></td><td>Is one of the first three images this brand&#x27;s logo? When it finds one that isn&#x27;t registered yet, the Inspect window asks a reviewer to approve it</td><td>Advisory</td></tr>
   <tr><td></td><td>Is a button drawn inside a larger image instead of built as a real button?</td><td>Suggestion</td></tr>
 </table></div>
-<p class="note">Three questions on the Nov 24 list are no longer asked of the AI: the accidental re-send and the repeated preheader are fixed checks now, and the single-product photo question was replaced by the fixed warning on an image with no link.</p>
+<p class="note">Five questions on the Nov 24 list are no longer asked of the AI: the accidental re-send and the repeated preheader are fixed checks now, and the single-product photo question was replaced by the fixed warning on an image with no link. Two more were retired on Nov 30, 2026: whether dates, prices and percentages agree wherever an offer appears, and whether a health, guarantee, sweepstakes or before-and-after claim should be flagged for a person. Neither caught a real mistake on record; whether a deadline is already past is still checked.</p>
 <p>Names are never &quot;another language&quot;: brand, product and people&#x27;s names, and words a native reader uses untranslated (&quot;email&quot;, &quot;online&quot;), always pass. An image&#x27;s file name is never evidence of its language.</p>
 
 <h2>How the AI questions can go wrong</h2>
@@ -206,7 +203,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>It sees only what we give it.</b> It doesn&#x27;t know a slogan from the website, a campaign plan or a creator&#x27;s intent unless the email, the brand&#x27;s settings or past sends show it.</li>
   <li><b>Language calls are its hardest.</b> Translation quality, tone and whether a phrase &quot;sounds right&quot; are real judgments; treat them as a prompt for a native speaker, not a verdict.</li>
 </ul>
-<p><b>What we&#x27;ve done about it.</b> Anything that is arithmetic or a fact has moved out of the AI and into fixed code: the AI only <i>quotes</i> each deadline, and the software decides whether it is past. A weekday is checked against its own date the same way. The re-send and repeated-preheader questions became fixed checks. Every AI call now carries one review stance: report what a careful reader would get wrong, and say so when unsure. When an AI finding still looks wrong, Accept risk with a one-line reason. Those reasons are how we find and fix the questions that misfire.</p>
+<p><b>What we&#x27;ve done about it.</b> Anything that is arithmetic or a fact has moved out of the AI and into fixed code: the AI only <i>quotes</i> each deadline, and the software decides whether it is past. The re-send and repeated-preheader questions became fixed checks. Every AI call now carries one review stance: report what a careful reader would get wrong, and say so when unsure. When an AI finding still looks wrong, Accept risk with a one-line reason. Those reasons are how we find and fix the questions that misfire.</p>
 
 <h2>Decisions for Marketing</h2>
 <p>Some numbers in Inspect are my settings, not standards Marketing has signed off. These are the ones that came up on Drop 3. <span class="pushback"><span class="lead">Pending</span>None of the five is decided yet.</span> Once you decide, Inspect is changed to match and this page becomes the record.</p>
@@ -227,7 +224,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td><b>Preheader</b></td><td>Says something the subject doesn&#x27;t; never left blank or copied from the subject</td><td>100 characters or fewer today (Marketing may lower this; 60 is suggested)</td></tr>
   <tr><td><b>Copy</b></td><td>No <code>[brackets]</code>, TODO, lorem or <code>XX%</code> left anywhere</td><td>Nothing left to fill in</td></tr>
   <tr><td></td><td>First-name greeting uses the fallback, e.g. &quot;Hi there&quot;</td><td>The sentence still reads right with no name</td></tr>
-  <tr><td></td><td>The same offer shows the same date, price and percentage everywhere; no deadline already past</td><td>Every mention agrees</td></tr>
+  <tr><td></td><td>No deadline already past</td><td>Every deadline is still ahead at the send</td></tr>
   <tr><td></td><td>Taglines use the site&#x27;s own translation</td><td>Matches the website word for word</td></tr>
   <tr><td></td><td>Dates, prices and decimals written the local way</td><td>e.g. 27. November, 19,99 € in German</td></tr>
   <tr><td><b>Links</b></td><td>Every link, including the header logo, images and buttons, uses the reader&#x27;s shop link (<i>Insert attribute</i> &gt; shop link). Never paste the brand&#x27;s website address</td><td>No hard-coded brand-site link anywhere</td></tr>
