@@ -80,10 +80,10 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (why every link must be the reader's own shop link) · <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (the copy direction the journey drafts follow).</p>
 
 <h2>How Inspect works</h2>
-<p>Inspect runs 80 questions on every campaign before it can start: 64 fixed checks and 16 AI questions. Use this as the reference for writers, translators and any AI that drafts our emails. Write to it and the inspection comes back clean.</p>
+<p>Inspect runs 81 questions on every campaign before it can start: 66 fixed checks and 15 AI questions. Use this as the reference for writers, translators and any AI that drafts our emails. Write to it and the inspection comes back clean.</p>
 <ul class="plain">
-  <li><b>Fixed checks (64)</b> are rules the software applies the same way every time: a missing preheader, a broken link, a footer that isn&#x27;t the official one. The same email always gets the same answer.</li>
-  <li><b>AI questions (16)</b> need judgment: is this in the right language, does the subject match the body, does the button go where it says. An AI model reads the email and answers each one. Its answers can vary from run to run (see <i>How the AI questions can go wrong</i> below).</li>
+  <li><b>Fixed checks (66)</b> are rules the software applies the same way every time: a missing preheader, a broken link, a footer that isn&#x27;t the official one. The same email always gets the same answer.</li>
+  <li><b>AI questions (15)</b> need judgment: is this in the right language, does the subject match the body, does the button go where it says. An AI model reads the email and answers each one. Its answers can vary from run to run (see <i>How the AI questions can go wrong</i> below).</li>
 </ul>
 <p>Each result lands in one of three places in the Inspect window:</p>
 <div class="tablewrap"><table>
@@ -105,8 +105,9 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Links</td><td><b>Every link goes to the reader&#x27;s own shop link</b> on a brand with its own site (Curated, Ruze, Thirsty Girl, BNKD). No hard-coded brand-site links, including header logos and images</td><td>Our creator-attribution rule</td></tr>
   <tr><td>Links</td><td>The main button says what it does and goes there; every image link goes where its picture promises</td><td>AI questions</td></tr>
   <tr><td>Links</td><td>No link to another brand</td><td>Fixed check</td></tr>
+  <tr><td>Links</td><td>A help-center link (support.curatedby.you) opens the article in the campaign&#x27;s language when one exists</td><td>Fixed check (a warning)</td></tr>
   <tr><td>Footer</td><td>The official footer blocks only, never a copied footer</td><td>Legal and brand requirement</td></tr>
-  <tr><td>Greeting</td><td>A first-name greeting always has a fallback (&quot;Hi there&quot;) and the sentence still reads right without the name</td><td>Fixed check + AI question</td></tr>
+  <tr><td>Greeting</td><td>A first-name greeting always has a fallback (&quot;Hi there&quot;), the fallback word is in the campaign&#x27;s language (never the English &quot;there&quot; in a French, Spanish, German or Italian email), and the sentence still reads right without the name</td><td>Fixed checks + AI question</td></tr>
   <tr><td>Placeholders</td><td>No <code>[bracket]</code> placeholder, TODO, lorem or <code>XX%</code> left in</td><td>Fixed check + AI question</td></tr>
   <tr><td>Language</td><td>Body, subject, preheader and any text drawn in images in the campaign&#x27;s language. Brand and product names are fine in any language</td><td>AI questions</td></tr>
   <tr><td>Language</td><td>Dates, prices, decimal commas and quotation marks written the local way</td><td>AI question</td></tr>
@@ -117,12 +118,13 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Spam score</td><td>Below 3.0 on SpamAssassin; 5.0 or more blocks</td><td>Common industry threshold</td></tr>
 </table></div>
 
-<h2>The 64 fixed checks</h2>
+<h2>The 66 fixed checks</h2>
 <p>The fixed checks fall into eight groups. Groups 1, 2, 3 and 5 are the writer&#x27;s and translator&#x27;s to get right; the rest is campaign setup and the builder&#x27;s job.</p>
 <ol class="plain">
   <li><b>Copy and personalization</b> — writer<ul class="plain">
   <li>No broken or disallowed personalization codes.</li>
   <li>A first-name greeting always has a fallback, so an unknown name reads &quot;Hi there&quot;.</li>
+  <li>Outside English, the greeting&#x27;s fallback word is not the English &quot;there&quot;: a subscriber with no name would read &quot;Bonjour there,&quot;. Replace it with a word in the campaign&#x27;s language.</li>
   <li>No unfilled <code>[placeholder]</code> left in the subject, preheader or body.</li>
 </ul></li>
   <li><b>Subject and preheader</b> — writer<ul class="plain">
@@ -136,6 +138,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>Every link keeps the reader&#x27;s own shop link.</b> On a brand with its own site, any link that skips the reader&#x27;s shop link blocks; only a review admin can accept it. This is how a creator gets credit for the sale.</li>
   <li>No link points at another brand.</li>
   <li>An image with no link is a warning: a reader who taps it goes nowhere.</li>
+  <li>A help-center link that opens the article in another language is a warning: link the campaign&#x27;s language version if one exists.</li>
   <li>Links are well-formed, open, aren&#x27;t unsafe, and were all checked in time.</li>
   <li>Social links name a real account.</li>
   <li>Opens and clicks are tracked, and hand-added tracking tags agree with the automatic ones.</li>
@@ -170,14 +173,13 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </ul></li>
 </ol>
 
-<h2>The 16 AI questions</h2>
-<p>The AI reads the subject, preheader, body text, every image and every link, and answers 16 questions in three passes. The weight of each question is fixed in advance, never chosen by the AI. <b>Must decide</b> means the finding must be fixed or accepted before the send; <b>Advisory</b> never stops it; a <b>Suggestion</b> is acknowledged on its own row.</p>
+<h2>The 15 AI questions</h2>
+<p>The AI reads the subject, preheader, body text, every image and every link, and answers 15 questions in three passes. The weight of each question is fixed in advance, never chosen by the AI. <b>Must decide</b> means the finding must be fixed or accepted before the send; <b>Advisory</b> never stops it; a <b>Suggestion</b> is acknowledged on its own row.</p>
 <div class="tablewrap"><table>
   <tr><th>Group</th><th>Question</th><th>Weight</th></tr>
   <tr><td><b>Language</b></td><td>Are the subject and preheader in the campaign&#x27;s language?</td><td>Must decide</td></tr>
   <tr><td></td><td>Are dates, money, decimals, quotation marks and accents written the local way, with no garbled characters?</td><td>Must decide</td></tr>
   <tr><td></td><td>Is the body text, and any text drawn inside images, in the campaign&#x27;s language?</td><td>Advisory</td></tr>
-  <tr><td></td><td>Has a line in another language slipped in (a greeting, a legal line)?</td><td>Advisory</td></tr>
   <tr><td><b>Copy accuracy</b></td><td>Is any placeholder or sample copy left in (lorem, TODO, <code>XX%</code>)?</td><td>Must decide</td></tr>
   <tr><td></td><td>Do the subject and preheader match what the body delivers (offer, product, date)?</td><td>Must decide</td></tr>
   <tr><td></td><td>Is a deadline already past? The AI quotes each deadline; the software compares it with the send time</td><td>Must decide</td></tr>
@@ -191,7 +193,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td></td><td>Is one of the first three images this brand&#x27;s logo? When it finds one that isn&#x27;t registered yet, the Inspect window asks a reviewer to approve it</td><td>Advisory</td></tr>
   <tr><td></td><td>Is a button drawn inside a larger image instead of built as a real button?</td><td>Suggestion</td></tr>
 </table></div>
-<p class="note">Five questions on the Nov 24 list are no longer asked of the AI: the accidental re-send and the repeated preheader are fixed checks now, and the single-product photo question was replaced by the fixed warning on an image with no link. Two more were retired on Nov 30, 2026: whether dates, prices and percentages agree wherever an offer appears, and whether a health, guarantee, sweepstakes or before-and-after claim should be flagged for a person. Neither caught a real mistake on record; whether a deadline is already past is still checked.</p>
+<p class="note">Five questions on the Nov 24 list are no longer asked of the AI: the accidental re-send and the repeated preheader are fixed checks now, and the single-product photo question was replaced by the fixed warning on an image with no link. Three more were retired on Nov 30, 2026: whether dates, prices and percentages agree wherever an offer appears; whether a health, guarantee, sweepstakes or before-and-after claim should be flagged for a person; and a separate check for a stray line in another language, which the body-language question already covers. The first two never caught a real mistake on record; whether a deadline is already past is still checked, and an English greeting fallback in a non-English email is now a fixed check.</p>
 <p>Names are never &quot;another language&quot;: brand, product and people&#x27;s names, and words a native reader uses untranslated (&quot;email&quot;, &quot;online&quot;), always pass. An image&#x27;s file name is never evidence of its language.</p>
 
 <h2>How the AI questions can go wrong</h2>
