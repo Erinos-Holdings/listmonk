@@ -482,6 +482,61 @@ func TestCharityReaders(t *testing.T) {
 	}
 }
 
+// --- Stage 4 R1 -- get-campaign-gmail-gap is a delivery reader: a charity row is no recipient ---
+
+func TestCharityGmailGap(t *testing.T) {
+	w := newCharityWorld(t)
+	f, h := w.f, w.h
+	w.creator("Cr1", "alice", "auto")
+	attr := `{"shop_links": {"acme": ` + link("creator", "alice") + `}}`
+	gIn := w.member("in@gmail.com", attr)
+	w.member("out@gmail.com", `{}`)
+	w.member("in@yahoo.com", attr)
+	w.member("out@yahoo.com", `{}`)
+	w.member("out2@yahoo.com", `{}`)
+	journeyList := f.list("Acme first order", "brand:acme")
+	gSmart := w.member("smart@gmail.com", `{}`) // a non-member AND a journey send: only a charity row
+	f.send(f.camp("Acme thanks", true, "regular", "running", `{}`, journeyList), gSmart, "1 hour")
+
+	on := f.camp("Giving", false, "regular", "running", `{"charity_audience": true}`, w.target)
+	off := f.camp("Plain", false, "regular", "running", `{}`, w.target)
+	st := &store{queries: h.q, core: h.app.core}
+	if _, err := st.NextCampaigns([]int64{}, []int64{}); err != nil {
+		t.Fatal(err)
+	}
+	// Both sent to the end (the checkpoint past every member).
+	h.db.MustExec(`UPDATE campaigns SET status = 'finished', last_subscriber_id = max_subscriber_id, sent = 1 WHERE id IN ($1, $2)`, on, off)
+	h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client) VALUES ($1, $2, 'gmail-proxy')`, on, gIn)
+
+	raw, err := h.app.core.GetCampaignAnalyticsGmailGap([]int{on, off}, "2000-01-01", "2100-01-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Rows []struct {
+			ID         int `json:"campaign_id"`
+			Gmail      int `json:"gmail"`
+			GmailProxy int `json:"gmail_proxy"`
+			Yahoo      int `json:"yahoo"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	got := map[int][3]int{}
+	for _, r := range out.Rows {
+		got[r.ID] = [3]int{r.Gmail, r.GmailProxy, r.Yahoo}
+	}
+	// The charity campaign: only its charity members are recipients (1 Gmail, 1 Yahoo).
+	if got[on] != [3]int{1, 1, 1} {
+		t.Fatalf("charity campaign gmail/proxy/yahoo %v, want [1 1 1]", got[on])
+	}
+	// Smart Sending behaviour unchanged: the plain campaign's journey skip stays a recipient here.
+	if got[off] != [3]int{3, 0, 3} {
+		t.Fatalf("plain campaign gmail/proxy/yahoo %v, want [3 0 3]", got[off])
+	}
+}
+
 // --- I9, I21 -- the feed routes ---
 
 func TestCharityFeedRoutes(t *testing.T) {

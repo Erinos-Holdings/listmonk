@@ -795,6 +795,11 @@ grecip AS (
                   WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'
                   ELSE m.sl_status != 'unsubscribed' END)
         AND (c.attribs->>'lang' IS NULL OR m.lang2 = c.attribs->>'lang')
+        -- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D4, Stage 4 R1) -- a DELIVERY
+        -- reader, so a member the claim recorded with reason charity (never sent) is no recipient.
+        -- Only charity -- the existing Smart Sending behaviour is unchanged.
+        AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
+            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id AND sk.reason = 'charity')
 ),
 gcnt AS (
     SELECT r.campaign_id,

@@ -666,4 +666,8 @@ func TestCharityQueriesParse(t *testing.T) {
 	if !strings.Contains(qs["snapshot-campaign-shop-link-audience"].Query, "k.reason = 'charity'") {
 		t.Error("snapshot-campaign-shop-link-audience (a delivery reader) does not exclude charity-skipped members")
 	}
+	// Stage 4 R1 -- the Gmail gap's recipients (grecip) are a delivery reader too.
+	if !strings.Contains(qs["get-campaign-gmail-gap"].Query, "sk.reason = 'charity'") {
+		t.Error("get-campaign-gmail-gap (a delivery reader) does not exclude charity-skipped members")
+	}
 }
