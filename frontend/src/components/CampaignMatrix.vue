@@ -170,7 +170,7 @@
                 :data-cy="`cm-skipped-${row.totals ? 'totals' : row.id}`">
                 {{ cell(row, 'skipped') }}
               </td>
-              <!-- SIXTY-DAY-OPENS-SPEC D5: Look-back (J. −24h), Look-ahead (J. +24h), Unengaged 60d and (PROMO-SERIES-SPEC
+              <!-- SIXTY-DAY-OPENS-SPEC D5: J. ±24h (look-back + look-ahead, one column since 2026-11-30), Unengaged 60d and (PROMO-SERIES-SPEC
                    D5) Purchased (expanded only). -->
               <td v-else-if="isReason(c.field)" :key="c.field" class="has-text-right bm-skip" :class="bmTd(c.field)"
                 :data-cy="`cm-${c.field}-${row.totals ? 'totals' : row.id}`">

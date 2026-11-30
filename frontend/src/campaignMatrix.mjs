@@ -48,7 +48,9 @@ export const GAP_FIELDS = Object.freeze(['gmail_open', 'yahoo_open', 'gmail_gap'
 // Integrations SIXTY-DAY-OPENS-SPEC D5 -- Skipped by reason (the server's three counts, which sum to
 // skipped): the sub-columns the Skipped header's glyph expands, in this order.
 // Integrations PROMO-SERIES-SPEC D5 -- a fourth reason, Purchased, after Unengaged 60d.
-export const REASON_FIELDS = Object.freeze(['skipped_lookback', 'skipped_lookahead', 'skipped_silent', 'skipped_purchased']);
+// The user, 2026-11-30: look-back and look-ahead are ONE column, J. ±24h (`skipped_journey`, their sum,
+// derived in shapeRow) -- the server still returns the two counts separately.
+export const REASON_FIELDS = Object.freeze(['skipped_journey', 'skipped_silent', 'skipped_purchased']);
 
 // Integrations PROMO-SERIES-SPEC D7 -- the Code and Step columns after Campaign.
 export const PROMO_FIELDS = Object.freeze(['promo_code', 'promo_step']);
@@ -108,8 +110,7 @@ export function statusRank(status) {
 // adds the three reason sub-columns right of Skipped; collapsed, the list is exactly as before.
 const SKIP_GROUP = 'bm-skip';
 const REASON_COLUMNS = Object.freeze([
-  { field: 'skipped_lookback', label: 'analytics.matrix.skippedLookback', help: 'analytics.matrix.skippedLookbackHelp' },
-  { field: 'skipped_lookahead', label: 'analytics.matrix.skippedLookahead', help: 'analytics.matrix.skippedLookaheadHelp' },
+  { field: 'skipped_journey', label: 'analytics.matrix.skippedJourney', help: 'analytics.matrix.skippedJourneyHelp' },
   { field: 'skipped_silent', label: 'analytics.matrix.skippedSilent', help: 'analytics.matrix.skippedSilentHelp' },
   // PROMO-SERIES-SPEC D5: already bought this promo (steps 2 and 3 with Purchase tags).
   { field: 'skipped_purchased', label: 'analytics.matrix.skippedPurchased', help: 'analytics.matrix.skippedPurchasedHelp' },
@@ -186,6 +187,11 @@ export const MISSING = '—';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const numOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+// The sum of the numeric arguments; null when none is a number.
+const sumOrNull = (...vs) => {
+  const n = vs.map(numOrNull).filter((v) => v !== null);
+  return n.length ? n.reduce((t, v) => t + v, 0) : null;
+};
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v : '');
 
@@ -373,8 +379,8 @@ export function shapeRow(r, brandLabel = (s) => s, gapThresholds = null, gapStat
     skipped: r.evergreen === true ? null : numOrNull(r.skipped),
     smartOff: r.evergreen !== true && r.smart_off === true,
     // SIXTY-DAY-OPENS-SPEC D5: the three reason counts, null for a journey (as skipped is).
-    skipped_lookback: r.evergreen === true ? null : numOrNull(r.skipped_lookback),
-    skipped_lookahead: r.evergreen === true ? null : numOrNull(r.skipped_lookahead),
+    // The user, 2026-11-30: one J. ±24h count -- look-back + look-ahead, null when neither is a number.
+    skipped_journey: r.evergreen === true ? null : sumOrNull(r.skipped_lookback, r.skipped_lookahead),
     skipped_silent: r.evergreen === true ? null : numOrNull(r.skipped_silent),
     // PROMO-SERIES-SPEC D5/D7: the fourth reason count; the Code and Step (blank for a journey).
     skipped_purchased: r.evergreen === true ? null : numOrNull(r.skipped_purchased),

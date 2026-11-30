@@ -752,7 +752,7 @@ test('the SKIPPED group: top-row span derived from the columns; Total sub-header
       const g = leftGroupHeaders(brand, lang, expanded);
       assert.equal(g.length, 2);
       assert.equal(g[0].span + g[1].span, cols.length, 'the two spans cover the left columns');
-      assert.equal(g[1].span, expanded ? 5 : 1);
+      assert.equal(g[1].span, expanded ? 4 : 1);
       assert.deepEqual([g[0].label, g[0].cls], ['', '']);
       assert.deepEqual([g[1].label, g[1].cls, g[1].expand], ['analytics.matrix.skipped', 'bm-skip bm-group', true]);
       // The group's columns are the LAST columns, contiguous, and only they carry the class.
@@ -937,10 +937,10 @@ test('SIXTY-DAY-OPENS D5 / PROMO-SERIES T14: collapsed columns are today\'s; exp
   assert.deepEqual(leftColumns(true, true).map((c) => c.field), today);
   assert.deepEqual(leftColumns(true, true, false).map((c) => c.field), today);
   const exp = leftColumns(true, true, true).map((c) => c.field);
-  assert.deepEqual(exp, [...today, 'skipped_lookback', 'skipped_lookahead', 'skipped_silent', 'skipped_purchased']);
-  assert.equal(exp.length - today.length, 4);
+  assert.deepEqual(exp, [...today, 'skipped_journey', 'skipped_silent', 'skipped_purchased']);
+  assert.equal(exp.length - today.length, 3);
   assert.deepEqual(exp.slice(today.length), [...REASON_FIELDS]);
-  assert.deepEqual(leftColumns(false, false, true).map((c) => c.field).slice(-5), ['skipped', ...REASON_FIELDS]);
+  assert.deepEqual(leftColumns(false, false, true).map((c) => c.field).slice(-4), ['skipped', ...REASON_FIELDS]);
   const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
   leftColumns(true, true, true).forEach((c) => {
     assert.ok(en[c.label], c.label);
@@ -970,13 +970,19 @@ test('SIXTY-DAY-OPENS D5: reason cells, totals and the journey; they sum to Skip
     ...api[0], id: 53, evergreen: true, skipped: null, skipped_lookback: 4, skipped_lookahead: 4, skipped_silent: 4,
   });
   assert.equal(cellText(b1, 'skipped_silent', 'pct', fmt), 'n5', 'a count in %/$ mode, never a rate');
-  assert.equal(cellText(b1, 'skipped_lookback', 'num', fmt), 'n3');
+  assert.equal(cellText(b1, 'skipped_journey', 'num', fmt), 'n5', 'J. ±24h = look-back 3 + look-ahead 2');
+  // One count missing: the other alone; both missing: '—'.
+  const oneSide = shapeRow({
+    ...api[0], id: 55, skipped: 3, skipped_lookback: 3,
+  });
+  assert.equal(cellText(oneSide, 'skipped_journey', 'num', fmt), 'n3');
+  assert.equal(cellText(shapeRow({ ...api[0], id: 56, skipped: 2 }), 'skipped_journey', 'num', fmt), MISSING);
   assert.equal(cellText(j, 'skipped_silent', 'num', fmt), MISSING, 'a journey has none');
   // Smart Sending off with 60-day skips: the aggregate shows the count, not "off".
   assert.equal(cellText(b2, 'skipped', 'num', fmt), 'n7');
-  [b1, b2].forEach((r) => assert.equal(r.skipped_lookback + r.skipped_lookahead + r.skipped_silent, r.skipped));
+  [b1, b2].forEach((r) => assert.equal(r.skipped_journey + r.skipped_silent, r.skipped));
   const t = totalsRow([b1, b2, j]);
-  assert.deepEqual([t.skipped, t.skipped_lookback, t.skipped_lookahead, t.skipped_silent], [17, 3, 2, 12]);
+  assert.deepEqual([t.skipped, t.skipped_journey, t.skipped_silent], [17, 5, 12]);
   assert.equal(cellText(t, 'skipped_silent', 'num', fmt), 'n12');
   assert.deepEqual(sortRows([b1, b2, j], { field: 'skipped_silent', order: 'desc' }).map((r) => r.id), [52, 51, 53]);
   // An older server without the fields: null, '—'.
@@ -995,8 +1001,8 @@ test('SIXTY-DAY-OPENS D5: Campaign Analytics -- the Skipped line expands to the 
     { id: 61, name: 'Mid', text: 'n11' }, { id: 62, name: 'Welcome', text: MISSING },
   ]);
   const exp = analyticsSkippedRows(sel, fmt, undefined, true);
-  assert.deepEqual(exp[0].reasons.map((r) => [r.field, r.text]), [['skipped_lookback', 'n1'], ['skipped_lookahead', 'n2'], ['skipped_silent', 'n6'], ['skipped_purchased', 'n2']]);
-  assert.deepEqual(exp[1].reasons.map((r) => r.text), [MISSING, MISSING, MISSING, MISSING]);
+  assert.deepEqual(exp[0].reasons.map((r) => [r.field, r.text]), [['skipped_journey', 'n3'], ['skipped_silent', 'n6'], ['skipped_purchased', 'n2']]);
+  assert.deepEqual(exp[1].reasons.map((r) => r.text), [MISSING, MISSING, MISSING]);
   const view = readFileSync(new URL('./views/CampaignAnalytics.vue', import.meta.url), 'utf8');
   assert.match(view, /analyticsSkippedRows\(this\.form\.campaigns, \(n\) => this\.\$utils\.formatNumber\(n\), \(k, p\) => this\.\$t\(k, p\), this\.skippedExpanded\)/);
   assert.match(view, /skippedExpanded: false,/);
