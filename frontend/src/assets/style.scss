@@ -3149,6 +3149,15 @@ section.campaign {
     z-index: 1;
   }
 
+  /* User 2026-11-30: the measured-only Unschedule button (syncAudienceBox's width floor). */
+  .audience-width-ghost {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    left: -9999px;
+    top: 0;
+  }
+
   /* Smart Sending switch (SMART-SENDING-SPEC D4; user 2026-11-07): a compact row right under the
   To-send box, the same width and right edge (the measured style), label left (its hover is the
   description), switch right -- so the toggle sits beside the number it changes. */

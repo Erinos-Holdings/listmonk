@@ -71,13 +71,13 @@
                 {{ $t('campaigns.review.inspect') }}
               </b-button>
             </b-field>
-            <b-field expanded v-if="canSend && canStart">
+            <b-field expanded v-if="canSend && canStart" :style="startFieldStyle">
               <b-button expanded @click="startCampaign" :loading="loading.campaigns" type="is-primary"
                 :disabled="isBrandBlocked || reviewBlocksStart" icon-left="rocket-launch-outline" data-cy="btn-start">
                 {{ $t('campaigns.start') }}
               </b-button>
             </b-field>
-            <b-field expanded v-if="canSend && canSchedule">
+            <b-field expanded v-if="canSend && canSchedule" :style="startFieldStyle">
               <b-button expanded @click="startCampaign" :loading="loading.campaigns" type="is-primary"
                 :disabled="isBrandBlocked || reviewBlocksStart" icon-left="clock-start" data-cy="btn-schedule">
                 {{ $t('campaigns.schedule') }}
@@ -86,7 +86,7 @@
             <!-- Fork (campaign review, D13 phase 1) -- without campaigns:send, Start/Schedule (and a
                  paused automation's Resume, which is the same button) render DISABLED with the
                  notice, never hidden. Derived from $can, never a phase flag. -->
-            <b-field expanded v-if="reviewEnabled && !canSend && (canStart || canSchedule)">
+            <b-field expanded v-if="reviewEnabled && !canSend && (canStart || canSchedule)" :style="startFieldStyle">
               <b-tooltip :label="$t('campaigns.review.finalReviewNotice')" type="is-dark" position="is-bottom"
                 multilined class="final-review-notice">
                 <b-button expanded disabled type="is-primary" data-cy="btn-start-disabled"
@@ -103,6 +103,14 @@
             </b-field>
           </b-field>
         </div>
+        <!-- Fork (user 2026-11-30) -- an invisible Unschedule button, measured (syncAudienceBox): its
+             width is the floor for Start/Schedule and for the audience box, so the box and its switch
+             rows are as wide on a draft or finished campaign as on a scheduled one. Outside
+             headerButtons so it is never "the right-most button". -->
+        <b-button v-if="audienceBox" ref="widthGhost" type="is-primary" icon-left="clock-start"
+          class="audience-width-ghost" tabindex="-1" aria-hidden="true">
+          {{ $t('campaigns.unSchedule') }}
+        </b-button>
       </div>
     </header>
 
@@ -163,7 +171,8 @@
            count once the campaign has started). -->
       <div v-if="showSmartSending" class="audience-switches" :style="audienceBoxStyle" data-cy="audience-switches">
         <div class="audience-switch" data-cy="btn-smart-sending">
-          <!-- User 2026-11-29: on this page only the row reads "Journey conflict"; its hover names
+          <!-- User 2026-11-29: on this page only the row reads "Journey ±24h" (renamed from "Journey conflict"
+               2026-11-30); its hover names
                Smart Sending, the feature's name everywhere else. -->
           <b-tooltip :label="$t('campaigns.smartSendingRowHelp')" type="is-dark" multilined position="is-left"
             append-to-body>
@@ -921,7 +930,7 @@ export default Vue.extend({
 
       // Fork (audience box) -- measured from the header's right-most button and the tab
       // strip (syncAudienceBox); the CSS fallbacks apply until the first measurement.
-      audienceLayout: { width: null, tabsHeight: null },
+      audienceLayout: { width: null, tabsHeight: null, floor: null },
       // Fork (user 2026-11-21) -- the Content tab's Preview button, moved out from under the switch
       // stack: the measured size and right edge of the header button left of the right-most
       // (Inspect, else Save), or null (syncAudienceBox).
@@ -2123,10 +2132,20 @@ export default Vue.extend({
       const btns = this.$refs.headerButtons ? this.$refs.headerButtons.querySelectorAll('.button') : [];
       const last = btns.length ? btns[btns.length - 1] : null;
       const tabs = this.$el.querySelector('.b-tabs > .tabs');
-      const width = last ? Math.round(last.getBoundingClientRect().width) : null;
+      // Floor (user 2026-11-30): the Unschedule button's width (the hidden ghost). Start/Schedule
+      // take it as min-width (startFieldStyle); the box never goes narrower, so a finished
+      // campaign (no header button) matches too.
+      const ghost = this.$refs.widthGhost ? this.$refs.widthGhost.$el || this.$refs.widthGhost : null;
+      const floor = ghost ? Math.round(ghost.getBoundingClientRect().width) || null : null;
+      const measured = last ? Math.round(last.getBoundingClientRect().width) : null;
+      const width = (measured || floor) ? Math.max(measured || 0, floor || 0) : null;
       const tabsHeight = tabs ? Math.round(tabs.getBoundingClientRect().height) : null;
-      if (width !== this.audienceLayout.width || tabsHeight !== this.audienceLayout.tabsHeight) {
-        this.audienceLayout = { width, tabsHeight };
+      if (width !== this.audienceLayout.width || tabsHeight !== this.audienceLayout.tabsHeight
+        || floor !== this.audienceLayout.floor) {
+        this.audienceLayout = { width, tabsHeight, floor };
+        // Start/Schedule widen to the floor on the next render, which moves the button left of
+        // them (Preview's reference); re-measure once (stable: the values no longer change).
+        this.$nextTick(this.syncAudienceBox);
       }
 
       // Preview (user 2026-11-21): while the switch stack hangs over the Content tab's top-right
@@ -3052,6 +3071,12 @@ export default Vue.extend({
       // Fork (60-day opens) -- and the 60-day opens switch, previewed the same way (silentArg).
       // Fork (promo series, PROMO-SERIES-SPEC D5) -- and the purchased share (promoPurchased).
       return this.isEditing ? audienceBox(this.data, this.smartSendingFormOn, this.silentArg, this.promoPurchased) : null;
+    },
+
+    // User 2026-11-30 -- Start/Schedule are at least as wide as Unschedule (syncAudienceBox's floor),
+    // so the audience box under them fits its switch rows.
+    startFieldStyle() {
+      return this.audienceLayout.floor ? { minWidth: `${this.audienceLayout.floor}px` } : {};
     },
 
     audienceBoxStyle() {

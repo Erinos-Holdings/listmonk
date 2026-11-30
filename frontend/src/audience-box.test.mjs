@@ -280,8 +280,8 @@ test('the 60-day switch is labelled "Unengaged 60d" everywhere it is shown', () 
   assert.equal(en['campaigns.silentSkip'], 'Unengaged 60d');
   assert.equal(en['analytics.matrix.skippedSilent'], 'Unengaged 60d');
   // User 2026-11-29: the campaign page's three rows; the Matrix column is the short "S. purchase".
-  assert.equal(en['campaigns.smartSendingRow'], 'Journey conflict');
-  assert.match(en['campaigns.smartSendingRowHelp'], /^Journey conflict \(aka Smart Sending\)/);
+  assert.equal(en['campaigns.smartSendingRow'], 'Journey ±24h');
+  assert.match(en['campaigns.smartSendingRowHelp'], /^Journey ±24h \(aka Smart Sending\)/);
   assert.equal(en['campaigns.purchasedSkip'], 'Series purchase');
   assert.equal(en['analytics.matrix.skippedPurchased'], 'S. purchase');
   // "Smart Sending" stays the feature's name everywhere else.
