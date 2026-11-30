@@ -214,6 +214,25 @@
           <span class="audience-switch-none" />
           <span class="audience-switch-count" data-cy="skip-count-purchased">{{ skipRowText('purchased') }}</span>
         </div>
+        <!-- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- Charity customers only: the
+             same visibility and lock as Unengaged 60d (draft or paused; the key is hashed). The count
+             column reads "N of M" -- the charity audience's members of the whole audience -- from the
+             served share over a stored on, else the live preview (charity-audience, the toggle treated
+             as on); '—' while off. Not a skip: no share of the red badge, but the To send subtracts it.
+             Folded into attribs.charity_audience (foldAttribs). -->
+        <div v-if="showSilentSkip" class="audience-switch" data-cy="btn-charity-audience">
+          <b-tooltip :label="silentSkipEditable ? $t('campaigns.charityAudienceHelp') : $t('campaigns.charityAudienceScheduled')"
+            type="is-dark" multilined position="is-left" append-to-body>
+            <span class="audience-switch-label" tabindex="0">{{ $t('campaigns.charityAudience') }}</span>
+          </b-tooltip>
+          <b-switch v-model="form.charityAudience" size="is-small" type="is-success" :disabled="!silentSkipEditable" />
+          <!-- "N of M" is wider than the count column: its own line under the row, right-aligned. -->
+          <span class="audience-switch-of" data-cy="count-charity">
+            <span v-if="charityPreviewLoading && charityPreviewKey" class="audience-switch-spinner" data-cy="charity-loading"
+              aria-hidden="true" />
+            <template v-else>{{ charityRowText }}</template>
+          </span>
+        </div>
       </div>
     </div>
 
@@ -765,6 +784,7 @@ import {
 } from '../langs';
 import {
   audienceBox, hasEnSplit, enSplit, foldSilentSkip, foldSmartSending, silentSkipOf, skipRowsOf, skipSplitOf, smartSendingOf,
+  charityAudienceOf, charityMembersOf, foldCharityAudience,
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
 import {
   codeProblem, foldPromo, parseTags, previewKey as promoPreviewKeyOf, previewQuery, promoEditable as promoEditableOf,
@@ -943,6 +963,11 @@ export default Vue.extend({
       // User 2026-11-26: true while the live preview's request for silentPreviewFor is in flight (the
       // spinner also needs a live silentPreviewKey, so switching off hides it at once).
       silentPreviewLoading: false,
+      // Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- the toggle row's live preview ({members,
+      // total}) over a stored off, its key, and whether its request is in flight.
+      charityPreview: null,
+      charityPreviewFor: null,
+      charityPreviewLoading: false,
       // Fork (promo series, PROMO-SERIES-SPEC D5/D6) -- the group's live preview ({orders, skipped,
       // stale}) and its key; whether the user clicked the Unengaged 60d switch this page session.
       promoPreview: null,
@@ -1080,6 +1105,8 @@ export default Vue.extend({
         smartSending: true,
         // Fork (60-day opens, SIXTY-DAY-OPENS-SPEC D4) -- off unless attribs.silent_skip is true.
         silentSkip: false,
+        // Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- off unless attribs.charity_audience is true.
+        charityAudience: false,
         // Fork (promo series, PROMO-SERIES-SPEC D1) -- the group's three fields (promoSeries.mjs::promoFormOf).
         promoCode: '',
         promoStep: '',
@@ -1340,6 +1367,7 @@ export default Vue.extend({
         lang: f.lang,
         smartSending: f.smartSending,
         silentSkip: f.silentSkip,
+        charityAudience: f.charityAudience,
         promoCode: f.promoCode,
         promoStep: f.promoStep,
         promoTagsText: f.promoTagsText,
@@ -1368,6 +1396,7 @@ export default Vue.extend({
         lang: (c.attribs && c.attribs.lang) || '',
         smartSending: smartSendingOf(c),
         silentSkip: silentSkipOf(c),
+        charityAudience: charityAudienceOf(c),
         ...promoFormOf(c),
         altbody: c.altbody,
         tags: c.tags,
@@ -1400,6 +1429,7 @@ export default Vue.extend({
         lang: f.lang || '',
         smartSending: f.smartSending !== false,
         silentSkip: f.silentSkip === true,
+        charityAudience: f.charityAudience === true,
         promoCode: f.promoCode || '',
         promoStep: f.promoStep || '',
         promoTagsText: f.promoTagsText || '',
@@ -1494,6 +1524,7 @@ export default Vue.extend({
         lang: d.lang || '',
         smartSending: d.smartSending !== false,
         silentSkip: d.silentSkip === true,
+        charityAudience: d.charityAudience === true,
         promoCode: d.promoCode || '',
         promoStep: d.promoStep || '',
         promoTagsText: d.promoTagsText || '',
@@ -2019,6 +2050,14 @@ export default Vue.extend({
       if (silentOn || (attribs && ('silent_skip' in attribs || 'silentSkip' in attribs))) {
         attribs = foldSilentSkip(attribs, silentOn);
       }
+      // Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- the switch owns charity_audience the same
+      // way: true when shown and on, otherwise removed (off); a hidden switch carries the stored state
+      // (a new campaign shows no switch, so a clone's carried key survives its first save).
+      const charityOn = this.showSilentSkip ? this.form.charityAudience === true
+        : (charityAudienceOf(this.data) || !!(attribs && attribs.charity_audience === true));
+      if (charityOn || (attribs && ('charity_audience' in attribs || 'charityAudience' in attribs))) {
+        attribs = foldCharityAudience(attribs, charityOn);
+      }
       // Fork (promo series, PROMO-SERIES-SPEC D1) -- the group owns promo_code / promo_step /
       // promo_tags (foldPromo, the only normaliser): written when set, removed when blank, junk keys
       // removed, all three removed on an evergreen or opt-in campaign. A form that never shows the
@@ -2222,6 +2261,7 @@ export default Vue.extend({
         lang: (data.attribs && data.attribs.lang) || '',
         smartSending: smartSendingOf(data),
         silentSkip: silentSkipOf(data),
+        charityAudience: charityAudienceOf(data),
         ...promoFormOf(data),
         evergreen: !!data.evergreen,
         sendDelayDays: Math.round((data.sendDelaySecs || 0) / 86400),
@@ -2516,6 +2556,7 @@ export default Vue.extend({
           this.form.lang = (d.attribs && d.attribs.lang) || '';
           this.form.smartSending = smartSendingOf(d);
           this.form.silentSkip = silentSkipOf(d);
+          this.form.charityAudience = charityAudienceOf(d);
           Object.assign(this.form, promoFormOf(d));
 
           this.$utils.toast(this.$t(typMsg, { name: d.name }));
@@ -3070,7 +3111,51 @@ export default Vue.extend({
       // after a save. Only meaningful where the switch shows; elsewhere the stored state applies.
       // Fork (60-day opens) -- and the 60-day opens switch, previewed the same way (silentArg).
       // Fork (promo series, PROMO-SERIES-SPEC D5) -- and the purchased share (promoPurchased).
-      return this.isEditing ? audienceBox(this.data, this.smartSendingFormOn, this.silentArg, this.promoPurchased) : null;
+      // Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- and the charity non-members (charityArg),
+      // which the To send subtracts but the red badge never counts.
+      return this.isEditing
+        ? audienceBox(this.data, this.smartSendingFormOn, this.silentArg, this.promoPurchased, this.charityArg) : null;
+    },
+
+    // Fork (charity audience, D2) -- the toggle for the box (audience-box.mjs charitySkippedOf): the
+    // form's value; over a STORED on the served share counts (count null), over a stored off the live
+    // preview's non-members (null while it loads -- the stored share, 0).
+    charityArg() {
+      const on = this.showSilentSkip ? this.form.charityAudience === true : charityAudienceOf(this.data);
+      if (!on || charityAudienceOf(this.data)) {
+        return { on, count: null };
+      }
+      const pv = this.charityPreview;
+      return { on, count: pv ? Math.max(0, pv.total - pv.members) : null };
+    },
+
+    // The preview's key: the campaign id and its stored update time while the form's switch is on over
+    // a stored off on a draft or scheduled broadcast (null otherwise -- no request).
+    charityPreviewKey() {
+      const d = this.data;
+      if (!this.showSilentSkip || this.form.charityAudience !== true || charityAudienceOf(d) || !d || !d.id
+        || d.evergreen || (d.status !== 'draft' && d.status !== 'scheduled')) {
+        return null;
+      }
+      return `${d.id}:${d.updatedAt || ''}`;
+    },
+
+    // The row's "N of M": '—' while off; '' once the campaign has started (no count, as the skip rows).
+    charityRowText() {
+      const d = this.data;
+      if (!d || !d.id || d.evergreen || (d.status !== 'draft' && d.status !== 'scheduled')) {
+        return '';
+      }
+      if (!this.charityArg.on) {
+        return '—';
+      }
+      const m = charityMembersOf(d, this.charityArg);
+      if (!m) {
+        return '';
+      }
+      return this.$t('campaigns.charityAudienceCount', {
+        n: this.$utils.formatNumber(m.members), total: this.$utils.formatNumber(m.total),
+      });
     },
 
     // User 2026-11-30 -- Start/Schedule are at least as wide as Unschedule (syncAudienceBox's floor),
@@ -3123,7 +3208,17 @@ export default Vue.extend({
         en: this.$utils.formatNumber(enSplit(b.total, b.noLang).en),
         none: this.$utils.formatNumber(enSplit(b.total, b.noLang).none),
       }) : '';
-      const base = audSplit || this.$t('campaigns.toSendHelp');
+      let base = audSplit || this.$t('campaigns.toSendHelp');
+      // Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- while the toggle is on, the charity sentence
+      // first ("N of M"), the narrowing every skip below applies within.
+      if (this.charityArg.on) {
+        const m = charityMembersOf(this.data, this.charityArg);
+        if (m) {
+          base = `${base} ${this.$t('campaigns.toSendCharity', {
+            n: this.$utils.formatNumber(m.members), total: this.$utils.formatNumber(m.total),
+          })}`;
+        }
+      }
       // Fork (60-day opens, SIXTY-DAY-OPENS-SPEC D4) -- the Smart Sending sentence carries Smart
       // Sending's share only; the 60-day opens sentence follows with its own count and, when the live
       // preview has answered, the Gmail / Yahoo split (the three numbers).
@@ -3660,6 +3755,31 @@ export default Vue.extend({
         }).catch(() => {}).finally(() => {
           if (this.silentPreviewFor === key) {
             this.silentPreviewLoading = false;
+          }
+        });
+      },
+    },
+
+    // Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- the toggle row's live "N of M": fetched when
+    // the form's switch is on over a stored off for a draft or scheduled broadcast, once per campaign
+    // load; re-fetched after a save.
+    charityPreviewKey: {
+      immediate: true,
+      handler(key) {
+        if (!key || this.charityPreviewFor === key) {
+          return;
+        }
+        this.charityPreviewFor = key;
+        this.charityPreview = null;
+        this.charityPreviewLoading = true;
+        const { id } = this.data;
+        this.$api.getCampaignCharityAudience(id).then((r) => {
+          if (this.charityPreviewFor === key && r) {
+            this.charityPreview = { members: Number(r.members) || 0, total: Number(r.total) || 0 };
+          }
+        }).catch(() => {}).finally(() => {
+          if (this.charityPreviewFor === key) {
+            this.charityPreviewLoading = false;
           }
         });
       },

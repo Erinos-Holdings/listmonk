@@ -610,6 +610,13 @@ export const getCampaignSilentAudience = async (id) => http.get(`/api/campaigns/
   camelCase: false, disableToast: true,
 });
 
+// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- the toggle row's live "N of M",
+// {members, total}: the audience and its charity members with the toggle treated as on (stored value
+// ignored). Quiet: no overlay, no toast.
+export const getCampaignCharityAudience = async (id) => http.get(`/api/campaigns/${id}/charity-audience`, {
+  camelCase: false, disableToast: true,
+});
+
 // Fork (promo series, integrations PROMO-SERIES-SPEC D5) -- the Promo series group's live preview,
 // {orders, skipped, stale, last_received_at}, for the form's code / step / tags (promoSeries.mjs
 // previewQuery). Quiet, raw keys.

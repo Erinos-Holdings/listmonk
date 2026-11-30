@@ -52,14 +52,60 @@ export const skipSplitOf = (c, on = true, silent = null, purchased = null) => {
   return { smart, purchased: bought, silent: quiet };
 };
 
-export const toSendOf = (c, on = true, silent = null, purchased = null) => {
+// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2/D4) -- the audience members NOT in the
+// charity audience: never a skip (no red badge, no skip row), but the To send subtracts them. `charity`
+// is null (the server's stored share, `audienceCharitySkipped` -- the Campaigns list, or a form whose
+// toggle equals the stored one) or the toggle AS THE FORM SHOWS IT, { on, count }: off = 0; on = `count`
+// (the live preview's non-members) or, when count is null, the stored share. The server's skip shares
+// already exclude charity non-members while the STORED toggle is on (the claim's precedence); over an
+// unsaved change they are the stored audience's -- an estimate until saved, as with Unengaged 60d.
+export const charitySkippedOf = (c, charity = null) => {
+  const stored = Math.max(0, Number(c && c.audienceCharitySkipped) || 0);
+  if (!charity) {
+    return stored;
+  }
+  if (!charity.on) {
+    return 0;
+  }
+  return charity.count === null || charity.count === undefined ? stored : Math.max(0, Number(charity.count) || 0);
+};
+
+export const toSendOf = (c, on = true, silent = null, purchased = null, charity = null) => {
   if (!c || c.audience === null || c.audience === undefined) {
     return null;
   }
   const total = Number(c.audience) || 0;
+  const outside = Math.min(total, charitySkippedOf(c, charity));
+  const members = total - outside;
   const split = skipSplitOf(c, on, silent, purchased);
-  const skipped = Math.min(total, split.smart + split.purchased + split.silent);
-  return { count: total - skipped, skipped, total };
+  const skipped = Math.min(members, split.smart + split.purchased + split.silent);
+  return { count: members - skipped, skipped, total };
+};
+
+// The toggle row's "N of M" (D2): N = the charity audience's members of the audience, M = the audience.
+// null when the server sent no audience.
+export const charityMembersOf = (c, charity = null) => {
+  if (!c || c.audience === null || c.audience === undefined) {
+    return null;
+  }
+  const total = Number(c.audience) || 0;
+  return { members: total - Math.min(total, charitySkippedOf(c, charity)), total };
+};
+
+// Fork (charity audience, D2) -- whether the toggle is on as the page reads it: the server's effective
+// top-level field (`charity_audience`, camelCased to `charityAudience`), off when absent.
+export const charityAudienceOf = (c) => !!(c && c.charityAudience === true);
+
+// The owned-key fold for `attribs.charity_audience`: on writes `charity_audience: true`, off removes the
+// key; either way the camelCased `charityAudience` junk key is removed. A new object; attribs may be null.
+export const foldCharityAudience = (attribs, on) => {
+  const out = { ...(attribs || {}) };
+  delete out.charity_audience;
+  delete out.charityAudience;
+  if (on) {
+    out.charity_audience = true;
+  }
+  return out;
 };
 
 // User 2026-11-29 -- the per-row counts under the box, one per skip reason, in the page's row order
@@ -106,6 +152,9 @@ export const foldSilentSkip = (attribs, on) => {
 
 // D4 -- a clone never carries the toggle: the copied attribs without `silent_skip` / `silentSkip`, so
 // every new campaign, cloned or not, starts off. A new object; null stays null.
+// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- a clone DOES carry
+// `charity_audience` (the per-language campaigns are clones; a carried toggle errs toward sending to
+// fewer), so it is deliberately not dropped here.
 // Fork (promo series, integrations PROMO-SERIES-SPEC D1) -- nor the promo Step: Code and Purchase
 // tags carry over, the Step is blank on every clone (`promo_step` / `promoStep` dropped).
 export const cloneAttribs = (attribs) => {
@@ -141,12 +190,12 @@ export const foldSmartSending = (attribs, off) => {
   return out;
 };
 
-export const audienceBox = (c, on = true, silent = null, purchased = null) => {
+export const audienceBox = (c, on = true, silent = null, purchased = null, charity = null) => {
   if (!c || !c.id) {
     return null;
   }
   if (!c.evergreen && isNotStarted(c)) {
-    const ts = toSendOf(c, on, silent, purchased);
+    const ts = toSendOf(c, on, silent, purchased, charity);
     if (!ts) {
       return null;
     }

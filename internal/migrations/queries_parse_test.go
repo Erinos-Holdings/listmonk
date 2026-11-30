@@ -602,3 +602,68 @@ func TestPromoQueriesParse(t *testing.T) {
 		}
 	}
 }
+
+// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC I1/I17) -- the charity statements parse
+// under their names with no stray tag; the claim and the served To-send count are the ONLY callers of
+// charity_audience, each gated by charity_applies (the one gate), and no query re-states the
+// audience rule or the gate (the attrib, the creator/self kinds, the charity-on test).
+func TestCharityQueriesParse(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, "queries", "campaigns.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	qs, err := goyesql.ParseBytes(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"upsert-charity-creators", "get-charity-creators-summary", "get-charity-creator",
+		"next-campaigns", "get-campaign-lang-audience", "snapshot-campaign-shop-link-audience", "get-campaign-stats",
+		"query-analytics-campaigns", "get-campaign-matrix"} {
+		q, ok := qs[name]
+		if !ok || strings.TrimSpace(q.Query) == "" {
+			t.Errorf("%s missing or empty after parse", name)
+			continue
+		}
+		// The new statements carry no tag (the existing ones keep theirs -- raw, and older comment lines).
+		if strings.Contains(name, "charity") && len(q.Tags) != 0 {
+			t.Errorf("%s carries tags %v (a colon-bearing comment line?)", name, q.Tags)
+		}
+	}
+	for name, want := range map[string][]string{
+		"next-campaigns":             {"charity_applies(camps.id, FALSE)", "charity_audience(co.campaign_id)", "'charity'::TEXT AS reason"},
+		"get-campaign-lang-audience": {"charity_applies($1, $2::BOOLEAN)", "charity_audience($1)", "AS charity_skipped"},
+	} {
+		for _, w := range want {
+			if !strings.Contains(qs[name].Query, w) {
+				t.Errorf("%s lacks %q", name, w)
+			}
+		}
+	}
+	callers := []string{}
+	for name, q := range qs {
+		if strings.Contains(q.Query, "charity_audience(") {
+			callers = append(callers, name)
+		}
+		for _, banned := range []string{"'charity_audience'", `'"creator"'::JSONB`, `'"self"'::JSONB`, "p.kind = 'creator'"} {
+			if strings.Contains(q.Query, banned) {
+				t.Errorf("%s re-states the charity rule or gate (%s)", name, banned)
+			}
+		}
+	}
+	if len(callers) != 2 {
+		t.Errorf("charity_audience callers %v, want exactly next-campaigns and get-campaign-lang-audience", callers)
+	}
+	// D4 -- every display reader of campaign_smart_skips excludes reason charity.
+	for _, name := range []string{"get-campaign-stats", "query-analytics-campaigns", "get-campaign-matrix"} {
+		if !strings.Contains(qs[name].Query, "reason IS DISTINCT FROM 'charity'") {
+			t.Errorf("%s (a display reader) does not exclude reason charity", name)
+		}
+	}
+	if !strings.Contains(qs["snapshot-campaign-shop-link-audience"].Query, "k.reason = 'charity'") {
+		t.Error("snapshot-campaign-shop-link-audience (a delivery reader) does not exclude charity-skipped members")
+	}
+}

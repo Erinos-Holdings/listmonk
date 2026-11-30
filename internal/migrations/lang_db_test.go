@@ -114,8 +114,10 @@ func TestLangBroadcastPredicate(t *testing.T) {
 			SilentSkipped    int  `db:"silent_skipped"`
 			PurchasedSkipped int  `db:"purchased_skipped"`
 			PromoStale       bool `db:"promo_stale"`
+			// integrations CHARITY-AUDIENCE-SPEC D2 -- 0 here (no toggle); $2 is the preview flag.
+			CharitySkipped int `db:"charity_skipped"`
 		}
-		if err := audience.Get(&aud, camp); err != nil {
+		if err := audience.Get(&aud, camp, false); err != nil {
 			t.Fatalf("audience %q: %v", c.lang, err)
 		}
 		n := aud.Total

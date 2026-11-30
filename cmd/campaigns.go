@@ -699,6 +699,11 @@ func (a *App) UpdateCampaignStatus(c echo.Context) error {
 				if lang := out.Lang(); lang != "" && aud.Total == 0 {
 					w = append(w, a.i18n.Ts("campaigns.warnNoLangAudience", "lang", models.SendLangCode(lang)))
 				}
+				// Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- To send is 0 because nobody in the
+				// audience is a charity-on creator's customer (the toggle on, the audience not empty).
+				if aud.CharitySkipped > 0 && aud.ToSend() == 0 {
+					w = append(w, a.i18n.T("campaigns.warnCharityAudienceEmpty"))
+				}
 				if aud.Skipped > 0 {
 					w = append(w, a.i18n.Ts("campaigns.warnSmartSkip", "n", strconv.Itoa(aud.Skipped)))
 				}
@@ -1856,6 +1861,12 @@ func (a *App) validateCampaignFields(c campReq) (campReq, error) {
 	// only refusal of another value: the SQL rule reads anything but the JSONB true as off.
 	if !models.ValidSilentSkip(c.Attribs) {
 		return c, errors.New(a.i18n.T("campaigns.invalidSilentSkip"))
+	}
+	// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- attribs.charity_audience is
+	// absent or a boolean. The only refusal of another value: charity_applies reads anything but the
+	// JSONB true as off.
+	if !models.ValidCharityAudience(c.Attribs) {
+		return c, errors.New(a.i18n.T("campaigns.invalidCharityAudience"))
 	}
 	// Fork (promo series, PROMO-SERIES-SPEC D1) -- attribs.promo_code / promo_step / promo_tags are
 	// validated only (models.ValidatePromo, the one rule): any other shape, a Step or tags without a

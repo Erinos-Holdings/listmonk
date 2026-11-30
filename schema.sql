@@ -1617,3 +1617,106 @@ CREATE TABLE IF NOT EXISTS sms_promo_codes (
     created_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_promo_codes_code ON sms_promo_codes (LOWER(code));
+
+-- Fork (charity audience, integrations listmonk/CHARITY-AUDIENCE-SPEC D1/D5). Mirrored in
+-- internal/migrations/v6.2.48.go (keep the two identical; v6_2_48_db_test.go asserts it verbatim).
+--
+-- charity_creators -- one row per Komigo creator: the site slug and the charity fields of the
+-- creator's latest Site-Config event (the integrations HandleListmonkSync Site-Config leg and
+-- scripts/backfill-charity-creators.ts, through PUT /api/charity/creators). as_of is the event time;
+-- a row is replaced only by one with as_of >= the stored, and a NULL incoming slug keeps the stored
+-- one. charity_id NULL = the creator's charity is turned off. tier, branding_name and donation_type
+-- are stored, never read by a rule.
+--
+-- idx_promo_purchases_creator -- the purchase half's probe from a charity-on creator id to its
+-- orders (promo_purchases rows of kind creator, written by the order leg's feed).
+--
+-- charity_applies -- the ONE gate: the campaign is regular, not evergreen and (unless p_preview)
+-- its attribs.charity_audience is the JSONB true. The claim (next-campaigns) and the served To send
+-- (get-campaign-lang-audience) read it; neither restates it.
+--
+-- charity_audience -- the ONE definition (UNGATED: it answers whatever the toggle says). The
+-- subscribers on the campaign's lists, any list status (callers intersect with the claim's audience),
+-- who for the campaign's brand (MIN list_brand_tag over its lists) are a customer of a charity-on
+-- creator -- by attribution (shop_links.<brand>.kind creator, LOWER(BTRIM(slug)) equal to a charity-on
+-- row's LOWER(slug)) or by purchase (a creator feed row whose value equals a charity-on creator_id,
+-- exact and case-sensitive, under the subscriber's promo_email_hash; any time) -- and are not a
+-- creator (attribs.creator an object with a non-empty string id and no non-empty string canceledAt,
+-- or any shop_links.*.kind self). No rows without a brand; the purchase half is read even when the
+-- feed is stale (it only shrinks the audience). No checkpoint bound (the claim applies it). Nothing
+-- casts a stored value or can raise on a malformed attrib.
+CREATE TABLE IF NOT EXISTS charity_creators (
+    creator_id TEXT PRIMARY KEY,
+    slug TEXT NULL,
+    charity_id TEXT NULL,
+    donation_type TEXT NULL,
+    branding_name TEXT NULL,
+    tier TEXT NULL,
+    as_of TIMESTAMP WITH TIME ZONE NOT NULL,
+    received_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_charity_creators_slug_on ON charity_creators (LOWER(slug)) WHERE charity_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_promo_purchases_creator ON promo_purchases (value) WHERE kind = 'creator';
+CREATE OR REPLACE FUNCTION charity_applies(camp_id INT, p_preview BOOLEAN) RETURNS BOOLEAN AS $$
+    SELECT COALESCE((
+        SELECT c.type = 'regular' AND c.evergreen IS FALSE
+            AND (p_preview IS TRUE OR (c.attribs->'charity_audience') = 'true'::JSONB)
+        FROM campaigns c WHERE c.id = camp_id
+    ), FALSE);
+$$ LANGUAGE sql STABLE;
+CREATE OR REPLACE FUNCTION charity_audience(camp_id INT) RETURNS TABLE (subscriber_id INT) AS $$
+    WITH camp AS MATERIALIZED (
+        SELECT (
+            SELECT MIN(list_brand_tag(l.tags)) FROM campaign_lists cl
+            JOIN lists l ON (l.id = cl.list_id)
+            WHERE cl.campaign_id = camp_id
+        ) AS brand
+    ),
+    slugs AS MATERIALIZED (
+        SELECT DISTINCT LOWER(cc.slug) AS slug FROM charity_creators cc
+        WHERE cc.charity_id IS NOT NULL AND cc.slug IS NOT NULL
+            AND EXISTS (SELECT 1 FROM camp WHERE camp.brand IS NOT NULL)
+    ),
+    hashes AS MATERIALIZED (
+        SELECT DISTINCT p.email_hash FROM charity_creators cc
+        JOIN promo_purchases p ON (p.kind = 'creator' AND p.value = cc.creator_id)
+        WHERE cc.charity_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM camp WHERE camp.brand IS NOT NULL)
+    ),
+    buyers AS MATERIALIZED (
+        SELECT DISTINCT x.id FROM hashes h
+        CROSS JOIN LATERAL (
+            SELECT sb.id FROM subscribers sb WHERE promo_email_hash(sb.email) = h.email_hash
+        ) x
+    ),
+    mem AS MATERIALIZED (
+        SELECT DISTINCT sl.subscriber_id FROM campaign_lists cl
+        JOIN subscriber_lists sl ON (sl.list_id = cl.list_id)
+        WHERE cl.campaign_id = camp_id AND EXISTS (SELECT 1 FROM camp WHERE camp.brand IS NOT NULL)
+    )
+    SELECT m.subscriber_id
+    FROM mem m
+    JOIN subscribers s ON (s.id = m.subscriber_id)
+    CROSS JOIN camp
+    WHERE (
+            JSONB_TYPEOF(s.attribs->'creator') = 'object'
+            AND JSONB_TYPEOF(s.attribs->'creator'->'id') = 'string'
+            AND BTRIM(s.attribs->'creator'->>'id') <> ''
+            AND (JSONB_TYPEOF(s.attribs->'creator'->'canceledAt') = 'string'
+                AND BTRIM(s.attribs->'creator'->>'canceledAt') <> '') IS NOT TRUE
+        ) IS NOT TRUE
+        AND NOT EXISTS (
+            SELECT 1 FROM JSONB_EACH(CASE WHEN JSONB_TYPEOF(s.attribs->'shop_links') = 'object'
+                THEN s.attribs->'shop_links' ELSE '{}'::JSONB END) e(k, v)
+            WHERE JSONB_TYPEOF(e.v) = 'object' AND e.v->'kind' = '"self"'::JSONB
+        )
+        AND (
+            EXISTS (SELECT 1 FROM buyers b WHERE b.id = m.subscriber_id)
+            OR (
+                JSONB_TYPEOF(s.attribs->'shop_links'->camp.brand) = 'object'
+                AND s.attribs->'shop_links'->camp.brand->'kind' = '"creator"'::JSONB
+                AND JSONB_TYPEOF(s.attribs->'shop_links'->camp.brand->'slug') = 'string'
+                AND LOWER(BTRIM(s.attribs->'shop_links'->camp.brand->>'slug')) IN (SELECT slugs.slug FROM slugs)
+            )
+        );
+$$ LANGUAGE sql STABLE;

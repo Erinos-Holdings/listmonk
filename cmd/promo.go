@@ -23,7 +23,8 @@ import (
 //
 //   PUT /api/promo/purchases  subscribers:manage (the listmonk_sync user the order leg writes with
 //       holds it -- no role edit). Body {"orders": [{"order_id", "email_hash", "ordered_at",
-//       "promotions": [...], "skus": [...]}]}. Any refusal is a 400 and nothing is written; else every
+//       "promotions": [...], "skus": [...], "creators": [...]}]} (creators optional -- integrations
+//       CHARITY-AUDIENCE-SPEC D7, kind creator). Any refusal is a 400 and nothing is written; else every
 //       (order, kind, value) is upserted in one statement. Idempotent; never deletes. {rows}.
 //   GET /api/promo/purchases  subscribers:get_all -- {rows, orders, last_received_at, stale,
 //       oldest_ordered_at}; ?order_id=<id> that order's rows. No address is stored, so none is served.
@@ -46,6 +47,10 @@ type promoOrderReq struct {
 	OrderedAt  string   `json:"ordered_at"`
 	Promotions []string `json:"promotions"`
 	SKUs       []string `json:"skus"`
+	// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D7) -- the order's Komigo creator id
+	// (zero or one value), stored as kind creator, case-sensitive. Optional: absent = none, so an older
+	// writer still validates.
+	Creators []string `json:"creators"`
 }
 
 type promoPurchasesReq struct {
@@ -95,13 +100,13 @@ func validatePromoPurchases(req promoPurchasesReq, now time.Time) ([]core.PromoP
 		if at.After(now.Add(promoMaxFutureAhead)) {
 			return nil, fmt.Errorf("order %d: ordered_at is more than 1 day in the future", i)
 		}
-		if len(o.Promotions)+len(o.SKUs) > promoMaxValues {
+		if len(o.Promotions)+len(o.SKUs)+len(o.Creators) > promoMaxValues {
 			return nil, fmt.Errorf("order %d: more than %d values", i, promoMaxValues)
 		}
 		for _, kv := range []struct {
 			kind string
 			vals []string
-		}{{"promotion", o.Promotions}, {"sku", o.SKUs}} {
+		}{{"promotion", o.Promotions}, {"sku", o.SKUs}, {"creator", o.Creators}} {
 			for _, v := range kv.vals {
 				v = strings.TrimSpace(v)
 				if !promoValueOK(v) {

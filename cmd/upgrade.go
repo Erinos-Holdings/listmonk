@@ -139,6 +139,8 @@ var migList = []migFunc{
 	{"v6.2.46", migrations.V6_2_46},
 	// Fork migration (erinos): approved brand logos -- brands.logos_approved and brands.logos_rejected (TEXT[] NOT NULL DEFAULT '{}'; the campaign review's D3.5 reads them, their one writer is POST /api/brands/:slug/logos) and brands:logos granted to roles 1, 2, 3, 11 and 21 (integrations LOGO-APPROVAL-SPEC D3/D4) — see internal/migrations/v6.2.47.go.
 	{"v6.2.47", migrations.V6_2_47},
+	// Fork migration (erinos): charity audience -- charity_creators (one row per Komigo creator: slug and charity fields, newer as_of wins; written by PUT /api/charity/creators), idx_promo_purchases_creator, charity_applies (the one gate: regular, not evergreen, attribs.charity_audience the JSONB true) and charity_audience (the one definition of a charity-on creator's customer, read by the claim as reason charity and by get-campaign-lang-audience) (integrations CHARITY-AUDIENCE-SPEC) — see internal/migrations/v6.2.48.go.
+	{"v6.2.48", migrations.V6_2_48},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

@@ -197,6 +197,10 @@ type Queries struct {
 	UpsertPromoPurchases     *sqlx.Stmt `query:"upsert-promo-purchases"`
 	GetPromoPurchasesSummary *sqlx.Stmt `query:"get-promo-purchases-summary"`
 	GetPromoPurchasesOrder   *sqlx.Stmt `query:"get-promo-purchases-order"`
+	// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D5) -- the charity feed.
+	UpsertCharityCreators     *sqlx.Stmt `query:"upsert-charity-creators"`
+	GetCharityCreatorsSummary *sqlx.Stmt `query:"get-charity-creators-summary"`
+	GetCharityCreator         *sqlx.Stmt `query:"get-charity-creator"`
 	// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D8-D10) -- queries/sms.sql: the SMS promo
 	// code report (rows, feed, known) and the marking.
 	GetSMSPromoRows    *sqlx.Stmt `query:"get-sms-promo-rows"`

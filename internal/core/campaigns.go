@@ -289,6 +289,8 @@ func (c *Core) fillAudience(cm *models.Campaign, noCount bool) {
 	cm.AudienceSkipped = null.IntFrom(a.Skipped + a.PurchasedSkipped + a.SilentSkipped)
 	cm.AudienceSilentSkipped = null.IntFrom(a.SilentSkipped)
 	cm.AudiencePurchasedSkipped = null.IntFrom(a.PurchasedSkipped)
+	// Charity audience (CHARITY-AUDIENCE-SPEC D2/D4) -- served beside, never inside, the skip total.
+	cm.AudienceCharitySkipped = null.IntFrom(a.CharitySkipped)
 }
 
 // prepareAudience (pure, LIST-AUDIENCE-SPEED I1) sets FillAudience's served values that need no
@@ -300,6 +302,8 @@ func prepareAudience(cm *models.Campaign, noCount bool) bool {
 	cm.SmartSendingOn = cm.SmartSending()
 	// Fork (60-day opens, SIXTY-DAY-OPENS-SPEC D4) -- likewise the toggle's effective value.
 	cm.SilentSkipOn = cm.SilentSkip()
+	// Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- likewise the toggle's effective value.
+	cm.CharityAudienceOn = cm.CharityAudience()
 	// Fork (promo series, PROMO-SERIES-SPEC D1) -- the three promo fields' served values.
 	cm.PromoCodeOut = cm.PromoCode()
 	if s := cm.PromoStep(); s > 0 {
@@ -678,8 +682,22 @@ func wantsAudience(cm models.Campaign) bool {
 // halves, integrations SMART-SENDING-LOOKAHEAD-SPEC D4).
 func (c *Core) CampaignLangAudience(id int) (LangAudience, error) {
 	var row LangAudience
-	if err := c.q.GetCampaignLangAudience.Get(&row, id); err != nil {
+	if err := c.q.GetCampaignLangAudience.Get(&row, id, false); err != nil {
 		return LangAudience{}, err
+	}
+	return row, nil
+}
+
+// CampaignCharityPreview (fork, charity audience, integrations CHARITY-AUDIENCE-SPEC D2) runs the same
+// count path with the charity gate's preview flag on (charity_applies(id, TRUE) -- the stored toggle
+// ignored, the campaign still a regular non-evergreen broadcast), so the editor's "N of M" shows before
+// the toggle is saved. Read-only.
+func (c *Core) CampaignCharityPreview(id int) (LangAudience, error) {
+	var row LangAudience
+	if err := c.q.GetCampaignLangAudience.Get(&row, id, true); err != nil {
+		c.log.Printf("error counting charity audience (%d): %v", id, err)
+		return LangAudience{}, echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorFetching", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 	}
 	return row, nil
 }
@@ -699,6 +717,19 @@ type LangAudience struct {
 	PurchasedSkipped int `db:"purchased_skipped"`
 	// PromoStale -- the campaign is applicable (D2) and promo_feed_stale() (the start warning).
 	PromoStale bool `db:"promo_stale"`
+	// CharitySkipped (fork, charity audience, CHARITY-AUDIENCE-SPEC D2) -- the audience members not in
+	// charity_audience while charity_applies (0 otherwise). FIRST in precedence: Skipped,
+	// PurchasedSkipped and SilentSkipped count charity members only. Not a skip (D4).
+	CharitySkipped int `db:"charity_skipped"`
+}
+
+// ToSend is the served To send: the audience minus the charity non-members and every would-be skip.
+func (a LangAudience) ToSend() int {
+	n := a.Total - a.CharitySkipped - a.Skipped - a.PurchasedSkipped - a.SilentSkipped
+	if n < 0 {
+		return 0
+	}
+	return n
 }
 
 // PromoAudience (fork, promo series, PROMO-SERIES-SPEC D5) is one get-campaign-promo-audience row:

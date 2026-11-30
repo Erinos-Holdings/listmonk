@@ -33,8 +33,9 @@ func (h *evergreenHarness) promoShape() string {
 		FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'promo_purchases'
 		ORDER BY ordinal_position`)
 	var idx []string
-	h.db.Select(&idx, `SELECT indexdef FROM pg_indexes WHERE tablename = 'promo_purchases'
-		OR indexname = 'idx_subs_promo_email_hash' ORDER BY indexname`)
+	// idx_promo_purchases_creator is v6.2.48's (charity audience), not this migration's -- left out.
+	h.db.Select(&idx, `SELECT indexdef FROM pg_indexes WHERE (tablename = 'promo_purchases'
+		OR indexname = 'idx_subs_promo_email_hash') AND indexname <> 'idx_promo_purchases_creator' ORDER BY indexname`)
 	return strings.Join(cols, ", ") + " | " + strings.Join(idx, "; ") + " | " + strings.Join(fn, "; ")
 }
 
