@@ -705,7 +705,7 @@
     "campaigns.audienceEvergreenHelp": "Sent so far by this automation, as of the last page load.",
     "campaigns.audienceSentHelp": "Sent.",
     "campaigns.trackLink": "Track link",
-    "campaigns.unSchedule": "Unschedule",
+    "campaigns.unSchedule": "Unschedule campaign",
     "campaigns.views": "Views",
     "composition.accountScope": "Every blocklisted subscriber in listmonk, one cause each (the first that matches, in this order).",
     "composition.brandScope": "Blocklisted subscribers with a row on this brand's lists (any status), one cause each (the first that matches, in this order).",

@@ -205,8 +205,6 @@
           <span class="audience-switch-none" />
           <span class="audience-switch-count" data-cy="skip-count-purchased">{{ skipRowText('purchased') }}</span>
         </div>
-        <!-- User 2026-11-29 (the documentation library): what the skip rows and "engaged" mean. -->
-        <p class="audience-switch-doc"><doc-link slug="sunset-policy" /></p>
       </div>
     </div>
 

@@ -43,9 +43,10 @@ test('the navigation group lists the roster then the manual, and never routes th
   assert.ok(group.indexOf('v-for="d in docPages"') < group.indexOf('data-cy="docs-listmonk"'), 'the manual is last');
 });
 
-test('doc links are placed sparingly: four pages, each a page on the roster', () => {
+test('doc links are placed sparingly: three pages, each a page on the roster', () => {
+  // User 2026-11-30: the campaign page's skip rows lost their Sunset Policy link.
+  assert.doesNotMatch(read('./views/Campaign.vue'), /<doc-link /);
   const uses = {
-    './views/Campaign.vue': 'sunset-policy',
     './views/CampaignReview.vue': 'ai-inspect',
     './views/SmsAdmin.vue': 'sms-admin',
   };
