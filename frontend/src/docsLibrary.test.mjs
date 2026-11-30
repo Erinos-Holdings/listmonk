@@ -62,3 +62,19 @@ test('doc links are placed sparingly: three pages, each a page on the roster', (
   assert.equal(en['dashboard.usage.guideSources'], 'Journey Evidence Brief');
   assert.match(read('./main.js'), /Vue\.component\('DocLink', DocLink\)/);
 });
+
+// User 2026-11-30: a roster page opened from the left navigation shows inside the app.
+test('the navigation opens a roster page in the app (route doc), the manual in a new tab', () => {
+  const nav = read('./components/Navigation.vue');
+  const at = nav.indexOf('v-for="d in docPages"');
+  const item = nav.slice(at, nav.indexOf('/>', at));
+  assert.match(item, /tag="router-link" :to="\{ name: 'doc', params: \{ slug: d\.slug \} \}"/);
+  assert.doesNotMatch(item, /target="_blank"/);
+  const manual = nav.slice(nav.indexOf('data-cy="docs-listmonk"') - 200, nav.indexOf('data-cy="docs-listmonk"'));
+  assert.match(manual, /target="_blank"/);
+  const router = read('./router/index.js');
+  assert.match(router, /path: '\/documentation\/:slug',\s*name: 'doc',\s*meta: \{ title: 'docs\.title', group: 'docs' \}/);
+  assert.doesNotMatch(router, /path: '\/docs\//, '/admin/docs/:page is the server route for the bare page');
+  // A <doc-link> elsewhere still opens the bare page in a new tab.
+  assert.match(read('./components/DocLink.vue'), /target="_blank"/);
+});

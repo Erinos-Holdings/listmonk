@@ -35,6 +35,7 @@ const NONE = Object.freeze({ state: 'none' });
 const ALL = Object.freeze({ state: 'all' });
 export const MODE_APPLICABILITY = Object.freeze({
   '404_page': NONE,
+  doc: NONE, // the documentation library framed in the app (user 2026-11-30)
   dashboard: NONE,
   lists: NONE,
   list: NONE,

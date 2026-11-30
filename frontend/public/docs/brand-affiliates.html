@@ -55,6 +55,9 @@ ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:1
 ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
 ol.flow li b{display:block}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
 ul.plain{padding-left:18px}
 ul.plain li{margin:6px 0}
 table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}

@@ -75,6 +75,7 @@ const RECORD = entry('none', 'tags.app.oneCampaign');
 // paned views commit '<view>:<pane>' (langScope.mjs::viewPaneValue).
 export const TAG_APPLICABILITY = Object.freeze({
   '404_page': NONE,
+  doc: NONE, // the documentation library framed in the app (user 2026-11-30)
   dashboard: entry('partial', 'tags.app.dashboard'),
   lists: NONE,
   list: NONE,

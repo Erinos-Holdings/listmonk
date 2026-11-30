@@ -64,6 +64,15 @@ const routes = [
     meta: { title: 'sms.title' },
     component: () => import('../views/SmsAdmin.vue'),
   },
+  // Fork (the documentation library in the app; user 2026-11-30) -- a roster page (docsLibrary.mjs)
+  // framed inside the app. Not /docs/:slug: /admin/docs/:page is the server's bare-page route, so a
+  // reload there would leave the app.
+  {
+    path: '/documentation/:slug',
+    name: 'doc',
+    meta: { title: 'docs.title', group: 'docs' },
+    component: () => import('../views/DocPage.vue'),
+  },
   {
     path: '/subscribers',
     name: 'subscribers',

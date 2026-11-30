@@ -94,12 +94,14 @@
     <!-- Fork (the documentation library; user 2026-11-29) -- Documentation is a group: our own
          requirements and decision pages (docsLibrary.mjs, served by /admin/docs/:page), then the
          upstream manual last. The header only expands (it does not go through toggleGroup's
-         first-child click: the children open new tabs). Hidden from an analytics-only user, as the
-         single link was. -->
+         first-child click). Since 2026-11-30 (user) a roster page opens INSIDE the app (route
+         `doc`, views/DocPage.vue) so the navbar selections stay; the manual still opens a new tab.
+         Hidden from an analytics-only user, as the single link was. -->
     <b-menu-item v-if="!analyticsOnly" :expanded="activeGroup.docs" :active="activeGroup.docs" data-cy="docs"
       @update:active="(state) => $emit('toggleGroup', 'docs', state)" icon="file-multiple-outline"
       :label="$t('docs.title')">
-      <b-menu-item v-for="d in docPages" :key="d.slug" tag="a" :href="docHref(d.slug)" target="_blank" rel="noopener"
+      <b-menu-item v-for="d in docPages" :key="d.slug" tag="router-link" :to="{ name: 'doc', params: { slug: d.slug } }"
+        :active="!!activeItem.doc && $route.params.slug === d.slug"
         :data-cy="`docs-${d.slug}`" icon="file-multiple-outline" :label="$t(d.label)" />
       <b-menu-item tag="a" :href="externalDocs.href" target="_blank" rel="noopener noreferrer"
         data-cy="docs-listmonk" icon="file-multiple-outline" :label="$t(externalDocs.label)" />
@@ -111,7 +113,7 @@
 import { mapGetters, mapState } from 'vuex';
 import { isAnalyticsOnly } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
 import { canCreateCampaign } from '../brandScope.mjs'; // eslint-disable-line import/extensions
-import { DOC_PAGES, EXTERNAL_DOCS, docHref } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
+import { DOC_PAGES, EXTERNAL_DOCS } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 export default {
   name: 'Navigation',
@@ -157,8 +159,6 @@ export default {
     doLogout() {
       this.$emit('doLogout');
     },
-
-    docHref,
   },
 
   computed: {

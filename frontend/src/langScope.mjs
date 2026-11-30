@@ -104,6 +104,7 @@ const NONE = entry('none', 'naming.langApp.none');
 // mutation; the defaultPane applies before it has (or when the value names another view).
 export const LANG_APPLICABILITY = Object.freeze({
   '404_page': NONE,
+  doc: NONE, // the documentation library framed in the app (user 2026-11-30)
   dashboard: entry('partial', 'naming.langApp.dashboard'),
   lists: entry('partial', 'naming.langApp.lists'),
   list: entry('partial', 'naming.langApp.lists'),
