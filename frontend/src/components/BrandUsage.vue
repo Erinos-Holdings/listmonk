@@ -174,6 +174,11 @@
       <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener" data-cy="usage-guide-shop-links">
         {{ $t('dashboard.usage.guideShopLinks') }}
       </a>
+      <!-- User 2026-11-29: the sunset decisions below this guide have one summary page. -->
+      <span class="bu-guide-sep" aria-hidden="true">·</span>
+      <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener" data-cy="usage-guide-sunset-policy">
+        {{ $t('docs.sunsetPolicy') }}
+      </a>
     </p>
     <!-- Fork (usage decisions, integrations USAGE-DECISIONS-SPEC D5) -- Marketing's decision record
          on the lifecycle items, under the guide's three columns: No-purchase and Post-purchase items

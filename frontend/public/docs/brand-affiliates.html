@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Brand Affiliates: who a brand affiliate is and what the platform does differently for them. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Brand Affiliates</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
+h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
+h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:1.15rem;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Creators · Newsletters · The rule</div>
+  <h1>Brand Affiliates</h1>
+  <div class="meta">Robbie Jackson · 2026-11-29 · Rules as built Oct 16, 2026.</div>
+</header>
+<p class="lede">A brand affiliate is a creator who joined through one brand's affiliate page. They can sell for that brand, but becoming an affiliate does not sign them up for a newsletter. This page says who counts, what the system does differently for them, and what it never does.</p>
+<p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (how a creator, affiliate or not, gets credit for a sale).</p>
+
+<h2>Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Who</h3><p>Someone who signed up on a brand's <code>/affiliate</code> page, or applied while attached to a brand. In Zoho they are a curated creator like any other.</p></div>
+  <div class="card"><h3>The rule</h3><p>Becoming an affiliate of a brand never subscribes them to a newsletter. An ordinary creator is added to the Curated list when they join; an affiliate is not.</p></div>
+  <div class="card"><h3>What it is not</h3><p>Not an opt-out. An affiliate keeps every subscription they earned by their own sign-up or purchase. Nothing is ever removed.</p></div>
+  <div class="card"><h3>Where you see it</h3><p>In Zoho, on the Contact's <b>brandAffiliate</b> field, which lists the brands they are an affiliate of.</p></div>
+</div>
+
+<h2>How it works</h2>
+<ol class="flow">
+  <li><b>They join through a brand.</b><span>The brand's site marks the new creator as an affiliate of that brand. A person can be an affiliate of several brands.</span></li>
+  <li><b>Zoho is marked.</b><span>The Contact's brandAffiliate field gains that brand. A second brand is added to the first, never swapped for it, and the system never clears the field. A change made by hand in Zoho stands.</span></li>
+  <li><b>The Curated join is skipped.</b><span>Every ordinary creator agrees to Curated mail in the creator terms and is added to the Curated list when they join. An affiliate skips that step.</span></li>
+  <li><b>Their shop link still works.</b><span>An affiliate with a storefront gets their own shop link in the emails of every brand they are subscribed to, so they are credited for sales like any creator.</span></li>
+</ol>
+
+<h2>What the rule does and doesn't do</h2>
+<div class="tablewrap"><table>
+  <tr><th>Situation</th><th>What happens</th></tr>
+  <tr><td>A new affiliate of Ruze joins</td><td>Not added to the Curated list. Not added to Ruze's newsletter either: nobody is added to a brand's newsletter for being a creator</td></tr>
+  <tr><td>A Ruze newsletter subscriber later becomes a Ruze affiliate</td><td>They stay subscribed. Their own opt-in earned it</td></tr>
+  <tr><td>An affiliate buys from a brand and ticks the newsletter box</td><td>Subscribed like any customer</td></tr>
+  <tr><td>An affiliate edits their profile</td><td>Nothing changes. Only a brand-new creator is ever added to the Curated list; a profile edit is not consent</td></tr>
+  <tr><td>A creator unsubscribed from Curated earlier</td><td>Never re-added, affiliate or not</td></tr>
+</table></div>
+<div class="callout"><p><b>The rule is per brand.</b> Today the only automatic join for creators is the Curated one, so that is the only place the rule shows. If we ever add creators to a brand's own list automatically, the same rule applies: that brand's affiliates are left out, and nobody already subscribed is removed.</p></div>
+
+<h2>When a new brand takes affiliates</h2>
+<div class="warn"><b>Add the brand to Zoho's brandAffiliate field first.</b><p>The field is a pick list, and each brand must exist in it as an option. If an affiliate arrives for a brand that isn't an option, Zoho may refuse the value. The Contact is then saved without the mark, an alert is posted to the integrations alerts channel naming the person and the brand, and someone has to add the option and set the mark by hand. Adding the option is part of onboarding a brand.</p></div>
+
+<h2 id="pending">Open points</h2>
+<div class="warn"><b><span class="pushback">1. About 1 in 9 affiliates is marked late.</span></b>
+<p>Affiliates who come through the application form are marked on a later update, after they were already added to the Curated list as an ordinary creator. They stay on the list: we never unsubscribe anyone because of this mark. The Nov 19, 2026 import of creators onto the Curated list left every known affiliate out, so the gap today is only people marked since then.</p>
+<p><b>The question for Marketing:</b> is leaving them subscribed still right, or should a late-marked affiliate be taken off the Curated list?</p></div>
+<div class="warn"><b><span class="pushback">2. Whether Zoho refuses an unknown brand is not yet proven.</span></b>
+<p>Zoho might instead add the unknown value as a new option by itself. We find out the first time a new brand's affiliate arrives. If it adds options on its own, no alert fires and stray values can pile up in the pick list, so it is worth a glance at that field after a new brand launches affiliates.</p></div>
+
+<h2>Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The brand affiliate rules as built on Oct 16, 2026, and the Curated cutover of Nov 19, 2026 (integrations repo: the waitlist runbook's Brand affiliates section and the listmonk runbook's Curated cutover section).</li>
+</ul>
+</div>
+</body>
+</html>

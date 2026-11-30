@@ -7,6 +7,8 @@
     <header class="columns page-header">
       <div class="column is-10">
         <h1 class="title is-4">{{ $t('sms.title') }}</h1>
+        <!-- User 2026-11-29 (the documentation library): how the page works. -->
+        <p><doc-link slug="sms-admin" /></p>
       </div>
     </header>
 

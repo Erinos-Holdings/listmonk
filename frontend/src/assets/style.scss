@@ -3209,6 +3209,12 @@ section.campaign {
     }
     .switch { margin-right: 0; justify-self: end; }
   }
+  /* The documentation link under the rows (user 2026-11-29), right-aligned on the count column. */
+  .audience-switch-doc {
+    margin: 0;
+    text-align: right;
+    line-height: 1.2;
+  }
 
   .audience-box {
     position: absolute;

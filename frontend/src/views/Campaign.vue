@@ -163,9 +163,11 @@
            count once the campaign has started). -->
       <div v-if="showSmartSending" class="audience-switches" :style="audienceBoxStyle" data-cy="audience-switches">
         <div class="audience-switch" data-cy="btn-smart-sending">
-          <b-tooltip :label="$t('campaigns.smartSendingHelp')" type="is-dark" multilined position="is-left"
+          <!-- User 2026-11-29: on this page only the row reads "Journey conflict"; its hover names
+               Smart Sending, the feature's name everywhere else. -->
+          <b-tooltip :label="$t('campaigns.smartSendingRowHelp')" type="is-dark" multilined position="is-left"
             append-to-body>
-            <span class="audience-switch-label" tabindex="0">{{ $t('campaigns.smartSending') }}</span>
+            <span class="audience-switch-label" tabindex="0">{{ $t('campaigns.smartSendingRow') }}</span>
           </b-tooltip>
           <b-switch v-model="form.smartSending" size="is-small" type="is-success" :disabled="!canEdit" />
           <span class="audience-switch-count" data-cy="skip-count-smart">{{ skipRowText('smart') }}</span>
@@ -203,6 +205,8 @@
           <span class="audience-switch-none" />
           <span class="audience-switch-count" data-cy="skip-count-purchased">{{ skipRowText('purchased') }}</span>
         </div>
+        <!-- User 2026-11-29 (the documentation library): what the skip rows and "engaged" mean. -->
+        <p class="audience-switch-doc"><doc-link slug="sunset-policy" /></p>
       </div>
     </div>
 

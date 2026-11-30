@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Sunset Policy: the approved sunset rules (Brands > Usage decision items 15-23), the two meanings of 'engaged' (sunset vs Unengaged 60d), win-back usage and the pending decisions. Linked from the left navigation's Documentation group and the Usage guide (Navigation.vue, BrandUsage.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). The decision record (internal/decisions/lifecycle.json) is the authority; refresh this page by editing the file and releasing the fork. -->
+<title>Sunset Policy</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
+h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
+h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:1.15rem;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Deliverability · Engagement · The policy and its open questions</div>
+  <h1>Sunset Policy</h1>
+  <div class="meta">Robbie Jackson · 2026-11-29 · Summarises the Brands › Usage decision record and the decisions of Nov 29, 2026. Counts are point-in-time.</div>
+</header>
+<p class="lede">Sunset is how we stop mailing people who have stopped responding, so the people who do respond keep getting our emails in their inbox. It is a pause with a way back, never an unsubscribe. This page puts the approved policy, the two meanings of "engaged", and how win-back uses them in one place.</p>
+<p class="meta">Related: <a href="/admin/brands" target="_blank" rel="noopener">Brands › Usage</a> (the decision record this page summarises, items 15 to 23) · <a href="/admin/docs/lifecycle-sources" target="_blank" rel="noopener">Journey Evidence Brief</a> (the case for the intervals).</p>
+
+<h2>Summary</h2>
+<div class="cards">
+  <div class="card"><h3>What it is</h3><p>After 180 days with no engagement, a brand's regular sends to that person stop. They get up to three re-engagement emails. At 365 days the brand's marketing stops and a confirmation is sent.</p></div>
+  <div class="card"><h3>Who it applies to</h3><p>Every brand that sends from listmonk, each on its own. Someone who goes quiet on one brand keeps getting the others.</p></div>
+  <div class="card"><h3>What it is not</h3><p>Not an unsubscribe and not a block. It is recorded as an inactivity suppression, so the two are always told apart. Nobody is deleted.</p></div>
+  <div class="card"><h3>What needs you</h3><p><span class="pushback">Five items are pending.</span> They are in <a href="#pending">Pending decisions</a> at the end, each with what we do today and the question.</p></div>
+</div>
+
+<h2>The policy at a glance</h2>
+<div class="tablewrap"><table>
+  <tr><th>No engagement for</th><th>What happens</th><th>Who can bring them back</th></tr>
+  <tr><td>0 to 180 days</td><td>Normal sending</td><td>Not needed</td></tr>
+  <tr><td>180 to 365 days*</td><td>Regular sends stop (a hold). Re-engagement emails at day 180, 270 and 360</td><td>Any engagement: a click, a Gmail-confirmed open or a purchase. Or ticking the brand on Manage Preferences</td></tr>
+  <tr><td>365 days and over</td><td>Inactivity suppression: the brand's marketing emails stop, with a confirmation email</td><td>Only the person's own action: Manage Preferences, signing up again, or opting in at checkout</td></tr>
+</table></div>
+<p class="note">*And at least 6 broadcasts received since they signed up or last came back from a hold. The check runs once a day at 8:00 AM Mountain in winter (9:00 AM in summer).</p>
+
+<h2>Two meanings of "engaged"</h2>
+<p>We use "engaged" in two places, and they answer two different questions. Both are deliberate.</p>
+<div class="tablewrap"><table>
+  <tr><th></th><th>Sunset engagement</th><th>Unengaged 60d</th></tr>
+  <tr><td>The question</td><td>Is this customer relationship still alive?</td><td>Will mailing this person today help or hurt our inbox placement?</td></tr>
+  <tr><td>What counts</td><td>A click on any of the brand's emails (not the Manage Preferences link), an open we can confirm was a person (today, an open through Gmail), <b>or a paid order of the brand</b></td><td>An open or a click on the brand's email. <b>A purchase does not count</b></td></tr>
+  <tr><td>Window</td><td>180 days</td><td>60 days</td></tr>
+  <tr><td>Who it looks at</td><td>Every subscriber of the brand</td><td>Only Gmail and Yahoo/AOL addresses that were sent at least 3 of the brand's broadcasts in those 60 days. Anyone who has ever read our mail in Outlook or Thunderbird is always sent</td></tr>
+  <tr><td>What it does</td><td>Holds the person: regular sends stop until they engage</td><td>Skips the person for <b>one send only</b>. Nothing is recorded against them and the next send starts fresh</td></tr>
+  <tr><td>Who controls it</td><td>Automatic, the same for every brand</td><td>A switch on each campaign, off by default (on by default for step 2 of a promo series)</td></tr>
+  <tr><td>Where you see it</td><td>Brands › Usage (the Sunset column and Re-engagement circles); the Lists page's 180d, 270d, 360d and 365d lists</td><td>The campaign page's <b>Unengaged 60d</b> row, and the Skipped columns of the Campaign Matrix</td></tr>
+</table></div>
+<div class="callout">
+  <p><b>Why a purchase counts for one and not the other.</b> A purchase is the strongest sign that someone still wants a relationship with the brand, so it keeps them on the list. But Gmail and Yahoo judge us on whether people open and click our <i>email</i>, and a purchase made without opening one tells them nothing. So a recent buyer who never opens can be skipped by Unengaged 60d on a mid-promotion send and still be a full subscriber. That is consistent, not a contradiction.</p>
+  <p><b>When to use Unengaged 60d.</b> For the mid-way sends of a promotion. Send the first and the last email of a promotion to the full list.</p>
+</div>
+
+<h2>How win-back uses these rules</h2>
+<p>Win-back is not a third definition. It is the sunset policy applied to people we bring in already on hold.</p>
+<ul class="plain">
+  <li><b>Who.</b> Former customers who opted in to the brand's newsletter in the past and never opted out, but whom we have not mailed in a long time. For Younique (October 2026) that was about 105,000 people whose last purchase was more than 90 days earlier.</li>
+  <li><b>How they enter.</b> They are placed straight onto the hold, on the 180-day re-engagement list. They are not active subscribers and get no regular sends.</li>
+  <li><b>How they come back.</b> Exactly as anyone on hold does: a click, a Gmail-confirmed open or a purchase returns them to regular sends the next day, with no welcome email. Unsubscribing from the ask is a real opt-out.</li>
+  <li><b>What happens to the rest.</b> They follow the same dates as everyone else from the day they were placed on hold: a second ask at 90 days, a last chance at 180, and inactivity suppression at 185.</li>
+</ul>
+<h3>What the Younique win-back showed (as of Nov 29, 2026)</h3>
+<div class="tablewrap"><table>
+  <tr><th>Came back by</th><th>People</th><th>Complaints</th><th>Unsubscribed since</th><th>Clicked an email since Nov 1</th></tr>
+  <tr><td>A click on the ask</td><td>1,891</td><td rowspan="2">3</td><td rowspan="2">213 (6.2%)</td><td rowspan="2">1,140 (33%)</td></tr>
+  <tr><td>A Gmail-confirmed open</td><td>1,564</td></tr>
+  <tr><td>A purchase</td><td>1,189</td><td>0</td><td>14 (1.2%)</td><td>63 (5%)</td></tr>
+</table></div>
+<p>People who came back by buying are the best-behaved group: no complaints and very few unsubscribes. They also click our emails far less, which is the reason Unengaged 60d exists alongside sunset.</p>
+<p class="note">The English ask was paused at 46,272 of 71,718 when its complaint rate passed 0.1% and was cancelled on Nov 1. The 26,759 people it never reached were moved to inactivity suppression by hand on Nov 2.</p>
+<div class="warn"><b>A different thing with a similar name: the Join link.</b><p>A win-back campaign can also go to former customers who <i>never</i> subscribed, on a separate win-back list. Its Join link adds someone to the brand's main list only when they click it. Nobody on that list is a subscriber until they do, and sunset does not apply to them.</p></div>
+
+<h2>The policy, step by step</h2>
+<p>These are the items on the Brands › Usage decision record. All nine were decided by Kaylinn Brophy on Nov 5, 2026.</p>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Rule</th><th>Status</th></tr>
+  <tr><td>15</td><td><b>Who it applies to.</b> Every brand that sends from listmonk, each brand on its own. Sunset is switched on when a brand is onboarded.</td><td>Approved</td></tr>
+  <tr><td>16</td><td><b>What counts as engagement.</b> A click (other than Manage Preferences), a paid order of the brand whether or not an email drove it, or an open we can confirm was a person. Automatic opens, such as Apple Mail's privacy feature, don't count.</td><td>Approved</td></tr>
+  <tr><td>17</td><td><b>0 to 180 days: normal sending.</b> This is the generous end of common practice (90 to 180 days). If complaint rates rise we will have to shorten it.</td><td>Approved</td></tr>
+  <tr><td>18</td><td><b>Hold at 180 days.</b> With no engagement for 180 days and at least 6 broadcasts received, regular sends stop on every list of the brand. Every new engagement restarts the window. A hold is not an unsubscribe.</td><td>Approved</td></tr>
+  <tr><td>19</td><td><b>Four emails on a fixed schedule.</b> Day 180 "Reconnect With the Brand", day 270 a second reminder, day 360 a last chance, day 365 a confirmation with a Manage Preferences button. Each is an automation Marketing builds per brand and language. A step with no running automation is simply not sent.</td><td>Approved</td></tr>
+  <tr><td>20</td><td><b>Win-back broadcasts.</b> Marketing may send a win-back broadcast to the 180d or 270d list at any time; it changes no one's schedule. The 360d and 365d lists take automations only.</td><td>Approved</td></tr>
+  <tr><td>21</td><td><b>Coming back.</b> Before day 365, any engagement returns a held subscriber to regular sends the next day with no welcome email. Ticking the brand on Manage Preferences returns them at once.</td><td>Approved</td></tr>
+  <tr><td>22</td><td><b>365 days: inactivity suppression.</b> The brand's marketing emails stop. It is recorded as an inactivity suppression, never as an unsubscribe. After day 365 a click, an open or a purchase alone no longer brings them back; only their own action does.</td><td>Approved as modified (Marketing asked for the "inactivity suppression" record, and it was adopted)</td></tr>
+  <tr><td>23</td><td><b>Safety check.</b> If a brand's latest broadcast shows zero tracked opens, that day's run skips the brand: broken tracking looks exactly like nobody reading.</td><td>Approved</td></tr>
+</table></div>
+
+<h2>The three skip rows on the campaign page</h2>
+<p>Under the audience box, each row shows how many people that rule would skip from this send. These are one-send skips. None of them is sunset, and none changes anyone's subscription.</p>
+<div class="tablewrap"><table>
+  <tr><th>Row</th><th>Skips</th><th>Switch</th></tr>
+  <tr><td>Journey conflict</td><td>Anyone who got a journey email from this brand in the last 24 hours, or has a journey step due in the next 24 hours. Also known as Smart Sending</td><td>On by default. Switch off for a major launch</td></tr>
+  <tr><td>Unengaged 60d</td><td>Gmail and Yahoo/AOL addresses with no open or click in 60 days (the second column of the table above)</td><td>Off by default</td></tr>
+  <tr><td>Series purchase</td><td>Anyone who already bought the promotion. Steps 2 and 3 of a promo series with Purchase tags only</td><td>No switch. It follows the Promo series fields</td></tr>
+</table></div>
+<p class="note">Someone who matches more than one rule is counted once, in this order: Journey conflict, Series purchase, Unengaged 60d. The three counts add up to the red number in the box.</p>
+
+<h2 id="pending">Pending decisions</h2>
+<p><span class="pushback"><span class="lead">Needs discussion</span>Each item below is in effect today on Robbie's decision, and has not been through Marketing's approval on the Usage page.</span></p>
+
+<div class="warn"><b><span class="pushback">1. A purchase brings back a held buyer who did not tick the checkout box.</span></b>
+<p><b>Today:</b> item 21 (approved) says any purchase returns a held subscriber. In practice, a buyer who ticks the newsletter box at checkout comes back by that tick. So everyone who comes back <i>by purchase alone</i> is a buyer who was offered the box and left it unticked: all 1,189 Younique win-back buyers so far. Their original opt-in was never withdrawn, so we read the purchase as "still interested".</p>
+<p><b>The question:</b> is that the reading Marketing wants? The alternative is to bring back only buyers who tick the box.</p></div>
+
+<div class="warn"><b><span class="pushback">2. European buyers are treated the same as US and Canadian buyers.</span></b>
+<p><b>The concern:</b> US law (CAN-SPAM) needs no opt-in, only a working unsubscribe that we honor. Canada (CASL) goes further and grants implied consent for two years after a purchase. Europe and the UK are stricter. Their "soft opt-in" lets a company email an existing customer about similar products only if the customer was clearly offered a way to say no when their details were collected and in every email since. An unticked newsletter box at checkout reads closer to "declined" than to "kept". Germany is the strictest.</p>
+<p><b>How many:</b> about 547 of the 1,189 buyers (46%) have a non-English language on record: 249 French, 207 German, 74 Spanish, 17 Italian. Language is a stand-in for country, not proof of it.</p>
+<p><b>Today:</b> we apply the US-inspired policy everywhere, for three reasons. Every one of these people opted in to Younique's newsletter and never opted out. The results so far are clean: no complaints and 1.2% unsubscribes in this group. And we have no legal opinion yet that says otherwise. We are watching instead of guessing: on Dec 29, 2026 we compare complaints and unsubscribes for the European-language buyers against the English ones.</p>
+<p><b>The question:</b> is monitoring enough, or do we want counsel's view before then? If European complaints run higher than US and Canadian ones, or near 0.1% of sends, the proposal will be to bring back European buyers only when they tick the box. This page is not legal advice.</p></div>
+
+<div class="warn"><b><span class="pushback">3. Unengaged 60d is not on the decision record.</span></b>
+<p><b>Today:</b> the switch exists on every broadcast, off by default, and turns on by default for step 2 of a promo series. Its rule (Gmail and Yahoo/AOL only, 3 or more broadcasts received, 60 days) was set by Robbie from deliverability guidance.</p>
+<p><b>The question:</b> does Marketing approve the rule, the 60-day window and the step 2 default? Until Nov 29 the switch was labelled "60-day engaged".</p></div>
+
+<div class="warn"><b><span class="pushback">4. The Younique win-back people who were never asked.</span></b>
+<p><b>Today:</b> about 32,000 non-English win-back people are on hold and have never received an ask (the French, German, Spanish and Italian drafts were not sent). About 43,000 English people received the ask and did not respond. Separately, the addresses our verifier rated "risky" or "unknown" were held back from the import altogether.</p>
+<p><b>The question:</b> do we send the four language asks, to whom and when? And do we ever import the held-back addresses? Their dates are fixed either way: a second ask is due Jan 19, 2027, a last chance Apr 19, and inactivity suppression Apr 24.</p></div>
+
+<div class="warn"><b><span class="pushback">5. The re-engagement automations are not all built.</span></b>
+<p><b>Today:</b> the dates run whether or not the email for a step exists. A step with no running automation sends nothing, and the person still moves on.</p>
+<p><b>The commitment (item 22):</b> every brand's four automations are running before its first people reach day 360. The earliest is March 2027. For Younique's win-back group the second ask falls on Jan 19, 2027. The Re-engagement circles on Brands › Usage show what each brand has running.</p></div>
+
+<h2>Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The Brands › Usage decision record, items 15 to 23 (published Oct 30, 2026; decided Nov 5, 2026 by Kaylinn Brophy). That record is the authority; this page summarises it.</li>
+  <li><span class="pill">Internal</span> The Younique win-back audit of Nov 29, 2026: the daily sunset run's record of who came back and why, read against each person's complaints, unsubscribes and clicks.</li>
+  <li><span class="pill">Internal</span> Decisions of Nov 29, 2026 (Robbie Jackson): a purchase counts as engagement in every market, monitored; the campaign page's row names.</li>
+  <li><span class="pill">External</span> CAN-SPAM (US), CASL (Canada) and the EU ePrivacy "soft opt-in" as implemented in each country, described here in general terms only.</li>
+</ul>
+</div>
+</body>
+</html>

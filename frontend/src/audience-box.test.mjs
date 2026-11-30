@@ -279,7 +279,15 @@ test('the 60-day switch is labelled "Unengaged 60d" everywhere it is shown', () 
   const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
   assert.equal(en['campaigns.silentSkip'], 'Unengaged 60d');
   assert.equal(en['analytics.matrix.skippedSilent'], 'Unengaged 60d');
-  assert.equal(en['campaigns.purchasedSkip'], 'Purchased');
+  // User 2026-11-29: the campaign page's three rows; the Matrix column is the short "S. purchase".
+  assert.equal(en['campaigns.smartSendingRow'], 'Journey conflict');
+  assert.match(en['campaigns.smartSendingRowHelp'], /^Journey conflict \(aka Smart Sending\)/);
+  assert.equal(en['campaigns.purchasedSkip'], 'Series purchase');
+  assert.equal(en['analytics.matrix.skippedPurchased'], 'S. purchase');
+  // "Smart Sending" stays the feature's name everywhere else.
+  assert.equal(en['campaigns.smartSending'], 'Smart Sending');
+  const view = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
+  assert.match(view, /\$t\('campaigns\.smartSendingRow'\)/);
   Object.entries(en).forEach(([k, v]) => assert.doesNotMatch(String(v), /60-day (opens|engaged)/i, k));
 });
 

@@ -13,6 +13,8 @@
           <span v-if="lang" class="mr-2">· {{ lang.toUpperCase() }}</span>
           <span v-if="report && report.provenance">· {{ $t('campaigns.review.sectionProvenance') }}: {{ report.rubricVersion }}</span>
         </p>
+        <!-- User 2026-11-29 (the documentation library): what Inspect checks and why. -->
+        <p class="mt-1"><doc-link slug="ai-inspect" /></p>
       </div>
       <div class="verdict-banner" :class="`is-${runStarting ? 'none' : verdictName}`" data-cy="review-verdict">
         <template v-if="isRunning || runStarting">{{ $t('campaigns.review.running') }}</template>

@@ -91,8 +91,19 @@
          The icon must come from listmonk's fontello build, which is a 45-glyph subset
          of only the icons upstream uses — any other mdi name renders as an empty box,
          and the subset contains no help/question/book glyph at all. -->
-    <b-menu-item v-if="!analyticsOnly" tag="a" href="https://listmonk.app/docs" target="_blank" rel="noopener noreferrer"
-      data-cy="docs" icon="file-multiple-outline" label="Documentation" /><!-- docs -->
+    <!-- Fork (the documentation library; user 2026-11-29) -- Documentation is a group: our own
+         requirements and decision pages (docsLibrary.mjs, served by /admin/docs/:page), then the
+         upstream manual last. The header only expands (it does not go through toggleGroup's
+         first-child click: the children open new tabs). Hidden from an analytics-only user, as the
+         single link was. -->
+    <b-menu-item v-if="!analyticsOnly" :expanded="activeGroup.docs" :active="activeGroup.docs" data-cy="docs"
+      @update:active="(state) => $emit('toggleGroup', 'docs', state)" icon="file-multiple-outline"
+      :label="$t('docs.title')">
+      <b-menu-item v-for="d in docPages" :key="d.slug" tag="a" :href="docHref(d.slug)" target="_blank" rel="noopener"
+        :data-cy="`docs-${d.slug}`" icon="file-multiple-outline" :label="$t(d.label)" />
+      <b-menu-item tag="a" :href="externalDocs.href" target="_blank" rel="noopener noreferrer"
+        data-cy="docs-listmonk" icon="file-multiple-outline" :label="$t(externalDocs.label)" />
+    </b-menu-item><!-- docs -->
   </b-menu-list>
 </template>
 
@@ -100,6 +111,7 @@
 import { mapGetters, mapState } from 'vuex';
 import { isAnalyticsOnly } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
 import { canCreateCampaign } from '../brandScope.mjs'; // eslint-disable-line import/extensions
+import { DOC_PAGES, EXTERNAL_DOCS, docHref } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 export default {
   name: 'Navigation',
@@ -145,11 +157,22 @@ export default {
     doLogout() {
       this.$emit('doLogout');
     },
+
+    docHref,
   },
 
   computed: {
     ...mapState(['profile']),
     ...mapGetters(['brandSelection']),
+
+    // Fork (the documentation library) -- the group's entries (docsLibrary.mjs).
+    docPages() {
+      return DOC_PAGES;
+    },
+
+    externalDocs() {
+      return EXTERNAL_DOCS;
+    },
 
     // Fork (integrations EDITOR-DEFAULTS-SPEC D1) -- the one predicate, shared with Campaigns.vue.
     canNew() {
