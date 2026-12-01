@@ -1464,6 +1464,7 @@ $$ LANGUAGE sql STABLE;
 
 -- Fork (promo series, integrations listmonk/PROMO-SERIES-SPEC D2-D4). Mirrored in
 -- internal/migrations/v6.2.41.go (keep the two identical; v6_2_41_db_test.go asserts it verbatim).
+-- promo_purchasers' body here is superseded by the v6.2.50 block below (the hash-lookup fence).
 --
 -- promo_purchases -- the purchase feed the order leg of the integrations HandleListmonkSync writes
 -- (PUT /api/promo/purchases): one row per (order, kind, value), kind promotion or sku (validated by
@@ -1620,6 +1621,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_promo_codes_code ON sms_promo_codes (L
 
 -- Fork (charity audience, integrations listmonk/CHARITY-AUDIENCE-SPEC D1/D5). Mirrored in
 -- internal/migrations/v6.2.48.go (keep the two identical; v6_2_48_db_test.go asserts it verbatim).
+-- charity_audience's body here is superseded by the v6.2.50 block below (the hash-lookup fence).
 --
 -- charity_creators -- one row per Komigo creator: the site slug and the charity fields of the
 -- creator's latest Site-Config event (the integrations HandleListmonkSync Site-Config leg and
@@ -1771,4 +1773,91 @@ CREATE OR REPLACE FUNCTION audience_members(camp_id INT, p_key TEXT) RETURNS TAB
     FROM raw r
     JOIN subscribers s ON (s.id = r.subscriber_id)
     WHERE NOT EXISTS (SELECT 1 FROM active a WHERE a.email_hash = promo_email_hash(s.email));
+$$ LANGUAGE sql STABLE;
+
+-- Fork (audience performance, integrations listmonk/AUDIENCE-PERF-SPEC D1/D3). Mirrored in
+-- internal/migrations/v6.2.50.go (keep the two identical; v6_2_50_db_test.go asserts it verbatim).
+-- Replaces promo_purchasers (v6.2.41 block above) and charity_audience (v6.2.48 block above) with
+-- bodies that differ by exactly ` OFFSET 0` on the purchaser hash lookup; same signatures, results.
+--
+-- The purchaser hash lookups carry a planner fence. Without `OFFSET 0` the planner pulls the lateral
+-- subquery `SELECT sb.id FROM subscribers sb WHERE promo_email_hash(sb.email) = <hash>` up into a Hash
+-- Join that computes promo_email_hash() for EVERY subscriber (production 2026-12-01: 5.1 s on 148k
+-- subscribers, charity_audience 5.7 s); with it each buyer hash is one probe of
+-- idx_subs_promo_email_hash (0.43 s). NEVER REMOVE THE `OFFSET 0` FROM THE HASH LOOKUPS. With the
+-- fence the lookup REQUIRES a valid idx_subs_promo_email_hash (without it, one sequential scan per
+-- hash): never drop or concurrently rebuild that index outside the release gate's no-broadcast
+-- window. A new function that looks subscribers up by promo_email_hash needs the same fence
+-- (integrations runbook hazard 126).
+CREATE OR REPLACE FUNCTION promo_purchasers(p_camp_id INT, p_tags TEXT[]) RETURNS TABLE (subscriber_id INT) AS $$
+    WITH m AS MATERIALIZED (
+        SELECT DISTINCT o.email_hash FROM promo_matching_orders(p_tags) o
+        WHERE COALESCE(CARDINALITY(p_tags), 0) > 0 AND NOT promo_feed_stale()
+    ),
+    s AS MATERIALIZED (
+        SELECT x.id FROM m
+        CROSS JOIN LATERAL (
+            SELECT sb.id FROM subscribers sb WHERE promo_email_hash(sb.email) = m.email_hash OFFSET 0
+        ) x
+    )
+    SELECT DISTINCT sl.subscriber_id
+    FROM s
+    JOIN subscriber_lists sl ON (sl.subscriber_id = s.id)
+    WHERE EXISTS (SELECT 1 FROM campaign_lists cl WHERE cl.campaign_id = p_camp_id AND cl.list_id = sl.list_id);
+$$ LANGUAGE sql STABLE;
+CREATE OR REPLACE FUNCTION charity_audience(camp_id INT) RETURNS TABLE (subscriber_id INT) AS $$
+    WITH camp AS MATERIALIZED (
+        SELECT (
+            SELECT MIN(list_brand_tag(l.tags)) FROM campaign_lists cl
+            JOIN lists l ON (l.id = cl.list_id)
+            WHERE cl.campaign_id = camp_id
+        ) AS brand
+    ),
+    slugs AS MATERIALIZED (
+        SELECT DISTINCT LOWER(cc.slug) AS slug FROM charity_creators cc
+        WHERE cc.charity_id IS NOT NULL AND cc.slug IS NOT NULL
+            AND EXISTS (SELECT 1 FROM camp WHERE camp.brand IS NOT NULL)
+    ),
+    hashes AS MATERIALIZED (
+        SELECT DISTINCT p.email_hash FROM charity_creators cc
+        JOIN promo_purchases p ON (p.kind = 'creator' AND p.value = cc.creator_id)
+        WHERE cc.charity_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM camp WHERE camp.brand IS NOT NULL)
+    ),
+    buyers AS MATERIALIZED (
+        SELECT DISTINCT x.id FROM hashes h
+        CROSS JOIN LATERAL (
+            SELECT sb.id FROM subscribers sb WHERE promo_email_hash(sb.email) = h.email_hash OFFSET 0
+        ) x
+    ),
+    mem AS MATERIALIZED (
+        SELECT DISTINCT sl.subscriber_id FROM campaign_lists cl
+        JOIN subscriber_lists sl ON (sl.list_id = cl.list_id)
+        WHERE cl.campaign_id = camp_id AND EXISTS (SELECT 1 FROM camp WHERE camp.brand IS NOT NULL)
+    )
+    SELECT m.subscriber_id
+    FROM mem m
+    JOIN subscribers s ON (s.id = m.subscriber_id)
+    CROSS JOIN camp
+    WHERE (
+            JSONB_TYPEOF(s.attribs->'creator') = 'object'
+            AND JSONB_TYPEOF(s.attribs->'creator'->'id') = 'string'
+            AND BTRIM(s.attribs->'creator'->>'id') <> ''
+            AND (JSONB_TYPEOF(s.attribs->'creator'->'canceledAt') = 'string'
+                AND BTRIM(s.attribs->'creator'->>'canceledAt') <> '') IS NOT TRUE
+        ) IS NOT TRUE
+        AND NOT EXISTS (
+            SELECT 1 FROM JSONB_EACH(CASE WHEN JSONB_TYPEOF(s.attribs->'shop_links') = 'object'
+                THEN s.attribs->'shop_links' ELSE '{}'::JSONB END) e(k, v)
+            WHERE JSONB_TYPEOF(e.v) = 'object' AND e.v->'kind' = '"self"'::JSONB
+        )
+        AND (
+            EXISTS (SELECT 1 FROM buyers b WHERE b.id = m.subscriber_id)
+            OR (
+                JSONB_TYPEOF(s.attribs->'shop_links'->camp.brand) = 'object'
+                AND s.attribs->'shop_links'->camp.brand->'kind' = '"creator"'::JSONB
+                AND JSONB_TYPEOF(s.attribs->'shop_links'->camp.brand->'slug') = 'string'
+                AND LOWER(BTRIM(s.attribs->'shop_links'->camp.brand->>'slug')) IN (SELECT slugs.slug FROM slugs)
+            )
+        );
 $$ LANGUAGE sql STABLE;

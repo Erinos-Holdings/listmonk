@@ -74,12 +74,20 @@ func TestCharityAudienceMigration_V6_2_48(t *testing.T) {
 	if err := V6_2_48(h.db, nil, nil, lo); err != nil {
 		t.Fatalf("V6_2_48 run 1: %v", err)
 	}
+	// AUDIENCE-PERF-SPEC D4: a fresh schema.sql ends at v6.2.50's charity_audience (the hash-lookup
+	// fence), so compare a v6.2.47 database brought to the CURRENT shape.
+	if err := V6_2_50(h.db, nil, nil, lo); err != nil {
+		t.Fatalf("V6_2_50 after run 1: %v", err)
+	}
 	if got := h.charityShape(); got != fresh {
 		t.Fatalf("migration shape differs from schema.sql\n migration %s\n schema    %s", got, fresh)
 	}
 	h.db.MustExec(`INSERT INTO charity_creators (creator_id, charity_id, as_of) VALUES ('c1', 'auto', NOW())`)
 	if err := V6_2_48(h.db, nil, nil, lo); err != nil {
 		t.Fatalf("V6_2_48 run 2: %v", err)
+	}
+	if err := V6_2_50(h.db, nil, nil, lo); err != nil {
+		t.Fatalf("V6_2_50 after run 2: %v", err)
 	}
 	var n int
 	h.db.Get(&n, `SELECT COUNT(*) FROM charity_creators`)

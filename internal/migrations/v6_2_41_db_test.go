@@ -103,6 +103,11 @@ func TestPromoSeriesMigration_V6_2_41(t *testing.T) {
 	if err := V6_2_41(h.db, nil, nil, lo); err != nil {
 		t.Fatalf("V6_2_41 run 1: %v", err)
 	}
+	// AUDIENCE-PERF-SPEC D4: a fresh schema.sql ends at v6.2.50's promo_purchasers (the hash-lookup
+	// fence), so compare a v6.2.40 database brought to the CURRENT shape.
+	if err := V6_2_50(h.db, nil, nil, lo); err != nil {
+		t.Fatalf("V6_2_50 after run 1: %v", err)
+	}
 	if got := h.promoShape(); got != fresh {
 		t.Fatalf("migration shape differs from schema.sql\n migration %s\n schema    %s", got, fresh)
 	}
@@ -114,6 +119,9 @@ func TestPromoSeriesMigration_V6_2_41(t *testing.T) {
 	h.db.MustExec(`INSERT INTO promo_purchases (order_id, kind, value, value_lc, email_hash, ordered_at) VALUES ('o1', 'sku', 'X', 'x', 'h', NOW())`)
 	if err := V6_2_41(h.db, nil, nil, lo); err != nil {
 		t.Fatalf("V6_2_41 run 2: %v", err)
+	}
+	if err := V6_2_50(h.db, nil, nil, lo); err != nil {
+		t.Fatalf("V6_2_50 after run 2: %v", err)
 	}
 	var n int
 	h.db.Get(&n, `SELECT COUNT(*) FROM promo_purchases`)
