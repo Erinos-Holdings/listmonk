@@ -24,8 +24,8 @@ import (
 // subscribers, charity_audience 5.7 s); with it each buyer hash is one probe of
 // idx_subs_promo_email_hash (0.43 s). NEVER REMOVE THE `OFFSET 0` FROM THE HASH LOOKUPS. With the
 // fence the lookup REQUIRES a valid idx_subs_promo_email_hash (without it, one sequential scan per
-// hash): never drop or concurrently rebuild that index outside the release gate's no-broadcast
-// window. A new function that looks subscribers up by promo_email_hash needs the same fence
+// hash): never drop it or leave it invalid (a DROP + re-create, or a failed CREATE INDEX
+// CONCURRENTLY) outside the release gate's no-broadcast window; REINDEX ... CONCURRENTLY is safe. A new function that looks subscribers up by promo_email_hash needs the same fence
 // (integrations runbook hazard 126).
 //
 // ROLLBACK: hand-run integrations listmonk/audience-perf/rollback-v6.2.50.sql over the runbook's SSM
