@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   WHOLE_LIST, audienceOptions, audienceLabelKey, audienceFormOf, audienceSaveKey, foldAudience, previewQueryOf,
-  previewKeyOf, withPreview, audienceHelperOf, listSelectOptions, listPick, latest,
+  previewKeyOf, withPreview, audienceHelperOf, listSelectOptions, listPick, latest, sendDisplayState, pendingMark,
 } from './audienceSelect.mjs'; // eslint-disable-line import/extensions
 import { audienceBox, toSendOf } from './audience-box.mjs'; // eslint-disable-line import/extensions
 
@@ -91,6 +91,49 @@ test('A11 -- the Send display uses the preview exactly when the form differs fro
   const b = l.start();
   assert.equal(l.isCurrent(a), false);
   assert.equal(l.isCurrent(b), true);
+});
+
+test('Stage 4 R1 -- wanted and absent shows no figure; wanted and applied the preview; not wanted the served', () => {
+  const key = '5:t1:charity:en';
+  const pv = { total: 1 };
+  const st = (previewKey, previewFor, preview, loading) => sendDisplayState({
+    previewKey, previewFor, preview, loading,
+  });
+  assert.equal(st(null, null, null, false), 'served');
+  assert.equal(st(null, key, pv, false), 'served', 'not wanted: served, whatever is cached');
+  assert.equal(st(key, key, pv, false), 'preview');
+  assert.equal(st(key, key, null, true), 'loading');
+  assert.equal(st(key, key, null, false), 'failed', 'a failed request');
+  assert.equal(st(key, '5:t1::en', pv, false), 'failed', 'an answer for another key is not applied');
+  assert.equal(pendingMark('served'), null);
+  assert.equal(pendingMark('preview'), null);
+  assert.equal(pendingMark('loading'), '…');
+  assert.equal(pendingMark('failed'), '—');
+  const view = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
+  assert.match(view, /this\.sendDisplay === 'preview' && q && q\.lang/, 'displayLang names the form language only when applied');
+  assert.match(view, /\{\{ sendPendingMark \|\| \$utils\.formatNumber\(audienceBox\.count\) \}\}/, 'the box shows the mark');
+  assert.match(view, /if \(this\.sendPendingMark\) \{\s*return this\.sendPendingMark;/, 'the helper shows the mark');
+});
+
+test('Stage 4 R2 -- the load helper keeps a stored Audience on a hidden (evergreen / opt-in) campaign', () => {
+  // Saved on a broadcast, switched to Automation and saved again: the gate serves null, the attrib stays.
+  const camp = (evergreen, type, audience) => ({
+    evergreen, type, audienceKey: null, attribs: audience === undefined ? {} : { audience },
+  });
+  assert.equal(audienceFormOf(camp(true, 'regular', 'charity')), 'charity');
+  assert.equal(audienceFormOf(camp(false, 'optin', 'charity')), 'charity');
+  assert.equal(audienceFormOf(camp(true, 'regular')), WHOLE_LIST);
+  assert.equal(audienceFormOf(camp(true, 'regular', 7)), WHOLE_LIST);
+  // A regular broadcast reads the served key only.
+  assert.equal(audienceFormOf(camp(false, 'regular', 'charity')), WHOLE_LIST);
+  // Switched back to a broadcast and saved: the stored pick is what the form saves.
+  const loaded = audienceFormOf(camp(true, 'regular', 'charity'));
+  assert.equal(audienceSaveKey({ shown: true, formKey: loaded, storedKey: '' }), 'charity');
+  // Every load site goes through the helper.
+  const view = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
+  assert.match(view, /audience: audienceFormOf\(c\),/, 'draftFromCampaign');
+  assert.match(view, /audience: audienceFormOf\(data\),/, 'the campaign load');
+  assert.match(view, /this\.form\.audience = audienceFormOf\(d\)/, 'the post-save reload');
 });
 
 test('D5 -- the Audience helper line', () => {

@@ -30,9 +30,52 @@ export function audienceLabelKey(registry, key) {
   return row ? row.label : null;
 }
 
-// audienceFormOf is the form's Audience value from a served campaign: the served effective key
-// (`audience_key`, camelCased `audienceKey`), else the whole list. Never read from attribs.
-export const audienceFormOf = (c) => (c && typeof c.audienceKey === 'string' && c.audienceKey) || WHOLE_LIST;
+// audienceFormOf is the form's Audience value from a served campaign (the ONE load helper, used by
+// every site that loads a campaign into the form): the served effective key (`audience_key`,
+// camelCased `audienceKey`), else the whole list. Stage 4 R2 -- the one exception: on an evergreen or
+// opt-in campaign (the HIDDEN case -- the gate answers null there) the stored `attribs.audience` is
+// the value, so switching Automation off shows, and saves, the stored pick instead of dropping it. A
+// regular broadcast never reads attribs (the served key is the gate's answer).
+export const audienceFormOf = (c) => {
+  if (!c) {
+    return WHOLE_LIST;
+  }
+  if (typeof c.audienceKey === 'string' && c.audienceKey) {
+    return c.audienceKey;
+  }
+  const hidden = c.evergreen === true || c.type === 'optin';
+  const stored = c.attribs && c.attribs.audience;
+  return hidden && typeof stored === 'string' && stored ? stored : WHOLE_LIST;
+};
+
+// sendDisplayState (Stage 4 R1) -- what the Send display may show: 'served' (no preview wanted -- the
+// form equals the save), 'preview' (the preview for the current key has answered), else 'loading'
+// (wanted, in flight) or 'failed' (wanted, absent and not loading). Only 'served' and 'preview' carry
+// figures; while wanted and absent the display shows no figure (pendingMark), never the saved
+// figures under the form's language or audience.
+export function sendDisplayState({
+  previewKey, previewFor, preview, loading,
+}) {
+  if (!previewKey) {
+    return 'served';
+  }
+  if (previewFor === previewKey && preview) {
+    return 'preview';
+  }
+  return loading ? 'loading' : 'failed';
+}
+
+// pendingMark is the mark shown instead of a figure: '…' while loading, '—' after a failure, null
+// when a figure may be shown.
+export function pendingMark(state) {
+  if (state === 'loading') {
+    return '…';
+  }
+  if (state === 'failed') {
+    return '—';
+  }
+  return null;
+}
 
 // audienceSaveKey (D5) is the key the save writes: the form's pick where the Audience shows; a hidden
 // Audience (Automation on, an opt-in campaign) saves the stored value unchanged.

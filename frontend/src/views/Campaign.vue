@@ -147,10 +147,11 @@
         <b-tooltip :label="audienceCountHelp" type="is-dark" multilined :triggers="['hover', 'focus']"
           position="is-left" append-to-body>
           <p class="audience-count" tabindex="0" data-cy="audience-count">
-            {{ $utils.formatNumber(audienceBox.count) }}
+            <!-- Audience select (Stage 4 R1): no figure while the preview is wanted and absent. -->
+            {{ sendPendingMark || $utils.formatNumber(audienceBox.count) }}
             <!-- Smart Sending (SMART-SENDING-SPEC D3; user 2026-11-07): the would-be skipped
                  count as a red badge in the box's corner; the wording stays in the hover. -->
-            <span v-if="audienceBox.skipped > 0" class="audience-skipped" data-cy="audience-skipped">
+            <span v-if="!sendPendingMark && audienceBox.skipped > 0" class="audience-skipped" data-cy="audience-skipped">
               {{ $utils.formatNumber(audienceBox.skipped) }}
             </span>
           </p>
@@ -795,7 +796,7 @@ import {
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
 import {
   audienceOptions, audienceFormOf, audienceHelperOf, audienceLabelKey, audienceSaveKey, foldAudience, latest as latestRequest,
-  listPick, listSelectOptions, previewKeyOf as audiencePreviewKeyOf, previewQueryOf, withPreview,
+  listPick, listSelectOptions, pendingMark, previewKeyOf as audiencePreviewKeyOf, previewQueryOf, sendDisplayState, withPreview,
 } from '../audienceSelect.mjs'; // eslint-disable-line import/extensions
 import {
   codeProblem, foldPromo, parseTags, previewKey as promoPreviewKeyOf, previewQuery, promoEditable as promoEditableOf,
@@ -3187,16 +3188,32 @@ export default Vue.extend({
     // The campaign as the Send display reads it (audienceSelect.mjs withPreview). While a preview is
     // wanted but has not answered, the served figures stay (the last request wins -- the watcher).
     audienceData() {
-      if (!this.audiencePreviewKey || this.audiencePreviewFor !== this.audiencePreviewKey || !this.audiencePreview) {
+      if (this.sendDisplay !== 'preview') {
         return this.data;
       }
       return withPreview(this.data, this.audiencePreview);
     },
 
-    // The language the Send display names: the form's while the preview applies, else the stored one.
+    // Stage 4 R1 -- served / preview / loading / failed (audienceSelect.mjs sendDisplayState): while a
+    // preview is wanted and absent the Send display shows no figure (sendPendingMark).
+    sendDisplay() {
+      return sendDisplayState({
+        previewKey: this.audiencePreviewKey,
+        previewFor: this.audiencePreviewFor,
+        preview: this.audiencePreview,
+        loading: this.audiencePreviewLoading,
+      });
+    },
+
+    sendPendingMark() {
+      return pendingMark(this.sendDisplay);
+    },
+
+    // The language the Send display names: the form's only while the preview's figures are applied,
+    // else the stored one (Stage 4 R1).
     displayLang() {
       const q = this.audienceQuery;
-      return (q && q.lang) || this.storedLang;
+      return (this.sendDisplay === 'preview' && q && q.lang) || this.storedLang;
     },
 
     // The helper line under the Audience: "Save to see the count" on a new campaign, "N of M on this
@@ -3209,8 +3226,8 @@ export default Vue.extend({
       if (h.saveFirst) {
         return this.$t('campaigns.audienceSaveToCount');
       }
-      if (this.audiencePreviewKey && this.audiencePreviewLoading) {
-        return '…';
+      if (this.sendPendingMark) {
+        return this.sendPendingMark;
       }
       return this.$t('campaigns.audienceCount', {
         n: this.$utils.formatNumber(h.members), total: this.$utils.formatNumber(h.total),
