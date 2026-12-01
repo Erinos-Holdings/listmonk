@@ -12,6 +12,10 @@ export async function writeWorkbook(model) {
       views: [{ state: 'frozen', xSplit: s.freeze.xSplit, ySplit: s.freeze.ySplit }],
       properties: { outlineProperties: { summaryRight: s.outline.summaryRight, summaryBelow: s.outline.summaryBelow } },
     });
+    // Stage 4 R1: exceljs marks a column / row collapsed when its outlineLevel >= these.
+    const levels = s.outlineLevels || { col: 0, row: 0 };
+    ws.properties.outlineLevelCol = levels.col;
+    ws.properties.outlineLevelRow = levels.row;
     s.columns.forEach((c, i) => {
       const col = ws.getColumn(i + 1);
       col.width = c.width;

@@ -57,4 +57,8 @@ func TestWithManagePrefsCampaign(t *testing.T) {
 	if got := WithManagePrefsCampaign(mp+"/?u=1", ""); got != mp+"/?u=1" {
 		t.Errorf("empty campaign changed the URL: %q", got)
 	}
+	// Stage 4 R3: the dummy UUID (previews, archive pages) never rides on a link.
+	if got := WithManagePrefsCampaign(mp+"/?u=1", "00000000-0000-0000-0000-000000000000"); got != mp+"/?u=1" {
+		t.Errorf("the dummy campaign changed the URL: %q", got)
+	}
 }

@@ -12,6 +12,10 @@ import (
 // unsubscribes stop counting.
 const ManagePrefsHost = "manage-preferences.curatedfor.you"
 
+// DummyCampaignUUID is the all-zero UUID previews and archive pages render with (cmd's and the
+// manager's dummyUUID); it names no campaign, so it never rides on a link.
+const DummyCampaignUUID = "00000000-0000-0000-0000-000000000000"
+
 // ManagePrefsCampaignParam is the query parameter that carries the campaign UUID to the page.
 const ManagePrefsCampaignParam = "c"
 
@@ -19,9 +23,10 @@ const ManagePrefsCampaignParam = "c"
 // dest's host is exactly ManagePrefsHost (http or https); every other destination -- a brand-site
 // fallback included -- is returned unchanged. The rest of the query is kept byte for byte (an existing
 // c is replaced, never duplicated); `&amp;` is read as `&`, as trackLink does. An empty campUUID
-// returns dest unchanged.
+// returns dest unchanged, and so does the dummy UUID (template previews, archive pages -- no campaign;
+// stage 4 R3: the one home of that exclusion, for the click and send-time paths alike).
 func WithManagePrefsCampaign(dest, campUUID string) string {
-	if campUUID == "" || !strings.Contains(strings.ToLower(dest), ManagePrefsHost) {
+	if campUUID == "" || campUUID == DummyCampaignUUID || !strings.Contains(strings.ToLower(dest), ManagePrefsHost) {
 		return dest
 	}
 	clean := strings.ReplaceAll(dest, "&amp;", "&")

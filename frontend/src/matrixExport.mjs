@@ -11,8 +11,10 @@ import {
   groupSpans, langCell, leftColumns, leftGroupHeaders, mountainDay, promoCell, statusCell,
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
 import {
-  CONVERSION_FIELDS as BM_CONVERSION_FIELDS, ENGAGEMENT_FIELDS, SUBSCRIBER_FIELDS, displayValue as bmDisplayValue,
+  CONVERSION_FIELDS as BM_CONVERSION_FIELDS, ENGAGEMENT_FIELDS, SUBSCRIBER_FIELDS, conversionValue as bmConversionValue,
+  displayValue as bmDisplayValue,
 } from './brandMatrix.mjs'; // eslint-disable-line import/extensions
+import { MISSING as CONV_MISSING, scopedCell } from './conversionCells.mjs'; // eslint-disable-line import/extensions
 
 // D13: the two sheets -- Excel forbids '/' in a sheet name.
 export const SHEET_NAMES = Object.freeze({ pct: '% and $', num: '#' });
@@ -229,7 +231,9 @@ export function brandKind(field, mode) {
 
 // One Brand Matrix cell: numbers through brandMatrix.mjs::displayValue; the health status as the
 // chip's label; the Brand cell as on screen (the lowercase slug, the totals row its label).
-export function brandMatrixCell(row, field, mode, { t = (k) => k } = {}) {
+// Stage 4 R2: Tracked / Matched are '—' exactly where the screen's cell is -- conversionCells.mjs's
+// scopedCell over the component's conversions document (no document => '—'); otherwise the value.
+export function brandMatrixCell(row, field, mode, { t = (k) => k, conversions = null } = {}) {
   if (field === 'status') {
     return text(row.status ? t(`brands.status.${row.status}`) : '');
   }
@@ -238,6 +242,9 @@ export function brandMatrixCell(row, field, mode, { t = (k) => k } = {}) {
   }
   if (field === 'spam_rate' && row.totals) {
     return text('');
+  }
+  if (BM_CONVERSION_FIELDS.includes(field) && scopedCell(bmConversionValue(row, field), conversions, String).orders === CONV_MISSING) {
+    return missing();
   }
   return numCell(bmDisplayValue(row, field, mode), NUM_FMT[brandKind(field, mode)]);
 }
@@ -258,9 +265,24 @@ export function rowOutline(rows, expanded = new Set()) {
   });
 }
 
+// Stage 4 R1 -- the sheet-wide outline levels exceljs compares against: it marks a column / row
+// `collapsed` when its outlineLevel >= the sheet's outlineLevelCol / outlineLevelRow. So the level is
+// 1 when any group is collapsed on screen (its hidden members are marked collapsed) and one above the
+// deepest level when none is (an all-open export is not marked collapsed); 0 with no outline at all.
+// One sheet-wide value: a mixed state marks every level-1 member collapsed (exceljs's limit).
+export function outlineLevels(columns, rowProps) {
+  const level = (items) => {
+    const max = items.reduce((m, x) => Math.max(m, x.outlineLevel || 0), 0);
+    if (max === 0) return 0;
+    return items.some((x) => x.outlineLevel && x.hidden) ? 1 : max + 1;
+  };
+  return { col: level(columns), row: level(rowProps) };
+}
+
 // buildSheet -> { name, rows: [[{ value, numFmt?, bold?, fill? }]], merges: [{ top, left, bottom,
 // right }] (1-based), columns: [{ outlineLevel, hidden, width }], rowProps: [{ outlineLevel, hidden }],
-// freeze: { xSplit, ySplit }, outline: { summaryRight: false, summaryBelow: false } }.
+// freeze: { xSplit, ySplit }, outline: { summaryRight: false, summaryBelow: false }, outlineLevels:
+// { col, row } (outlineLevels below) }.
 //   columns / groups: the matrix's (campaignColumns + campaignGroups, or brandColumns + brandGroups);
 //   cell(row, field, mode): the matrix's cell function; collapsed(column): whether that collapsible
 //   column's group is collapsed on screen; outline: rowOutline's result (or null); freezeField: the
@@ -312,6 +334,7 @@ export function buildSheet({
     hidden: !!c.collapsible && collapsed(c),
     width: c.field === 'name' ? 60 : 14,
   }));
+  out.outlineLevels = outlineLevels(out.columns, out.rowProps);
   return out;
 }
 
@@ -348,7 +371,7 @@ export function campaignWorkbook({
 
 // The Brand Matrix workbook model: its on-screen rows (sorted, totals last), no collapsible group.
 export function brandWorkbook({
-  rows, caption = '', window = null, filters = [], t = (k) => k, fromTo, now = new Date(),
+  rows, caption = '', window = null, filters = [], t = (k) => k, fromTo, now = new Date(), conversions = null,
 }) {
   const line = headerLine(caption, window, filters, fromTo);
   return {
@@ -359,7 +382,7 @@ export function brandWorkbook({
       columns: brandColumns(),
       groups: brandGroups(),
       line,
-      cell: (r, f, m) => brandMatrixCell(r, f, m, { t }),
+      cell: (r, f, m) => brandMatrixCell(r, f, m, { t, conversions }),
       freezeField: 'brand',
       t,
     })),

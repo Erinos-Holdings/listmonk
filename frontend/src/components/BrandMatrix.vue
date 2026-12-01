@@ -257,6 +257,7 @@ export default Vue.extend({
           caption: this.$filterCaption({ tag: true, allBrands: true }),
           window: brandMatrixWindow(),
           filters,
+          conversions: this.conversions,
           t: (k, p) => this.$t(k, p),
           fromTo: (w) => this.$t('analytics.matrix.exportWindow', { from: w.from, to: w.to }),
         });

@@ -747,11 +747,8 @@ func (a *App) resolveLinkDestination(url, linkUUID, campUUID, subUUID string) st
 	// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D5a) -- a Manage Preferences
 	// destination (static or resolved dynamic link) carries the campaign as c=<campaign uuid>, so an
 	// unsubscribe on that page is recorded against this campaign; every other host, the brand-site
-	// fallback included, is untouched. Never the dummy UUID (previews, archive pages).
-	if campUUID != dummyUUID {
-		url = linkresolve.WithManagePrefsCampaign(url, campUUID)
-	}
-	return url
+	// fallback included, is untouched. The dummy UUID (previews, archive pages) is excluded inside.
+	return linkresolve.WithManagePrefsCampaign(url, campUUID)
 }
 
 // Fork (location stats, integrations LOCATION-STATS-SPEC D1/D4) -- the viewer's country for the

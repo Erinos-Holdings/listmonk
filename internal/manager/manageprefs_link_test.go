@@ -84,3 +84,19 @@ func TestSendTimeLinkManagePrefsCampaign(t *testing.T) {
 		t.Fatalf("other host changed:\n%s", out)
 	}
 }
+
+// Stage 4 R3 -- a template preview renders with the dummy campaign UUID; on the send-time path a
+// Manage Preferences URL stays exactly as it was (static and dynamic).
+func TestSendTimeLinkDummyCampaignUntouched(t *testing.T) {
+	m := newTrackingManager(&fakeLinkStore{})
+	m.cfg.DisableTracking = true
+	c := &models.Campaign{}
+	c.UUID = dummyUUID
+	mp := "https://" + linkresolve.ManagePrefsHost + "/?email=a%40b.c&uuid=sub-uuid"
+	sub := models.Subscriber{UUID: "sub-uuid", Email: "a@b.c", Attribs: models.JSON{"mp": mp}}
+	for _, link := range []string{mp, "{{ .Subscriber.Attribs.mp }}"} {
+		if got := m.sendTimeLink(link, &CampaignMessage{Campaign: c, Subscriber: sub}); got != mp {
+			t.Fatalf("dummy campaign: %q -> %q, want unchanged %q", link, got, mp)
+		}
+	}
+}

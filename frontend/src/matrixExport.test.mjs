@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  HEADER_ROWS, NUM_FMT, SHEET_NAMES, brandColumns, brandGroups, brandMatrixWindow, brandWorkbook, campaignCell, campaignColumns,
+  HEADER_ROWS, NUM_FMT, SHEET_NAMES, outlineLevels, brandColumns, brandGroups, brandMatrixWindow, brandWorkbook, campaignCell, campaignColumns,
   campaignGroups, campaignWorkbook, exportFileName, headerLine, rowOutline, slugCaption,
 } from './matrixExport.mjs'; // eslint-disable-line import/extensions
 import {
@@ -18,8 +18,9 @@ import {
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
 import { ALL_EXPANDED, groupedTableRows } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
-  displayValue as bmDisplayValue, shapeRows as bmShapeRows, tableRows as bmTableRows,
+  conversionValue as bmConversionValue, displayValue as bmDisplayValue, shapeRows as bmShapeRows, tableRows as bmTableRows,
 } from './brandMatrix.mjs'; // eslint-disable-line import/extensions
+import { scopedCell } from './conversionCells.mjs'; // eslint-disable-line import/extensions
 
 const T = (k) => `T(${k})`;
 
@@ -192,22 +193,35 @@ test('I12: every numeric cell agrees with displayValue in both modes; missing is
       brand: 'ruze', sent: 100, views: 10, clicks: 2, hard_bounces: 1, blocks: 0, complaints: 0, subscribers: { total: 5 }, health: { status: 'ok', spam_rate: 0.001 },
     },
     {
-      brand: 'bnkd', sent: null, views: 0, subscribers: { total: 3 }, health: { status: 'warn' },
+      brand: 'bnkd', sent: null, views: 0, subscribers: { total: 3 }, health: { status: 'warn' }, tracked: { orders: 2, sales_usd: 50 },
     },
   ], {}), { field: 'clicks', order: 'desc' }, 'pct', { totalsLabel: 'All brands' });
-  const wb = brandWorkbook({ rows: bm, caption: 'All brands', t: T });
-  wb.sheets.forEach((s, si) => {
-    const mode = si === 0 ? 'pct' : 'num';
-    bm.forEach((row, ri) => brandColumns().forEach((c, ci) => {
-      const cell = s.rows[HEADER_ROWS + ri][ci];
-      if (c.field === 'status') assert.equal(cell.value, row.status ? T(`brands.status.${row.status}`) : '');
-      else if (c.field === 'brand') assert.equal(cell.value, row.totals ? row.label : row.brand);
-      else if (c.field === 'spam_rate' && row.totals) assert.equal(cell.value, '');
-      else {
-        const v = bmDisplayValue(row, c.field, mode);
-        assert.equal(cell.value, v === null ? MISSING : v, `${mode} ${row.brand} ${c.field}`);
-      }
-    }));
+  // Stage 4 R2: Tracked / Matched follow the SCREEN's rule (BrandMatrix.vue -- scopedCell over the
+  // conversions document): '—' with no document, the value with one.
+  const DOC = { as_of: '2026-12-01T15:00:00Z', tracked_floor: '2026-03-01', matched_floor: '2026-03-01' };
+  [DOC, null].forEach((conversions) => {
+    const wb = brandWorkbook({
+      rows: bm, caption: 'All brands', t: T, conversions,
+    });
+    wb.sheets.forEach((s, si) => {
+      const mode = si === 0 ? 'pct' : 'num';
+      bm.forEach((row, ri) => brandColumns().forEach((c, ci) => {
+        const cell = s.rows[HEADER_ROWS + ri][ci];
+        const msg = `${mode} ${row.brand} ${c.field} doc=${!!conversions}`;
+        if (c.field === 'status') assert.equal(cell.value, row.status ? T(`brands.status.${row.status}`) : '');
+        else if (c.field === 'brand') assert.equal(cell.value, row.totals ? row.label : row.brand);
+        else if (c.field === 'spam_rate' && row.totals) assert.equal(cell.value, '');
+        else if (['tracked', 'matched'].includes(c.field)) {
+          const screen = scopedCell(bmConversionValue(row, c.field), conversions, String);
+          if (screen.orders === MISSING) assert.equal(cell.value, MISSING, msg);
+          else assert.equal(cell.value, bmDisplayValue(row, c.field, mode), msg);
+          assert.equal(cell.value === MISSING, !conversions, msg);
+        } else {
+          const v = bmDisplayValue(row, c.field, mode);
+          assert.equal(cell.value, v === null ? MISSING : v, msg);
+        }
+      }));
+    });
   });
 });
 
@@ -285,6 +299,37 @@ test('I13: Campaign mode -- a collapsed group\'s children are present at row lev
   assert.deepEqual(rowOutline(nested, new Set(['e:y'])).map((o) => o.hidden), [false, true, true, false, false]);
   assert.deepEqual(rowOutline(nested, new Set(['s:x'])).map((o) => o.hidden), [false, false, true, false, false]);
   assert.deepEqual(rowOutline(nested, new Set(['s:x', 'e:y'])).map((o) => o.hidden), [false, false, false, false, false]);
+});
+
+// Stage 4 R1 -- the sheet-wide outline levels the writer hands exceljs (which marks a member
+// collapsed when its level >= the sheet's): 1 when any group is collapsed on screen, one above the
+// deepest level when none is, 0 with no outline.
+test('R1: outlineLevels -- collapsed => 1, all open => max + 1, no outline => 0', () => {
+  [[false, false, 1], [true, false, 1], [false, true, 1], [true, true, 2]].forEach(([skippedExpanded, unsubExpanded, want]) => {
+    const wb = campaignWorkbook({
+      rows: rows(), showGp: true, skippedExpanded, unsubExpanded, t: T,
+    });
+    wb.sheets.forEach((s) => {
+      assert.equal(s.outlineLevels.col, want, `${skippedExpanded} ${unsubExpanded}`);
+      assert.equal(s.outlineLevels.row, 0, 'no Campaign mode, no row outline');
+      // exceljs's own rule over the model: a visible member is never collapsed when all are open,
+      // and every hidden member is collapsed.
+      s.columns.filter((c) => c.outlineLevel).forEach((c) => {
+        const collapsed = c.outlineLevel >= s.outlineLevels.col;
+        if (c.hidden) assert.ok(collapsed);
+        if (skippedExpanded && unsubExpanded) assert.ok(!collapsed);
+      });
+    });
+  });
+  // Campaign mode rows: a collapsed group => 1; all open => deepest + 1.
+  const props = (hidden) => [{ outlineLevel: 0 }, { outlineLevel: 1, hidden }, { outlineLevel: 2, hidden }];
+  assert.deepEqual(outlineLevels([], props(true)), { col: 0, row: 1 });
+  assert.deepEqual(outlineLevels([], props(false)), { col: 0, row: 3 });
+  // The Brand Matrix: no outline at all.
+  brandWorkbook({ rows: [], t: T }).sheets.forEach((s) => assert.deepEqual(s.outlineLevels, { col: 0, row: 0 }));
+  const writer = readFileSync(new URL('./matrixExportWriter.mjs', import.meta.url), 'utf8');
+  assert.match(writer, /ws\.properties\.outlineLevelCol = levels\.col;/);
+  assert.match(writer, /ws\.properties\.outlineLevelRow = levels\.row;/);
 });
 
 // --- I14 ---
