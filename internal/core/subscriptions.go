@@ -134,14 +134,27 @@ func (c *Core) UnsubscribeLists(subIDs, listIDs []int, listUUIDs []string) error
 // list set, so there is exactly one definition of that set and it is not in Go. A held row is a
 // real opt-out here (the person's own act) and its hold is released, final holds included; a
 // plain already-unsubscribed row is left untouched. No row is ever inserted.
-func (c *Core) UnsubscribeBrand(subIDs []int, brand string) error {
-	if _, err := c.q.UnsubscribeBrand.Exec(pq.Array(subIDs), brand); err != nil {
+// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D2): it returns the DISTINCT ids
+// of the subscribers whose rows the statement changed (RETURNING subscriber_id, one per row), so the
+// caller records the Preferences route for those only.
+func (c *Core) UnsubscribeBrand(subIDs []int, brand string) ([]int, error) {
+	var rows []int
+	if err := c.q.UnsubscribeBrand.Select(&rows, pq.Array(subIDs), brand); err != nil {
 		c.log.Printf("error unsubscribing from brand: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return nil, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", err.Error()))
 	}
 
-	return nil
+	seen := make(map[int]struct{}, len(rows))
+	changed := make([]int, 0, len(rows))
+	for _, id := range rows {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		changed = append(changed, id)
+	}
+	return changed, nil
 }
 
 // HoldSubscriptions (fork, holds) puts subscribers on hold on one list -- see the

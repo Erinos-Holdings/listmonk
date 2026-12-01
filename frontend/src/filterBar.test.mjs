@@ -126,3 +126,26 @@ test('the global helper and every table use the caption', () => {
     assert.doesNotMatch(vue, /global-filter-bar/, p);
   });
 });
+
+// Integrations MATRIX-EXPORT-UNSUB-SPEC D10 -- allBrands stands in whenever the caption has no brand
+// part; without it (every other table) the caption is unchanged.
+test('MATRIX-EXPORT-UNSUB D10: "All brands" stands in for a missing brand part', () => {
+  const all = { kind: 'all' };
+  assert.equal(filterCaption({ selection: all, lang: 'all', allBrands: 'All brands' }), 'All brands');
+  assert.equal(filterCaption({ selection: all, lang: 'en', allBrands: 'All brands' }), 'All brands · English');
+  assert.equal(filterCaption({
+    selection: all, lang: 'fr', tag: 'BFCM-2026', allBrands: 'All brands',
+  }), 'All brands · French · BFCM-2026');
+  assert.equal(filterCaption({
+    selection: BNKD, lang: 'en', brands: BRANDS, allBrands: 'All brands',
+  }), 'BNKD Wellness · English');
+  assert.equal(filterCaption({ selection: { kind: 'none' }, lang: 'all', allBrands: 'All brands' }), 'No brand');
+  assert.equal(filterCaption({ selection: all, lang: 'all' }), '', 'no allBrands: unchanged');
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  ['./components/CampaignMatrix.vue', './components/BrandMatrix.vue'].forEach((p) => {
+    const vue = read(p);
+    assert.match(vue, /<caption class="filter-caption" data-cy="filter-caption">/, p);
+    assert.match(vue, /\$filterCaption\(\{ tag: true, allBrands: true \}\)/, p);
+  });
+  assert.match(read('./main.js'), /allBrands: allBrands === true \? this\.\$t\('brand\.selector\.all'\) : '',/);
+});

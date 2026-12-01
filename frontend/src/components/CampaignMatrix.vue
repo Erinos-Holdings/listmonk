@@ -65,7 +65,16 @@
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="cm-table">
         <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs);
              CAMPAIGN-TAG-FILTER-SPEC D6, and the tag. -->
-        <caption v-if="$filterCaption({ tag: true })" class="filter-caption" data-cy="filter-caption">{{ $filterCaption({ tag: true }) }}</caption>
+        <!-- MATRIX-EXPORT-UNSUB-SPEC D10/D11: the caption row always renders here ("All brands" stands
+             in for a missing brand part), with the Export to Excel glyph at its right end. -->
+        <caption class="filter-caption" data-cy="filter-caption">
+          <div class="is-flex is-align-items-center">
+            <span>{{ $filterCaption({ tag: true, allBrands: true }) }}</span>
+            <b-button class="ml-auto bm-export" size="is-small" type="is-white" icon-left="cloud-download-outline"
+              :title="$t('analytics.matrix.export')" :aria-label="$t('analytics.matrix.export')"
+              :disabled="exportDisabled" data-cy="cm-export" @click="exportXlsx" />
+          </div>
+        </caption>
         <thead>
           <!-- MATRIX-POLISH-SPEC D4/D5: no Views group (Views is one column); CONVERSIONS after
                Clicks, then the view's groups (campaignMatrix.mjs::groupHeaders, derived from the
@@ -85,7 +94,20 @@
                   :aria-expanded="skippedExpanded ? 'true' : 'false'" @click.stop="toggleSkipped" />{{ $t(g.label) }}
               </template>
             </th>
-            <th v-for="(g, i) in groupCols" :key="i" :colspan="g.span" :class="g.cls">{{ groupLabel(g) }}</th>
+            <!-- MATRIX-EXPORT-UNSUB-SPEC D7: the UNSUBSCRIBED group (Health only) carries the SKIPPED
+                 box pattern -- pinned left, component state, collapsed on every load. -->
+            <th v-for="(g, i) in groupCols" :key="i" :colspan="g.span" :class="g.cls"
+              :data-cy="g.expand ? 'cm-group-unsub' : null">
+              <template v-if="g.expand">
+                <button type="button" class="expand-btn cm-skip-box" data-cy="cm-unsub-expand"
+                  :title="$t(unsubExpanded ? 'analytics.matrix.unsubCollapse' : 'analytics.matrix.unsubExpand')"
+                  :aria-label="$t(unsubExpanded ? 'analytics.matrix.unsubCollapse' : 'analytics.matrix.unsubExpand')"
+                  :aria-expanded="unsubExpanded ? 'true' : 'false'" @click.stop="toggleUnsub" />{{ groupLabel(g) }}
+              </template>
+              <template v-else>
+                {{ groupLabel(g) }}
+              </template>
+            </th>
           </tr>
           <tr>
             <th v-for="c in leftCols" :key="c.field"
@@ -98,7 +120,7 @@
               {{ $t(c.label) }}<span class="bm-arrow">{{ bmArrow(c.field) }}</span>
             </th>
             <th v-for="c in midCols" :key="c.field" class="has-text-right" :class="[bmTh(c.field), c.group]"
-              :title="c.help ? $t(c.help) : null" :aria-sort="bmAria(c.field)" @click="onSort(c.field)"
+              :title="c.help ? $t(c.help, { date: unsubCountedFrom }) : null" :aria-sort="bmAria(c.field)" @click="onSort(c.field)"
               :data-cy="`cm-head-${c.field}`">
               {{ $t(c.label) }}<span class="bm-arrow">{{ bmArrow(c.field) }}</span>
             </th>
@@ -209,16 +231,19 @@ import Vue from 'vue';
 import { mapGetters, mapState } from 'vuex';
 import { sessionStore } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 import {
-  CONVERSION_FIELDS, GAP_FAILED, GAP_FIELDS, GAP_PENDING, GAP_READY, REASON_FIELDS, brandCell, cellText, clickSort, conversionValue,
-  dateCell, filterByName, filterByTag, gapClass, gapRequestIds, gapTip, gpClass, gpTip, groupHeaders, langCell, leftColumns, leftGroupHeaders,
-  loadState,
+  CONVERSION_FIELDS, GAP_FAILED, GAP_FIELDS, GAP_PENDING, GAP_READY, REASON_FIELDS, UNSUB_COUNTED_FROM, brandCell, cellText, clickSort,
+  conversionValue, dateCell, filterByName, filterByTag, gapClass, gapRequestIds, gapTip, gpClass, gpTip, groupHeaders, langCell, leftColumns,
+  leftGroupHeaders, loadState,
   mergeGapCounts, midColumns, nameCell, promoCell, saveState, shapeRows, showBrandColumn, showLangColumn, sortForView,
   statusCell, tableRows,
 } from '../campaignMatrix.mjs'; // eslint-disable-line import/extensions
 import { conversionTooltip, scopedCell } from '../conversionCells.mjs'; // eslint-disable-line import/extensions
 import { brandLabelOf } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import { formerNameOf, langMatches } from '../naming.mjs'; // eslint-disable-line import/extensions
-import { groupCellTip, groupedTableRows, statusSummaryText } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
+import {
+  ALL_EXPANDED, groupCellTip, groupedTableRows, statusSummaryText,
+} from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
+import { campaignWorkbook } from '../matrixExport.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 
 export default Vue.extend({
@@ -243,6 +268,11 @@ export default Vue.extend({
       nameQuery: '',
       // SIXTY-DAY-OPENS-SPEC D5: Skipped by reason, expanded -- component state, never persisted.
       skippedExpanded: false,
+      // MATRIX-EXPORT-UNSUB-SPEC D7: UNSUBSCRIBED by route, expanded -- the same, collapsed on every load.
+      unsubExpanded: false,
+      unsubCountedFrom: UNSUB_COUNTED_FROM,
+      // D11: an export is being built.
+      exporting: false,
       // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D7) -- the expanded group rows' keys
       // (in-page only).
       expandedGroups: [],
@@ -287,8 +317,9 @@ export default Vue.extend({
     // MATRIX-VIEWS-SPEC D2: Views, Clicks, Conversions (Tracked, Matched), then Health's Bounces
     // (Hard, Soft), Complaints (FBL, GP S%), Gmail gap (Gmail, Yahoo, Gap) or Attribution's Shop Link
     // Attribution (Founder, Self, Creator, Corp) -- campaignMatrix.mjs::midColumns.
+    // MATRIX-EXPORT-UNSUB-SPEC D7: plus UNSUBSCRIBED (Health only), its routes while expanded.
     midCols() {
-      return midColumns(this.showGp, this.state.view);
+      return midColumns(this.showGp, this.state.view, this.unsubExpanded);
     },
 
     leftGroupCols() {
@@ -296,10 +327,24 @@ export default Vue.extend({
     },
 
     groupCols() {
-      return groupHeaders(this.showGp, this.state.view);
+      return groupHeaders(this.showGp, this.state.view, this.unsubExpanded);
+    },
+
+    // D11: the export waits for the matrix and for the Gmail-gap request.
+    exportDisabled() {
+      return this.loading || this.exporting || this.gapState === GAP_PENDING;
     },
 
     tableRows() {
+      return this.pipelineRows(new Set(this.expandedGroups));
+    },
+  },
+
+  methods: {
+    // The component's ONE row pipeline (the screen's and the export's -- MATRIX-EXPORT-UNSUB-SPEC D12):
+    // shaped, launch-, language- and tag-filtered, then Campaign mode's grouping (with `expanded` the
+    // set of open group keys) or the name filter, sorted, the totals row last.
+    pipelineRows(expanded) {
       const brands = this.brandRows;
       const rows = shapeRows(this.apiRows, {
         launch: this.launch,
@@ -324,7 +369,7 @@ export default Vue.extend({
           mode: this.state.mode,
           locale,
           totalsLabel,
-          expanded: new Set(this.expandedGroups),
+          expanded,
         });
       }
       return tableRows(filterByName(langRows, this.nameQuery), this.state.sort, this.state.mode, {
@@ -332,9 +377,64 @@ export default Vue.extend({
         totalsLabel,
       });
     },
-  },
 
-  methods: {
+    // MATRIX-EXPORT-UNSUB-SPEC D11-D17: build the .xlsx in the browser from the rows the filters
+    // select (in Campaign mode every group's children present, hidden as on screen), every column,
+    // two sheets; exceljs loads by dynamic import on this click only.
+    async exportXlsx() {
+      if (this.exportDisabled) return;
+      this.exporting = true;
+      try {
+        const campaignMode = this.campaignMode === 'groups';
+        const rows = this.pipelineRows(campaignMode ? ALL_EXPANDED : new Set(this.expandedGroups));
+        const model = campaignWorkbook({
+          rows,
+          showBrand: this.showBrand,
+          showLang: this.showLang,
+          showGp: this.showGp,
+          caption: this.$filterCaption({ tag: true, allBrands: true }),
+          window: this.period,
+          filters: this.exportFilters(),
+          skippedExpanded: this.skippedExpanded,
+          unsubExpanded: this.unsubExpanded,
+          campaignMode,
+          expandedGroups: new Set(this.expandedGroups),
+          t: (k, p) => this.$t(k, p),
+          groupStatus: (row) => this.groupStatusText(row),
+          fromTo: (w) => this.$t('analytics.matrix.exportWindow', { from: w.from, to: w.to }),
+        });
+        const { writeWorkbook, downloadFile } = await import('../matrixExportWriter.mjs'); // eslint-disable-line import/extensions
+        downloadFile(await writeWorkbook(model), model.fileName);
+      } catch (e) {
+        this.$utils.toast(this.$t('analytics.matrix.exportFailed'), 'is-danger');
+      } finally {
+        this.exporting = false;
+      }
+    },
+
+    // D14: the active filters the caption does not name -- the kind (not All), the launch filter (not
+    // All), the name filter, Campaign mode.
+    exportFilters() {
+      const out = [];
+      if (this.state.kind === 'broadcasts') out.push(this.$t('campaigns.typeBroadcasts'));
+      if (this.state.kind === 'automations') out.push(this.$t('campaigns.typeAutomations'));
+      if (this.launch && this.launch !== 'all') {
+        out.push(`${this.$t('brand.launch.label')}: ${this.$t(`brand.launch.${this.launch}`, { n: '' }).replace(/\s*\(\)\s*$/, '')}`);
+      }
+      if (this.nameQuery && this.nameQuery.trim()) {
+        out.push(this.$t('analytics.matrix.exportNameFilter', { q: this.nameQuery.trim() }));
+      }
+      if (this.campaignMode === 'groups') out.push(this.$t('analytics.matrix.exportCampaignMode'));
+      return out;
+    },
+
+    // MATRIX-EXPORT-UNSUB-SPEC D7: a sort on a route falls back to Started desc on collapse.
+    toggleUnsub() {
+      this.unsubExpanded = !this.unsubExpanded;
+      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded, this.unsubExpanded);
+      this.saveState();
+    },
+
     // Group headers carry the plain title only (2026-11-07, user): the navbar's brand health sync
     // indicator is the one place run times show, so no header names a computed or refresh time.
     // The conversions tooltips still say when the document was computed.
@@ -401,15 +501,16 @@ export default Vue.extend({
     },
 
     // MATRIX-VIEWS-SPEC D2: a sort on a column the view hides falls back to Date desc.
+    // MATRIX-EXPORT-UNSUB-SPEC D7: an UNSUBSCRIBED sort falls back on a switch to Attribution.
     onView() {
-      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded);
+      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded, this.unsubExpanded);
       this.saveState();
     },
 
     // SIXTY-DAY-OPENS-SPEC D5: a sort on a reason sub-column falls back to Started desc on collapse.
     toggleSkipped() {
       this.skippedExpanded = !this.skippedExpanded;
-      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded);
+      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded, this.unsubExpanded);
       this.saveState();
     },
 
@@ -564,7 +665,7 @@ export default Vue.extend({
     // Polish 2026-11-14 (review R5): a Lang sort falls back to Started desc when a language hides
     // the column.
     showLang() {
-      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded);
+      this.state.sort = sortForView(this.state.sort, this.state.view, this.showGp, this.showLang, this.skippedExpanded, this.unsubExpanded);
       this.saveState();
     },
   },

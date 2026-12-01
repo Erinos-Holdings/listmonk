@@ -410,7 +410,7 @@ func TestHoldRelease_EveryStatusWriter(t *testing.T) {
 		// release unsubscribe-subscribers-from-lists performs. It was a guarded no-op before
 		// 2026-11-09, which meant an Unsubscribe click by a held person recorded nothing.
 		{"unsubscribe-by-campaign (the person's own act)", releasedOut, func(_ int, uu, _ string) {
-			if err := co.UnsubscribeByCampaign(uu, campUUID, false); err != nil {
+			if _, err := co.UnsubscribeByCampaign(uu, campUUID, false); err != nil {
 				t.Fatal(err)
 			}
 		}},

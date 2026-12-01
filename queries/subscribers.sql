@@ -371,11 +371,37 @@ UPDATE subscriber_lists SET status = 'unsubscribed', updated_at=NOW(),
 -- definition is the only one there is. Same row predicate and same explicit hold release as
 -- unsubscribe-by-campaign above, for the same reasons; a plain already-unsubscribed row is left
 -- alone. No row is ever inserted (D9).
+-- Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D2): RETURNING subscriber_id --
+-- one row per changed subscriber_lists row, so the caller (DISTINCT in Go) knows whose rows changed
+-- and records the Preferences route for those only. Nothing else in the statement changed.
 UPDATE subscriber_lists SET status = 'unsubscribed', updated_at=NOW(),
     meta=(CASE WHEN status = 'unsubscribed' THEN subscriber_lists_release_hold(meta, 'unsubscribed') ELSE meta END)
     WHERE subscriber_id = ANY($1::INT[])
         AND list_id = ANY(brand_marketing_list_ids($2))
-        AND (status != 'unsubscribed' OR meta ? 'hold');
+        AND (status != 'unsubscribed' OR meta ? 'hold')
+    RETURNING subscriber_id;
+
+-- name: record-campaign-unsubscribe
+-- Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D1/D4). The footer / one-click
+-- record: campaign UUID $1, subscriber UUID $2, route $3. Run by the public unsubscribe handler AFTER
+-- unsubscribe-by-campaign changed at least one row, as a separate best-effort statement (an error is
+-- logged and swallowed -- recording never fails an unsubscribe). An unknown or dummy campaign UUID
+-- matches no campaign and inserts nothing. The first route wins (ON CONFLICT DO NOTHING).
+INSERT INTO campaign_unsubscribes (campaign_id, subscriber_id, route)
+    SELECT c.id, s.id, $3 FROM campaigns c, subscribers s
+    WHERE c.uuid = $1::UUID AND s.uuid = $2::UUID
+    ON CONFLICT (campaign_id, subscriber_id) DO NOTHING;
+
+-- name: record-brand-unsubscribes
+-- Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D5). The Preferences record:
+-- campaign UUID $1 (the Manage Preferences page's c, forwarded as campaign_uuid), subscribers $2 (the
+-- ones whose rows unsubscribe-brand changed), brand $3. Inserts only when the campaign exists AND its
+-- brand (campaign_brand) equals the unsubscribed brand -- a mismatched or unknown campaign records
+-- nothing. A non-UUID $1 raises a cast error inside this statement, which the caller swallows.
+INSERT INTO campaign_unsubscribes (campaign_id, subscriber_id, route)
+    SELECT c.id, sid, 'preferences' FROM campaigns c, UNNEST($2::INT[]) sid
+    WHERE c.uuid = $1::UUID AND campaign_brand($1::UUID) = $3::TEXT
+    ON CONFLICT (campaign_id, subscriber_id) DO NOTHING;
 
 -- name: get-join-plan
 -- Fork (join link, integrations listmonk/JOIN-LINK-SPEC D2/D4/D10). The plan both verbs of

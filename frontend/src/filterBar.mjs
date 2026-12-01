@@ -61,8 +61,11 @@ export function subscriberCaptionLang(v, labels = {}, split = null, format = Str
 // where a brand's name would be.
 // Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D6) -- tag: the selected campaign tag, passed only by
 // the tables it narrows; named last, as stored.
+// Fork (integrations MATRIX-EXPORT-UNSUB-SPEC D10) -- allBrands: when given (the two matrices pass
+// the "All brands" label), it stands in whenever the caption has no brand part, so the caption row
+// always renders there ("All brands", "All brands · English"). Every other table passes none.
 export function filterCaption({
-  selection, lang, brands = [], noBrand = 'No brand', groups = {}, applies = {}, langText, tag = '',
+  selection, lang, brands = [], noBrand = 'No brand', groups = {}, applies = {}, langText, tag = '', allBrands = '',
 } = {}) {
   const ap = { brand: true, lang: true, ...applies };
   const parts = [];
@@ -74,6 +77,9 @@ export function filterCaption({
     parts.push(noBrand);
   } else if (ap.brand && sel.kind === 'group' && Array.isArray(sel.slugs) && sel.slugs.length > 0 && groupLabels[sel.group]) {
     parts.push(groupLabels[sel.group]);
+  }
+  if (allBrands && parts.length === 0) {
+    parts.push(allBrands);
   }
   if (typeof langText === 'string') {
     if (ap.lang && langText) parts.push(langText);

@@ -1096,6 +1096,9 @@ SELECT JSON_BUILD_OBJECT(
 --     kind; FALSE = raw rows in [lo, t1)). NULL in all four when the stored body holds no shop_links
 --     expression (links has no campaign column, so the body decides); 0 for an unclicked one.
 --   hard_bounces / soft_bounces / complaints = raw bounces rows of that type in [lo, t1).
+--   unsub_total / unsub_footer / unsub_one_click / unsub_preferences (integrations
+--     MATRIX-EXPORT-UNSUB-SPEC D6) = campaign_unsubscribes rows in [lo, t1), all and per route (0 when
+--     none; a campaign sent before the table existed reads 0).
 --   skipped (integrations SMART-SENDING-SPEC D5) = a broadcast's campaign_smart_skips rows (the
 --     recipients its claim withheld), NULL for a journey; smart_off = a broadcast switched off
 --     (attribs smart_sending is the JSONB false -- the Matrix shows off). skipped_lookback /
@@ -1247,6 +1250,19 @@ bnc AS (
     WHERE b.created_at >= k.lo AND b.created_at < (SELECT t1 FROM bounds)
     GROUP BY b.campaign_id
 ),
+-- Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D6) -- the UNSUBSCRIBED group,
+-- on the bnc pattern -- campaign_unsubscribes rows in [lo, t1), in all and per route (one row per
+-- person per campaign, the first route).
+unsub AS (
+    SELECT u.campaign_id, COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE u.route = 'footer') AS footer,
+        COUNT(*) FILTER (WHERE u.route = 'one_click') AS one_click,
+        COUNT(*) FILTER (WHERE u.route = 'preferences') AS preferences
+    FROM campaign_unsubscribes u
+    JOIN camps k ON (k.id = u.campaign_id)
+    WHERE u.created_at >= k.lo AND u.created_at < (SELECT t1 FROM bounds)
+    GROUP BY u.campaign_id
+),
 skp AS (
     SELECT sk.campaign_id, COUNT(*) AS n,
         COUNT(*) FILTER (WHERE COALESCE(sk.reason, CASE WHEN sk.due_list_id IS NOT NULL THEN 'lookahead' ELSE 'lookback' END) = 'lookback') AS lookback,
@@ -1349,6 +1365,10 @@ SELECT JSON_BUILD_OBJECT(
             'hard_bounces', COALESCE(b.hard, 0),
             'soft_bounces', COALESCE(b.soft, 0),
             'complaints', COALESCE(b.complaint, 0),
+            'unsub_total', COALESCE(us.total, 0),
+            'unsub_footer', COALESCE(us.footer, 0),
+            'unsub_one_click', COALESCE(us.one_click, 0),
+            'unsub_preferences', COALESCE(us.preferences, 0),
             'tracked', CASE WHEN EXISTS (SELECT 1 FROM cov WHERE cov.tracked @> TO_JSONB(k.id))
                 THEN JSON_BUILD_OBJECT('orders', COALESCE(t.orders, 0), 'sales_usd', COALESCE(t.sales, 0)) END,
             'matched', CASE WHEN EXISTS (SELECT 1 FROM cov WHERE cov.matched @> TO_JSONB(k.id))
@@ -1364,6 +1384,7 @@ SELECT JSON_BUILD_OBJECT(
         LEFT JOIN clicks c ON (c.campaign_id = k.id)
         LEFT JOIN shop sh ON (sh.campaign_id = k.id)
         LEFT JOIN bnc b ON (b.campaign_id = k.id)
+        LEFT JOIN unsub us ON (us.campaign_id = k.id)
         LEFT JOIN skp sk ON (sk.campaign_id = k.id)
         LEFT JOIN conv t ON (t.campaign_id = k.id AND t.measure = 'tracked')
         LEFT JOIN conv m ON (m.campaign_id = k.id AND m.measure = 'matched')

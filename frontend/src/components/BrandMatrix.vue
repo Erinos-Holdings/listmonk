@@ -26,7 +26,16 @@
     <div class="table-container">
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="matrix-table">
         <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
-        <caption v-if="$filterCaption({ tag: true })" class="filter-caption" data-cy="filter-caption">{{ $filterCaption({ tag: true }) }}</caption>
+        <!-- MATRIX-EXPORT-UNSUB-SPEC D10/D11: the caption row always renders here ("All brands" stands
+             in for a missing brand part), with the Export to Excel glyph at its right end. -->
+        <caption class="filter-caption" data-cy="filter-caption">
+          <div class="is-flex is-align-items-center">
+            <span>{{ $filterCaption({ tag: true, allBrands: true }) }}</span>
+            <b-button class="ml-auto bm-export" size="is-small" type="is-white" icon-left="cloud-download-outline"
+              :title="$t('analytics.matrix.export')" :aria-label="$t('analytics.matrix.export')"
+              :disabled="loading || exporting" data-cy="matrix-export" @click="exportXlsx" />
+          </div>
+        </caption>
         <thead>
           <tr class="bm-groups">
             <th colspan="3" />
@@ -132,6 +141,7 @@ import {
 import { conversionTooltip, scopedCell } from '../conversionCells.mjs'; // eslint-disable-line import/extensions
 import { langParam } from '../langScope.mjs'; // eslint-disable-line import/extensions
 import { dashboardParams } from '../tagScope.mjs'; // eslint-disable-line import/extensions
+import { brandMatrixWindow, brandWorkbook } from '../matrixExport.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 
 export default Vue.extend({
@@ -149,6 +159,8 @@ export default Vue.extend({
       conversions: null,
       sendsSource: 'ses',
       loading: false,
+      // MATRIX-EXPORT-UNSUB-SPEC D11: an export is being built.
+      exporting: false,
       // D6 -- sort and %|# mode per browser session (sessionStorage key dashboard.matrix, kept).
       state: loadState(sessionStore(typeof window !== 'undefined' ? window : null)),
     };
@@ -228,6 +240,33 @@ export default Vue.extend({
       }).finally(() => {
         this.loading = false;
       });
+    },
+
+    // MATRIX-EXPORT-UNSUB-SPEC D11-D17: the .xlsx of the rows on screen (its own pipeline, sorted, the
+    // totals row last), its on-screen columns, two sheets; exceljs loads by dynamic import on click.
+    async exportXlsx() {
+      if (this.loading || this.exporting) return;
+      this.exporting = true;
+      try {
+        const filters = [];
+        if (this.launch && this.launch !== 'all') {
+          filters.push(`${this.$t('brand.launch.label')}: ${this.$t(`brand.launch.${this.launch}`, { n: '' }).replace(/\s*\(\)\s*$/, '')}`);
+        }
+        const model = brandWorkbook({
+          rows: this.tableRows,
+          caption: this.$filterCaption({ tag: true, allBrands: true }),
+          window: brandMatrixWindow(),
+          filters,
+          t: (k, p) => this.$t(k, p),
+          fromTo: (w) => this.$t('analytics.matrix.exportWindow', { from: w.from, to: w.to }),
+        });
+        const { writeWorkbook, downloadFile } = await import('../matrixExportWriter.mjs'); // eslint-disable-line import/extensions
+        downloadFile(await writeWorkbook(model), model.fileName);
+      } catch (e) {
+        this.$utils.toast(this.$t('analytics.matrix.exportFailed'), 'is-danger');
+      } finally {
+        this.exporting = false;
+      }
     },
 
     saveMatrixState() {

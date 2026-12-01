@@ -1259,7 +1259,16 @@ section.dashboard (which reopens after them). */
     /* The group label stays centred; its expand/collapse box (the global .expand-btn) is pinned
     to the group's LEFT edge, open or closed. The equal side padding reserves the box's room
     (4px + 18px + 6px) without pushing the label off centre. */
-    tr.bm-groups th.bm-group.bm-skip {
+    /* Integrations MATRIX-EXPORT-UNSUB-SPEC D7 -- the Campaign Matrix's UNSUBSCRIBED group (Total and,
+    expanded, the routes): its own translucent-tint pair, a light violet (not bm-skip's red). */
+    th.bm-unsub, td.bm-unsub {
+      background-color: rgba(155, 89, 182, 0.07);
+    }
+    thead th.bm-unsub {
+      background-color: rgba(155, 89, 182, 0.14);
+    }
+    tr.bm-groups th.bm-group.bm-skip,
+    tr.bm-groups th.bm-group.bm-unsub {
       position: relative;
       padding-left: 28px;
       padding-right: 28px;
@@ -1277,6 +1286,10 @@ section.dashboard (which reopens after them). */
     tr.bm-totals td {
       font-weight: bold;
       border-top: 2px solid $grey-lighter;
+    }
+    /* MATRIX-EXPORT-UNSUB-SPEC D11 -- the Export to Excel glyph at the caption row's right end. */
+    caption .bm-export {
+      background: transparent;
     }
   }
   /* 2026-11-06: the Campaign Matrix's name column shows the name (brand stripped under one brand,

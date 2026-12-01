@@ -726,13 +726,21 @@ func (m *Manager) trackLink(url, campUUID, subUUID string) (string, bool) {
 // the same resolver the click path uses (`.Subscriber` only, empty FuncMap), and on any
 // failure the campaign's brand fallback. The raw `{{ … }}` text is never emitted — inside an
 // href html/template would ship it as %7b%7b.
+//
+// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D5a) -- a Manage Preferences
+// destination (static, or a dynamic link resolved now) carries c=<campaign uuid>, as the click
+// redirect sets it; the brand fallback and every other host are untouched.
 func (m *Manager) sendTimeLink(url string, msg *CampaignMessage) string {
+	campUUID := ""
+	if msg.Campaign != nil {
+		campUUID = msg.Campaign.UUID
+	}
 	if !linkresolve.IsDynamic(url) {
-		return url
+		return linkresolve.WithManagePrefsCampaign(url, campUUID)
 	}
 
 	if dest, err := linkresolve.Resolve(url, &msg.Subscriber); err == nil {
-		return dest
+		return linkresolve.WithManagePrefsCampaign(dest, campUUID)
 	} else if e, ok := err.(*linkresolve.Error); !ok || e.Kind != linkresolve.KindEmpty {
 		m.log.Printf("campaign %d: dynamic link could not be resolved at send time: %v", msg.Campaign.ID, err)
 	}

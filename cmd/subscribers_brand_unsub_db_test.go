@@ -152,7 +152,7 @@ func TestBrandUnsubscribe_CampaignLinkReachesTheBrand(t *testing.T) {
 	camp := f.camp("acme day 5", f.step)
 	id, uu := f.sub("a@x", f.news, f.step, f.queue, f.segment, f.txn, f.zeta)
 
-	if err := f.app.core.UnsubscribeByCampaign(uu, camp, false); err != nil {
+	if _, err := f.app.core.UnsubscribeByCampaign(uu, camp, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,7 +180,7 @@ func TestBrandUnsubscribe_CampaignOwnListsAlwaysIncluded(t *testing.T) {
 	camp := f.camp("acme receipt promo", f.txn)
 	id, uu := f.sub("b@x", f.news, f.txn, f.zeta)
 
-	if err := f.app.core.UnsubscribeByCampaign(uu, camp, false); err != nil {
+	if _, err := f.app.core.UnsubscribeByCampaign(uu, camp, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.statusOf(id, f.txn); got != "unsubscribed" {
@@ -197,7 +197,7 @@ func TestBrandUnsubscribe_CampaignOwnListsAlwaysIncluded(t *testing.T) {
 	// distinct tag) and the untagged list is in no brand set, so only the union reaches it.
 	camp2 := f.camp("acme mixed", f.news, f.untagged)
 	id2, uu2 := f.sub("b2@x", f.news, f.untagged, f.step)
-	if err := f.app.core.UnsubscribeByCampaign(uu2, camp2, false); err != nil {
+	if _, err := f.app.core.UnsubscribeByCampaign(uu2, camp2, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range []int{f.news, f.untagged, f.step} {
@@ -214,7 +214,7 @@ func TestBrandUnsubscribe_NoBrandOrTwoBrands(t *testing.T) {
 
 	untaggedCamp := f.camp("no brand blast", f.untagged)
 	id, uu := f.sub("c@x", f.untagged, f.news, f.step, f.zeta)
-	if err := f.app.core.UnsubscribeByCampaign(uu, untaggedCamp, false); err != nil {
+	if _, err := f.app.core.UnsubscribeByCampaign(uu, untaggedCamp, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.statusOf(id, f.untagged); got != "unsubscribed" {
@@ -228,7 +228,7 @@ func TestBrandUnsubscribe_NoBrandOrTwoBrands(t *testing.T) {
 
 	twoBrands := f.camp("acme + zeta", f.news, f.zeta)
 	id2, uu2 := f.sub("d@x", f.news, f.step, f.zeta)
-	if err := f.app.core.UnsubscribeByCampaign(uu2, twoBrands, false); err != nil {
+	if _, err := f.app.core.UnsubscribeByCampaign(uu2, twoBrands, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range []int{f.news, f.zeta} {
@@ -283,12 +283,12 @@ func TestBrandUnsubscribe_HeldPersonIsARealOptOut(t *testing.T) {
 	queue2 := f.list("acme reengage 2", "private", "brand:acme")
 	askCamp := f.camp("acme ask 2", queue2)
 	check("held-camp", false, func(id int, uu string) {
-		if err := f.app.core.UnsubscribeByCampaign(uu, askCamp, false); err != nil {
+		if _, err := f.app.core.UnsubscribeByCampaign(uu, askCamp, false); err != nil {
 			t.Fatal(err)
 		}
 	})
 	check("heldfinal-camp", true, func(id int, uu string) {
-		if err := f.app.core.UnsubscribeByCampaign(uu, askCamp, false); err != nil {
+		if _, err := f.app.core.UnsubscribeByCampaign(uu, askCamp, false); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -318,7 +318,7 @@ func TestBrandUnsubscribe_PlainUnsubscribedRowUntouched(t *testing.T) {
 		act   func(id int, uu string)
 	}{
 		{"camp", func(id int, uu string) {
-			if err := f.app.core.UnsubscribeByCampaign(uu, camp, false); err != nil {
+			if _, err := f.app.core.UnsubscribeByCampaign(uu, camp, false); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -362,7 +362,7 @@ func TestBrandUnsubscribe_BlocklistBranchUnchanged(t *testing.T) {
 	heldBefore := f.row(id, f.step).UpdatedAt
 	finalBefore := f.row(id, f.zeta).UpdatedAt
 
-	if err := f.app.core.UnsubscribeByCampaign(uu, camp, true); err != nil {
+	if _, err := f.app.core.UnsubscribeByCampaign(uu, camp, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range []int{f.news, f.step, f.txn, f.zeta, f.untagged} {

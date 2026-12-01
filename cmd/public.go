@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/knadh/listmonk/internal/captcha"
+	"github.com/knadh/listmonk/internal/core"
 	"github.com/knadh/listmonk/internal/i18n"
 	"github.com/knadh/listmonk/internal/linkresolve"
 	"github.com/knadh/listmonk/internal/manager"
@@ -333,9 +334,26 @@ func (a *App) SubscriptionPrefs(c echo.Context) error {
 		blocklist = a.cfg.Privacy.AllowBlocklist && req.Blocklist
 	)
 	if !req.Manage || blocklist {
-		if err := a.core.UnsubscribeByCampaign(subUUID, campUUID, blocklist); err != nil {
+		changed, err := a.core.UnsubscribeByCampaign(subUUID, campUUID, blocklist)
+		if err != nil {
 			return c.Render(http.StatusInternalServerError, tplMessage,
 				makeMsgTpl(a.i18n.T("public.errorTitle"), "", a.i18n.T("public.errorProcessingRequest")))
+		}
+
+		// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D2-D4) -- which campaign
+		// the unsubscribe came from, and by which route: the RFC 8058 one-click POST carries the form
+		// field List-Unsubscribe=One-Click, the footer page's form never does. Only when the unsubscribe
+		// changed a row (a repeat click or a scanner re-POST records nothing), and as a SEPARATE,
+		// best-effort insert after it: an error is logged and swallowed -- recording never fails an
+		// unsubscribe. An unknown or dummy campaign UUID inserts nothing.
+		if changed > 0 {
+			route := core.UnsubRouteFooter
+			if c.FormValue("List-Unsubscribe") == "One-Click" {
+				route = core.UnsubRouteOneClick
+			}
+			if err := a.core.RecordCampaignUnsubscribe(campUUID, subUUID, route); err != nil {
+				a.log.Printf("campaign unsubscribe record failed (%s, campaign %s): %v", route, campUUID, err)
+			}
 		}
 
 		// Confirmation names the subscriber and the lists acted on. Every lookup is best
@@ -724,6 +742,14 @@ func (a *App) resolveLinkDestination(url, linkUUID, campUUID, subUUID string) st
 
 	if haveCamp {
 		url = a.linkFallbacks.applyUTM(url, camp)
+	}
+
+	// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D5a) -- a Manage Preferences
+	// destination (static or resolved dynamic link) carries the campaign as c=<campaign uuid>, so an
+	// unsubscribe on that page is recorded against this campaign; every other host, the brand-site
+	// fallback included, is untouched. Never the dummy UUID (previews, archive pages).
+	if campUUID != dummyUUID {
+		url = linkresolve.WithManagePrefsCampaign(url, campUUID)
 	}
 	return url
 }

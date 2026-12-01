@@ -1861,3 +1861,20 @@ CREATE OR REPLACE FUNCTION charity_audience(camp_id INT) RETURNS TABLE (subscrib
             )
         );
 $$ LANGUAGE sql STABLE;
+
+-- Fork (campaign unsubscribes, integrations listmonk/MATRIX-EXPORT-UNSUB-SPEC D1). Mirrored in
+-- internal/migrations/v6.2.51.go (keep the two identical; v6_2_51_db_test.go asserts it verbatim).
+-- Which campaign a person's own unsubscribe came from, and by which route (footer / one_click /
+-- preferences). One row per person per campaign, the first route wins (ON CONFLICT DO NOTHING);
+-- append-only except the campaign-delete cascade; no FK on subscriber_id. Written best-effort AFTER
+-- the unsubscribe and only when it changed a list row -- recording never fails an unsubscribe.
+-- (The DROP, as campaign_smart_skips', is outside the mirrored DDL: a fresh install re-creates it.)
+DROP TABLE IF EXISTS campaign_unsubscribes CASCADE;
+CREATE TABLE IF NOT EXISTS campaign_unsubscribes (
+    campaign_id   INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    subscriber_id INTEGER NOT NULL,
+    route         TEXT NOT NULL CHECK (route IN ('footer', 'one_click', 'preferences')),
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (campaign_id, subscriber_id)
+);
+CREATE INDEX IF NOT EXISTS idx_campaign_unsubscribes_created ON campaign_unsubscribes (campaign_id, created_at);

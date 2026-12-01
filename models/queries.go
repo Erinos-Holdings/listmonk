@@ -61,6 +61,10 @@ type Queries struct {
 	UnsubscribeByCampaign           *sqlx.Stmt `query:"unsubscribe-by-campaign"`
 	// Fork (brand unsubscribe, BRAND-UNSUBSCRIBE-SPEC D4) -- the brand-scoped unsubscribe.
 	UnsubscribeBrand *sqlx.Stmt `query:"unsubscribe-brand"`
+	// Fork (campaign unsubscribes, MATRIX-EXPORT-UNSUB-SPEC D1-D5) -- the best-effort records written
+	// after an unsubscribe that changed rows.
+	RecordCampaignUnsubscribe *sqlx.Stmt `query:"record-campaign-unsubscribe"`
+	RecordBrandUnsubscribes   *sqlx.Stmt `query:"record-brand-unsubscribes"`
 	// Fork (join link, JOIN-LINK-SPEC D4/D7) -- the plan both verbs read, and the one write.
 	GetJoinPlan *sqlx.Stmt `query:"get-join-plan"`
 	JoinBrand   *sqlx.Stmt `query:"join-brand"`

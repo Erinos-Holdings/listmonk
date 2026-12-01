@@ -660,6 +660,10 @@ func (a *App) BrandUnsubscribeSubscribers(c echo.Context) error {
 	var req struct {
 		SubscriberIDs []int  `json:"ids"`
 		Brand         string `json:"brand"`
+		// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D5) -- optional: the
+		// campaign the Manage Preferences page was reached from. Recorded best-effort, never validated
+		// here (a non-UUID fails only inside the swallowed insert).
+		CampaignUUID string `json:"campaign_uuid"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest,
@@ -689,8 +693,18 @@ func (a *App) BrandUnsubscribeSubscribers(c echo.Context) error {
 			a.i18n.Ts("globals.messages.invalidFields", "name", "brand"))
 	}
 
-	if err := a.core.UnsubscribeBrand(req.SubscriberIDs, brand); err != nil {
+	changed, err := a.core.UnsubscribeBrand(req.SubscriberIDs, brand)
+	if err != nil {
 		return err
+	}
+
+	// Fork (campaign unsubscribes, MATRIX-EXPORT-UNSUB-SPEC D3/D5) -- the Preferences record, after the
+	// unsubscribe and only for the subscribers whose rows it changed. Best effort: an error is logged
+	// and swallowed, the response is unchanged.
+	if camp := strings.TrimSpace(req.CampaignUUID); camp != "" && len(changed) > 0 {
+		if err := a.core.RecordBrandUnsubscribes(camp, brand, changed); err != nil {
+			a.log.Printf("campaign unsubscribe record failed (preferences, brand %s): %v", brand, err)
+		}
 	}
 
 	return c.JSON(http.StatusOK, okResp{true})

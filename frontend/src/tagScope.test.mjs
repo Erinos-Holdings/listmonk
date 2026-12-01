@@ -113,7 +113,8 @@ test('D6: the caption names the tag only where it is passed', () => {
   assert.equal(filterCaption({ selection: { kind: 'all' }, lang: 'fr' }), 'French');
   assert.match(read('./main.js'), /tag: tag === true \? this\.\$store\.getters\.tagSelection : '',/);
   ['./views/Campaigns.vue', './components/CampaignMatrix.vue', './components/BrandMatrix.vue'].forEach((p) => {
-    assert.match(read(p), /\$filterCaption\(\{ tag: true \}\)/, p);
+    // MATRIX-EXPORT-UNSUB-SPEC D10: the two matrices also pass allBrands.
+    assert.match(read(p), /\$filterCaption\(\{ tag: true(, allBrands: true)? \}\)/, p);
   });
   ['./components/BrandUsage.vue', './views/Brands.vue', './views/Lists.vue', './views/Templates.vue'].forEach((p) => {
     assert.doesNotMatch(read(p), /\$filterCaption\(\{[^}]*tag/, p);

@@ -261,6 +261,10 @@ export function sortTree(nodes, sort, mode, locale = 'en') {
   });
 }
 
+// Integrations MATRIX-EXPORT-UNSUB-SPEC D12 -- an `expanded` that holds every group key: the
+// Matrix's export asks groupedTableRows for every group's children with it.
+export const ALL_EXPANDED = Object.freeze({ has: () => true });
+
 // D7 -- the rows shown: each node's row with { depth, rowKey, expandable, expanded }, its children
 // following only when expanded (the in-page set of expanded keys). Member rows are copied, never
 // mutated.

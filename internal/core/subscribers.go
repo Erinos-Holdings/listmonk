@@ -566,14 +566,51 @@ func (c *Core) DeleteSubscribersByQuery(searchStr, queryExp string, listIDs []in
 }
 
 // UnsubscribeByCampaign unsubscribes a given subscriber from lists in a given campaign.
-func (c *Core) UnsubscribeByCampaign(subUUID, campUUID string, blocklist bool) error {
-	if _, err := c.q.UnsubscribeByCampaign.Exec(campUUID, subUUID, blocklist); err != nil {
+// Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D2): it returns the number of
+// subscriber_lists rows the statement changed (0 = a repeat click or a no-op), so the public handler
+// records the campaign only when the unsubscribe changed something.
+func (c *Core) UnsubscribeByCampaign(subUUID, campUUID string, blocklist bool) (int64, error) {
+	res, err := c.q.UnsubscribeByCampaign.Exec(campUUID, subUUID, blocklist)
+	if err != nil {
 		c.log.Printf("error unsubscribing: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
 	}
 
-	return nil
+	n, err := res.RowsAffected()
+	if err != nil {
+		// The unsubscribe committed; an unreadable count only means nothing is recorded.
+		return 0, nil
+	}
+	return n, nil
+}
+
+// Campaign unsubscribe routes (fork, integrations MATRIX-EXPORT-UNSUB-SPEC D4/D5) -- the CHECK on
+// campaign_unsubscribes.route.
+const (
+	UnsubRouteFooter      = "footer"
+	UnsubRouteOneClick    = "one_click"
+	UnsubRoutePreferences = "preferences"
+)
+
+// RecordCampaignUnsubscribe (fork, integrations MATRIX-EXPORT-UNSUB-SPEC D1/D3/D4) records that the
+// subscriber's own unsubscribe came from the campaign, by route (footer or one_click). Called only
+// after the unsubscribe changed rows, as a separate statement: the caller logs and swallows the error
+// (recording never fails an unsubscribe). An unknown or dummy campaign UUID inserts nothing.
+func (c *Core) RecordCampaignUnsubscribe(campUUID, subUUID, route string) error {
+	_, err := c.q.RecordCampaignUnsubscribe.Exec(campUUID, subUUID, route)
+	return err
+}
+
+// RecordBrandUnsubscribes (fork, integrations MATRIX-EXPORT-UNSUB-SPEC D5) records the Preferences
+// route for the given subscribers (those whose rows the brand unsubscribe changed) when the campaign
+// exists and its brand is the unsubscribed brand. The caller logs and swallows the error.
+func (c *Core) RecordBrandUnsubscribes(campUUID, brand string, subIDs []int) error {
+	if len(subIDs) == 0 {
+		return nil
+	}
+	_, err := c.q.RecordBrandUnsubscribes.Exec(campUUID, pq.Array(subIDs), brand)
+	return err
 }
 
 // GetJoinPlan (fork, join link -- integrations JOIN-LINK-SPEC D2/D4) evaluates the join plan for

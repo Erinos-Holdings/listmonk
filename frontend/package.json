@@ -62,6 +62,7 @@
     "dayjs": "^1.11.10",
     "emoji-picker-element": "^1.29.1",
     "emoji-picker-element-data": "^1.8.0",
+    "exceljs": "^4.4.0",
     "indent.js": "^0.3.5",
     "js-beautify": "^1.15.1",
     "prismjs": "^1.30.0",
@@ -76,10 +77,10 @@
     "vuex": "^3.6.2"
   },
   "devDependencies": {
-    "altcha": "^2.3.0",
     "@types/js-beautify": "^1.14.3",
     "@vitejs/plugin-vue2": "^2.3.1",
     "@vue/eslint-config-airbnb": "^7.0.1",
+    "altcha": "^2.3.0",
     "cypress": "15.8.1",
     "cypress-file-upload": "^5.0.2",
     "cypress-wait-until": "^3.0.2",

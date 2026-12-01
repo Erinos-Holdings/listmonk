@@ -34,8 +34,18 @@ import { parseGapThresholds } from './campaignTiers.mjs'; // eslint-disable-line
 // buckets the clicks; null in all four = the campaign's body holds no shop link.
 export const SHOP_FIELDS = Object.freeze(['shop_founder', 'shop_self', 'shop_creator', 'shop_corp']);
 
+// Integrations MATRIX-EXPORT-UNSUB-SPEC D6/D7 -- the UNSUBSCRIBED group: Total, then (expanded) the
+// three routes. Counts from campaign_unsubscribes (one per person per campaign, the first route); a
+// rate over Sent in %/$ mode like every count column.
+export const UNSUB_ROUTE_FIELDS = Object.freeze(['unsub_footer', 'unsub_one_click', 'unsub_preferences']);
+export const UNSUB_FIELDS = Object.freeze(['unsub_total', ...UNSUB_ROUTE_FIELDS]);
+
 // D5: the count columns that read as a rate over Sent in %/$ mode, left to right.
-export const COUNT_FIELDS = Object.freeze(['views', 'clicks', ...SHOP_FIELDS, 'hard_bounces', 'soft_bounces', 'complaints']);
+export const COUNT_FIELDS = Object.freeze(['views', 'clicks', ...SHOP_FIELDS, ...UNSUB_FIELDS, 'hard_bounces', 'soft_bounces', 'complaints']);
+
+// MATRIX-EXPORT-UNSUB-SPEC D8 -- the day counting starts (the v6.2.51 release). Earlier unsubscribes
+// are not attributed to any campaign; Total's hover names this date. Set to the release day.
+export const UNSUB_COUNTED_FROM = '2026-12-01';
 
 // D9: Tracked / Matched -- sales in %/$ mode, orders in # mode; null = not covered.
 export const CONVERSION_FIELDS = Object.freeze(['tracked', 'matched']);
@@ -237,6 +247,8 @@ export const normalizeView = (v) => (VIEWS.includes(v) ? v : DEFAULT_STATE.view)
 const BOTH = Object.freeze(['health', 'attribution']);
 const HEALTH = Object.freeze(['health']);
 const ATTRIBUTION = Object.freeze(['attribution']);
+// MATRIX-EXPORT-UNSUB-SPEC D7: the UNSUBSCRIBED group's tint (its own light class, not bm-skip's red).
+export const UNSUB_GROUP = 'bm-unsub';
 const ALL_MID = Object.freeze([
   {
     field: 'views', label: 'analytics.matrix.views', help: 'analytics.matrix.viewsHelp', group: '', heading: '', views: BOTH,
@@ -249,6 +261,32 @@ const ALL_MID = Object.freeze([
   },
   {
     field: 'matched', label: 'analytics.conversions.matched', group: 'bm-eng', heading: 'analytics.conversions.title', views: BOTH,
+  },
+  // MATRIX-EXPORT-UNSUB-SPEC D7: UNSUBSCRIBED between CONVERSIONS and BOUNCES, Health only; Total
+  // always, the three routes only while the group is expanded (`route: true`).
+  {
+    field: 'unsub_total', label: 'analytics.matrix.unsubTotal', help: 'analytics.matrix.unsubTotalHelp', group: UNSUB_GROUP, heading: 'analytics.matrix.unsubscribed', views: HEALTH,
+  },
+  {
+    field: 'unsub_footer', label: 'analytics.matrix.unsubFooter', help: 'analytics.matrix.unsubFooterHelp', group: UNSUB_GROUP, heading: 'analytics.matrix.unsubscribed', views: HEALTH, route: true,
+  },
+  {
+    field: 'unsub_one_click',
+    label: 'analytics.matrix.unsubOneClick',
+    help: 'analytics.matrix.unsubOneClickHelp',
+    group: UNSUB_GROUP,
+    heading: 'analytics.matrix.unsubscribed',
+    views: HEALTH,
+    route: true,
+  },
+  {
+    field: 'unsub_preferences',
+    label: 'analytics.matrix.unsubPreferences',
+    help: 'analytics.matrix.unsubPreferencesHelp',
+    group: UNSUB_GROUP,
+    heading: 'analytics.matrix.unsubscribed',
+    views: HEALTH,
+    route: true,
   },
   ...SHOP_FIELDS.map((field) => ({
     field,
@@ -282,10 +320,12 @@ const ALL_MID = Object.freeze([
   },
 ]);
 
-export function midColumns(showGp, view = DEFAULT_STATE.view) {
+// MATRIX-EXPORT-UNSUB-SPEC D7: `unsubExpanded` (the UNSUBSCRIBED group's box; component state,
+// collapsed on every load) adds the three route columns after Total; collapsed, only Total.
+export function midColumns(showGp, view = DEFAULT_STATE.view, unsubExpanded = false) {
   const v = normalizeView(view);
   return ALL_MID
-    .filter((c) => c.views.includes(v) && (!c.gp || showGp))
+    .filter((c) => c.views.includes(v) && (!c.gp || showGp) && (!c.route || unsubExpanded))
     .map(({
       field, label, help, group, heading,
     }) => (help ? {
@@ -298,24 +338,45 @@ export function midColumns(showGp, view = DEFAULT_STATE.view) {
 // The group header row after the left columns: { label (i18n key or ''), span, cls }, DERIVED from
 // midColumns (MATRIX-VIEWS D2) -- consecutive columns under one heading are one span, so a span can
 // never disagree with the columns shown. Views and Clicks carry no group (one empty cell over both).
-export function groupHeaders(showGp, view = DEFAULT_STATE.view) {
+// MATRIX-EXPORT-UNSUB-SPEC D7: the UNSUBSCRIBED cell carries `expand: true` (its expand box).
+// groupSpans is that row over any run of mid columns (the screen's and the export's).
+export function groupSpans(cols) {
   const out = [];
-  midColumns(showGp, view).forEach((c) => {
+  cols.forEach((c) => {
     const last = out[out.length - 1];
     if (last && last.label === c.heading) {
       last.span += 1;
       return;
     }
-    out.push({ label: c.heading, span: 1, cls: c.heading ? `${c.group} bm-group` : '' });
+    const cell = { label: c.heading, span: 1, cls: c.heading ? `${c.group} bm-group` : '' };
+    if (c.group === UNSUB_GROUP) {
+      cell.expand = true;
+    }
+    out.push(cell);
   });
   return out;
+}
+
+export function groupHeaders(showGp, view = DEFAULT_STATE.view, unsubExpanded = false) {
+  return groupSpans(midColumns(showGp, view, unsubExpanded));
+}
+
+// MATRIX-EXPORT-UNSUB-SPEC D12: the export's mid columns -- every column regardless of view and
+// expand state: Views, Clicks, CONVERSIONS, UNSUBSCRIBED (Total + routes), BOUNCES, COMPLAINTS (GP
+// for a brands:get holder), GMAIL GAP, then SHOP LINK ATTRIBUTION at the far right.
+export function exportMidColumns(showGp) {
+  const health = midColumns(showGp, 'health', true);
+  const shop = midColumns(showGp, 'attribution').filter((c) => SHOP_FIELDS.includes(c.field));
+  return [...health, ...shop];
 }
 
 // MATRIX-VIEWS D2: a sort on a column the view does not show falls back to DEFAULT_STATE.sort (Date
 // desc); a visible one is kept. Applied when the view changes, when a stored state is loaded and
 // (polish 2026-11-14, review R5) when the language selection shows or hides the Lang column.
-export function sortForView(sort, view = DEFAULT_STATE.view, showGp = false, showLang = true, expanded = false) {
-  const visible = [...leftColumns(true, showLang, expanded), ...midColumns(showGp, view)].map((c) => c.field);
+// MATRIX-EXPORT-UNSUB-SPEC D7: a sort on an UNSUBSCRIBED route falls back when the group collapses or
+// the view switches to Attribution (where the group is not shown).
+export function sortForView(sort, view = DEFAULT_STATE.view, showGp = false, showLang = true, expanded = false, unsubExpanded = false) {
+  const visible = [...leftColumns(true, showLang, expanded), ...midColumns(showGp, view, unsubExpanded)].map((c) => c.field);
   if (sort && visible.includes(sort.field) && (sort.order === 'asc' || sort.order === 'desc')) {
     return { field: sort.field, order: sort.order };
   }
@@ -403,6 +464,8 @@ export function shapeRow(r, brandLabel = (s) => s, gapThresholds = null, gapStat
     totals: false,
   };
   SHOP_FIELDS.forEach((k) => { out[k] = numOrNull(r[k]); });
+  // MATRIX-EXPORT-UNSUB-SPEC D6: the four unsubscribe counts (0 when absent, as the server COALESCEs).
+  UNSUB_FIELDS.forEach((k) => { out[k] = num(r[k]); });
   CONVERSION_FIELDS.forEach((k) => { out[k] = normalizeMeasure(r[k]); });
   return out;
 }

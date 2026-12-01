@@ -24,10 +24,15 @@ Vue.use(Buefy, {});
 // English"; filterBar.mjs). Read in render, so the store getters it touches keep it reactive. opts:
 // { brand, lang } -- whether that global filter narrows the table (both default true); langText --
 // the page's own language filter, named by the page, in place of the global language; tag: true --
-// the Tag selector narrows the table too (CAMPAIGN-TAG-FILTER-SPEC D6; false by default).
+// the Tag selector narrows the table too (CAMPAIGN-TAG-FILTER-SPEC D6; false by default); allBrands:
+// true -- "All brands" stands in for a missing brand part (the two matrices only,
+// MATRIX-EXPORT-UNSUB-SPEC D10).
 Vue.prototype.$filterCaption = function filterCaptionOf(opts = {}) {
-  const { langText, tag, ...applies } = opts;
+  const {
+    langText, tag, allBrands, ...applies
+  } = opts;
   return filterCaption({
+    allBrands: allBrands === true ? this.$t('brand.selector.all') : '',
     tag: tag === true ? this.$store.getters.tagSelection : '',
     selection: this.$store.getters.brandSelection,
     lang: this.$store.getters.langEffective,

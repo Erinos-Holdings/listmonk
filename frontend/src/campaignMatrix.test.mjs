@@ -17,6 +17,7 @@ import {
   midColumns, nameCell, normalizeState, saveState, shapeRow, shapeRows, showBrandColumn,
   sortRows, statusCell, statusRank, tableRows, totalsRow,
   brandCell, langCell, mountainDay, showLangColumn, sortForView, filterByTag,
+  UNSUB_COUNTED_FROM, UNSUB_FIELDS, UNSUB_GROUP, UNSUB_ROUTE_FIELDS,
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
 import { groupedTableRows } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { scopedCell } from './conversionCells.mjs'; // eslint-disable-line import/extensions
@@ -146,14 +147,14 @@ test('MATRIX-POLISH I8: header texts -- one Views column, Shop Link Attribution 
   const cols = midColumns(false, 'attribution').concat(midColumns(false, 'health').slice(4));
   assert.deepEqual(cols.map((c) => c.field), [
     'views', 'clicks', 'tracked', 'matched',
-    'shop_founder', 'shop_self', 'shop_creator', 'shop_corp', 'hard_bounces', 'soft_bounces', 'complaints',
+    'shop_founder', 'shop_self', 'shop_creator', 'shop_corp', 'unsub_total', 'hard_bounces', 'soft_bounces', 'complaints',
     'gmail_open', 'yahoo_open', 'gmail_gap',
   ]);
   assert.deepEqual(cols.map((c) => c.label), [
     'analytics.matrix.views', 'dashboard.matrix.clicks',
     'analytics.conversions.tracked', 'analytics.conversions.matched',
     'analytics.matrix.founder', 'analytics.matrix.self', 'analytics.matrix.creator', 'analytics.matrix.corp',
-    'analytics.matrix.hard', 'analytics.matrix.soft', 'analytics.matrix.fbl',
+    'analytics.matrix.unsubTotal', 'analytics.matrix.hard', 'analytics.matrix.soft', 'analytics.matrix.fbl',
     'analytics.matrix.gmail', 'analytics.matrix.yahoo', 'analytics.matrix.gap',
   ]);
   cols.filter((c) => c.field.startsWith('shop_')).forEach((c) => assert.equal(c.group, 'bm-shop'));
@@ -166,7 +167,8 @@ test('MATRIX-POLISH I8: header texts -- one Views column, Shop Link Attribution 
   });
   // The group row: nothing over Views/Clicks, then the view's groups; spans match the leaves.
   assert.deepEqual(groupHeaders(false, 'health').map((x) => x.label), [
-    '', 'analytics.conversions.title', 'analytics.matrix.bounces', 'analytics.matrix.complaints', 'analytics.matrix.gmailGap',
+    '', 'analytics.conversions.title', 'analytics.matrix.unsubscribed', 'analytics.matrix.bounces', 'analytics.matrix.complaints',
+    'analytics.matrix.gmailGap',
   ]);
   const g = groupHeaders(false, 'attribution');
   assert.deepEqual(g.map((x) => x.label), ['', 'analytics.conversions.title', 'analytics.matrix.shopLinks']);
@@ -696,8 +698,9 @@ test('DOC-ALIGNMENT I16: the Campaign Analytics Skipped figure is the Matrix cel
 // --- integrations MATRIX-VIEWS-SPEC I1-I7 ---
 
 const BOTH_COLS = ['views', 'clicks', 'tracked', 'matched'];
-const HEALTH_COLS = ['hard_bounces', 'soft_bounces', 'complaints', 'gmail_open', 'yahoo_open', 'gmail_gap'];
-const HEALTH_GP_COLS = ['hard_bounces', 'soft_bounces', 'complaints', 'gp_rate', 'gmail_open', 'yahoo_open', 'gmail_gap'];
+// MATRIX-EXPORT-UNSUB-SPEC D7: UNSUBSCRIBED's Total opens the Health columns (collapsed).
+const HEALTH_COLS = ['unsub_total', 'hard_bounces', 'soft_bounces', 'complaints', 'gmail_open', 'yahoo_open', 'gmail_gap'];
+const HEALTH_GP_COLS = ['unsub_total', 'hard_bounces', 'soft_bounces', 'complaints', 'gp_rate', 'gmail_open', 'yahoo_open', 'gmail_gap'];
 
 test('midColumns per view', () => {
   const f = (gp, v) => midColumns(gp, v).map((c) => c.field);
@@ -840,8 +843,10 @@ test('langCell and the Lang column', () => {
   assert.match(vue, /langCell\(row\)/);
   assert.doesNotMatch(vue, /chipsFor\(|matrixChips|b-tag[^>]*class="is-small lang"/);
   assert.doesNotMatch(vue, /brand-chip/);
-  // CAMPAIGN-TAG-FILTER-SPEC D6 -- the Matrix's caption names the tag too.
-  assert.match(vue, /<caption v-if="\$filterCaption\(\{ tag: true \}\)" class="filter-caption"/);
+  // CAMPAIGN-TAG-FILTER-SPEC D6 -- the Matrix's caption names the tag too; MATRIX-EXPORT-UNSUB-SPEC
+  // D10 -- it always renders, "All brands" standing in for a missing brand part.
+  assert.match(vue, /<caption class="filter-caption" data-cy="filter-caption">/);
+  assert.match(vue, /\$filterCaption\(\{ tag: true, allBrands: true \}\)/);
 });
 
 // Integrations CAMPAIGN-TAG-FILTER-SPEC I4 -- the Matrix rows carry tags and are filtered in the
@@ -912,13 +917,17 @@ test('matrix views wiring', () => {
   assert.doesNotMatch(campaignsGroup, /campaignAnalytics/);
 
   const vue = read('./components/CampaignMatrix.vue');
-  assert.match(vue, /midColumns\(this\.showGp, this\.state\.view\)/);
-  assert.match(vue, /groupHeaders\(this\.showGp, this\.state\.view\)/);
+  // MATRIX-EXPORT-UNSUB-SPEC D7: the UNSUBSCRIBED expansion is passed on as well.
+  assert.match(vue, /midColumns\(this\.showGp, this\.state\.view, this\.unsubExpanded\)/);
+  assert.match(vue, /groupHeaders\(this\.showGp, this\.state\.view, this\.unsubExpanded\)/);
   // SIXTY-DAY-OPENS-SPEC D5: the Skipped expansion is passed on, so a reason-column sort survives
-  // only while the sub-columns show.
-  assert.match(vue, /onView\(\) \{\s*this\.state\.sort = sortForView\(this\.state\.sort, this\.state\.view, this\.showGp, this\.showLang, this\.skippedExpanded\);/);
+  // only while the sub-columns show (and MATRIX-EXPORT-UNSUB D7's routes only while theirs show).
+  const sfv = 'sortForView\\(this\\.state\\.sort, this\\.state\\.view, this\\.showGp, this\\.showLang, this\\.skippedExpanded, this\\.unsubExpanded\\);';
+  assert.match(vue, new RegExp(`onView\\(\\) \\{\\s*this\\.state\\.sort = ${sfv}`));
   // Review R5: a language change re-checks the sort.
-  assert.match(vue, /showLang\(\) \{\s*this\.state\.sort = sortForView\(this\.state\.sort, this\.state\.view, this\.showGp, this\.showLang, this\.skippedExpanded\);/);
+  assert.match(vue, new RegExp(`showLang\\(\\) \\{\\s*this\\.state\\.sort = ${sfv}`));
+  assert.match(vue, new RegExp(`toggleSkipped\\(\\) \\{\\s*this\\.skippedExpanded = !this\\.skippedExpanded;\\s*this\\.state\\.sort = ${sfv}`));
+  assert.match(vue, new RegExp(`toggleUnsub\\(\\) \\{\\s*this\\.unsubExpanded = !this\\.unsubExpanded;\\s*this\\.state\\.sort = ${sfv}`));
   assert.match(vue, /created\(\) \{[^}]*sortForView\(/);
   // The totals label sits in whichever left column is first (Status since polish 2026-11-14).
   assert.match(vue, /<template v-if="row\.totals">\{\{ firstField === 'status' \? row\.name : '' \}\}<\/template>/);
@@ -1063,4 +1072,103 @@ test('PROMO-SERIES D7: the Code and Step columns -- the served values, blank for
   PROMO_FIELDS.forEach((f) => assert.ok(SORT_FIELDS.includes(f), f));
   assert.deepEqual(sortRows([a, b, c], { field: 'promo_code', order: 'asc' }).map((r) => r.id), [82, 81, 83], 'missing last');
   assert.deepEqual(sortRows([a, b, c], { field: 'promo_step', order: 'desc' }).map((r) => r.id), [82, 81, 83]);
+});
+
+// --- integrations MATRIX-EXPORT-UNSUB-SPEC I10 ---
+
+test('MATRIX-EXPORT-UNSUB I10: UNSUBSCRIBED sits after CONVERSIONS in the Health view only; routes only when expanded', () => {
+  [false, true].forEach((gp) => {
+    const collapsed = midColumns(gp, 'health').map((c) => c.field);
+    const at = collapsed.indexOf('unsub_total');
+    assert.equal(collapsed[at - 1], 'matched', 'right after CONVERSIONS');
+    assert.equal(collapsed[at + 1], 'hard_bounces', 'right before BOUNCES');
+    UNSUB_ROUTE_FIELDS.forEach((f) => assert.ok(!collapsed.includes(f), `${f} hidden when collapsed`));
+    const expanded = midColumns(gp, 'health', true).map((c) => c.field);
+    assert.deepEqual(expanded.slice(at, at + 4), [...UNSUB_FIELDS]);
+    assert.equal(expanded.length, collapsed.length + 3);
+    // Attribution never shows the group, expanded or not.
+    [false, true].forEach((ex) => UNSUB_FIELDS.forEach((f) => assert.ok(!midColumns(gp, 'attribution', ex).some((c) => c.field === f), f)));
+  });
+  // Every UNSUB column is its own light group, not bm-skip's red.
+  midColumns(true, 'health', true).filter((c) => UNSUB_FIELDS.includes(c.field)).forEach((c) => {
+    assert.equal(c.group, UNSUB_GROUP);
+    assert.notEqual(c.group, 'bm-skip');
+    assert.equal(c.heading, 'analytics.matrix.unsubscribed');
+  });
+  const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
+  midColumns(true, 'health', true).forEach((c) => {
+    assert.ok(en[c.label], c.label);
+    if (c.help) assert.ok(en[c.help], c.help);
+  });
+  ['analytics.matrix.unsubscribed', 'analytics.matrix.unsubExpand', 'analytics.matrix.unsubCollapse', 'analytics.matrix.export']
+    .forEach((k) => assert.ok(en[k], k));
+  assert.match(en['analytics.matrix.unsubTotalHelp'], /\{date\}/);
+  assert.match(en['analytics.matrix.unsubPreferencesHelp'], /unticking the brand on the Manage Preferences page reached from this email/);
+  assert.match(UNSUB_COUNTED_FROM, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('MATRIX-EXPORT-UNSUB I10: group spans derive from the columns; the UNSUBSCRIBED cell carries the expand box', () => {
+  [false, true].forEach((gp) => [false, true].forEach((ex) => ['health', 'attribution'].forEach((v) => {
+    const cols = midColumns(gp, v, ex);
+    const g = groupHeaders(gp, v, ex);
+    assert.equal(g.reduce((t, x) => t + x.span, 0), cols.length);
+    let i = 0;
+    g.forEach((x) => {
+      cols.slice(i, i + x.span).forEach((c) => assert.equal(c.heading, x.label));
+      assert.equal(!!x.expand, x.label === 'analytics.matrix.unsubscribed');
+      i += x.span;
+    });
+    const u = g.find((x) => x.label === 'analytics.matrix.unsubscribed');
+    if (v === 'health') {
+      assert.equal(u.span, ex ? 4 : 1);
+      assert.ok(u.cls.includes(UNSUB_GROUP) && u.cls.includes('bm-group'));
+    } else {
+      assert.equal(u, undefined);
+    }
+  })));
+});
+
+test('MATRIX-EXPORT-UNSUB I10: a route sort falls back on collapse and on a switch to Attribution; Total survives a collapse', () => {
+  UNSUB_ROUTE_FIELDS.forEach((f) => {
+    const s = { field: f, order: 'asc' };
+    assert.ok(SORT_FIELDS.includes(f), f);
+    assert.deepEqual(sortForView(s, 'health', false, true, false, true), s, 'kept while expanded');
+    assert.deepEqual(sortForView(s, 'health', false, true, false, false), DEFAULT_STATE.sort, 'collapse');
+    assert.deepEqual(sortForView(s, 'attribution', false, true, false, true), DEFAULT_STATE.sort, 'Attribution');
+  });
+  const total = { field: 'unsub_total', order: 'desc' };
+  assert.deepEqual(sortForView(total, 'health', false, true, false, false), total);
+  assert.deepEqual(sortForView(total, 'attribution', false, true, false, false), DEFAULT_STATE.sort);
+});
+
+test('MATRIX-EXPORT-UNSUB I10: the four counts are count columns -- a rate over Sent in %/$, the count in #, summed in the totals', () => {
+  const rows = shapeRows([
+    {
+      ...api[0], id: 1, sent: 1000, unsub_total: 4, unsub_footer: 2, unsub_one_click: 1, unsub_preferences: 1,
+    },
+    {
+      ...api[0], id: 2, sent: 500, unsub_total: 1, unsub_footer: 0, unsub_one_click: 1, unsub_preferences: 0,
+    },
+    { ...api[0], id: 3, sent: 0 },
+  ]);
+  assert.equal(rows[2].unsub_total, 0, 'absent reads 0');
+  UNSUB_FIELDS.forEach((f) => assert.ok(COUNT_FIELDS.includes(f), f));
+  assert.equal(displayValue(rows[0], 'unsub_total', 'pct'), 4 / 1000);
+  assert.equal(displayValue(rows[0], 'unsub_footer', 'num'), 2);
+  assert.equal(cellText(rows[0], 'unsub_total', 'pct'), '0.40%');
+  assert.equal(cellText(rows[2], 'unsub_total', 'pct'), MISSING, 'no Sent');
+  const t = totalsRow(rows);
+  assert.equal(t.unsub_total, 5);
+  assert.equal(t.unsub_one_click, 2);
+  assert.equal(displayValue(t, 'unsub_total', 'pct'), 5 / 1500);
+  assert.deepEqual(sortRows(rows, { field: 'unsub_total', order: 'desc' }, 'num').map((r) => r.id), [1, 2, 3]);
+});
+
+test('MATRIX-EXPORT-UNSUB I10: the component wires the expand box, the hover date and the export glyph', () => {
+  const vue = readFileSync(new URL('./components/CampaignMatrix.vue', import.meta.url), 'utf8');
+  assert.match(vue, /data-cy="cm-unsub-expand"/);
+  assert.match(vue, /unsubExpanded: false,/);
+  assert.match(vue, /\$t\(c\.help, \{ date: unsubCountedFrom \}\)/);
+  assert.match(vue, /data-cy="cm-export"/);
+  assert.match(vue, /exportDisabled\(\) \{\s*return this\.loading \|\| this\.exporting \|\| this\.gapState === GAP_PENDING;/);
 });

@@ -145,6 +145,8 @@ var migList = []migFunc{
 	{"v6.2.49", migrations.V6_2_49},
 	// Fork (erinos): audience performance -- promo_purchasers and charity_audience re-created with ` OFFSET 0` on the purchaser hash lookup (a planner fence: each buyer hash probes idx_subs_promo_email_hash instead of hashing every subscriber); same signatures and results (integrations AUDIENCE-PERF-SPEC) — see internal/migrations/v6.2.50.go.
 	{"v6.2.50", migrations.V6_2_50},
+	// Fork migration (erinos): campaign unsubscribes -- campaign_unsubscribes (one row per person per campaign whose own unsubscribe changed a list row: route footer / one_click / preferences, the first route wins, append-only; written best-effort after the unsubscribe, read by the Campaign Matrix's UNSUBSCRIBED group) (integrations MATRIX-EXPORT-UNSUB-SPEC D1) — see internal/migrations/v6.2.51.go.
+	{"v6.2.51", migrations.V6_2_51},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files
