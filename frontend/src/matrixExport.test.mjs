@@ -406,7 +406,7 @@ test('D14/D16: the header line, the file name and the Brand Matrix window', () =
   const wbName = (campaignMode) => campaignWorkbook({
     rows: [], caption: 'All brands', campaignMode, now,
   }).fileName;
-  assert.equal(wbName(true), 'campaign-matrix-cmode-all-brands-2026-12-01.xlsx');
+  assert.equal(wbName(true), 'campaign-matrix-all-brands-cmode-2026-12-01.xlsx');
   assert.equal(wbName(false), 'campaign-matrix-all-brands-2026-12-01.xlsx');
   // Late evening UTC-wise is still the Mountain day.
   assert.equal(exportFileName('brand-matrix', 'All brands', new Date('2026-12-02T03:00:00Z')), 'brand-matrix-all-brands-2026-12-01.xlsx');

@@ -1087,8 +1087,10 @@ test('MATRIX-EXPORT-UNSUB I10: UNSUBSCRIBED sits after CONVERSIONS in the Health
     assert.equal(collapsed[at + 1], 'hard_bounces', 'right before BOUNCES');
     UNSUB_ROUTE_FIELDS.forEach((f) => assert.ok(!collapsed.includes(f), `${f} hidden when collapsed`));
     const expanded = midColumns(gp, 'health', true).map((c) => c.field);
-    assert.deepEqual(expanded.slice(at, at + 4), [...UNSUB_FIELDS]);
-    assert.equal(expanded.length, collapsed.length + 3);
+    assert.deepEqual(expanded.slice(at, at + UNSUB_FIELDS.length), [...UNSUB_FIELDS]);
+    assert.equal(expanded.length, collapsed.length + UNSUB_ROUTE_FIELDS.length);
+    // D18: Inferred is the last route.
+    assert.equal(UNSUB_ROUTE_FIELDS[UNSUB_ROUTE_FIELDS.length - 1], 'unsub_inferred');
     // Attribution never shows the group, expanded or not.
     [false, true].forEach((ex) => UNSUB_FIELDS.forEach((f) => assert.ok(!midColumns(gp, 'attribution', ex).some((c) => c.field === f), f)));
   });
@@ -1107,6 +1109,9 @@ test('MATRIX-EXPORT-UNSUB I10: UNSUBSCRIBED sits after CONVERSIONS in the Health
     .forEach((k) => assert.ok(en[k], k));
   assert.match(en['analytics.matrix.unsubTotalHelp'], /\{date\}/);
   assert.match(en['analytics.matrix.unsubPreferencesHelp'], /unticking the brand on the Manage Preferences page reached from this email/);
+  // Polish 2026-12-01: the Brands Usage phrasing.
+  assert.equal(en['analytics.matrix.unsubPreferences'], 'ManPrf');
+  assert.match(en['analytics.matrix.unsubInferredHelp'], /attributed after the fact/);
   assert.match(UNSUB_COUNTED_FROM, /^\d{4}-\d{2}-\d{2}$/);
 });
 
@@ -1124,7 +1129,7 @@ test('MATRIX-EXPORT-UNSUB I10: group spans derive from the columns; the UNSUBSCR
     const u = g.find((x) => fullGroupLabel(x.label) === 'analytics.matrix.unsubscribed');
     if (u) assert.equal(u.label, ex ? 'analytics.matrix.unsubscribed' : 'analytics.matrix.unsubShort');
     if (v === 'health') {
-      assert.equal(u.span, ex ? 4 : 1);
+      assert.equal(u.span, ex ? UNSUB_FIELDS.length : 1);
       assert.ok(u.cls.includes(UNSUB_GROUP) && u.cls.includes('bm-group'));
     } else {
       assert.equal(u, undefined);

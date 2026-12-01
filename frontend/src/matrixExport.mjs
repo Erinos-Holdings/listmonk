@@ -47,9 +47,11 @@ export function slugCaption(caption) {
   return String(caption || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-export function exportFileName(prefix, caption, now = new Date()) {
-  const slug = slugCaption(caption);
-  return `${prefix}-${slug ? `${slug}-` : ''}${mountainDay(now)}.xlsx`;
+// suffix: the last distinguisher before the date (polish 2026-12-01, the user: `cmode` for a Campaign
+// mode export), '' for none.
+export function exportFileName(prefix, caption, now = new Date(), suffix = '') {
+  const parts = [prefix, slugCaption(caption), suffix].filter(Boolean);
+  return `${parts.join('-')}-${mountainDay(now)}.xlsx`;
 }
 
 // The Brand Matrix's window (its response carries none): the Mountain days from 60 days ago through
@@ -370,7 +372,7 @@ export function campaignWorkbook({
   const collapsed = (c) => (REASON_FIELDS.includes(c.field) ? !skippedExpanded : !unsubExpanded);
   return {
     // Polish 2026-12-01 (the user): a Campaign mode export says so in its name.
-    fileName: exportFileName(campaignMode ? 'campaign-matrix-cmode' : 'campaign-matrix', caption, now),
+    fileName: exportFileName('campaign-matrix', caption, now, campaignMode ? 'cmode' : ''),
     sheets: MODES.map((mode) => buildSheet({
       mode,
       rows,

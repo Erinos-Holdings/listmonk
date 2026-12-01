@@ -1096,9 +1096,10 @@ SELECT JSON_BUILD_OBJECT(
 --     kind; FALSE = raw rows in [lo, t1)). NULL in all four when the stored body holds no shop_links
 --     expression (links has no campaign column, so the body decides); 0 for an unclicked one.
 --   hard_bounces / soft_bounces / complaints = raw bounces rows of that type in [lo, t1).
---   unsub_total / unsub_footer / unsub_one_click / unsub_preferences (integrations
---     MATRIX-EXPORT-UNSUB-SPEC D6) = campaign_unsubscribes rows in [lo, t1), all and per route (0 when
---     none; a campaign sent before the table existed reads 0).
+--   unsub_total / unsub_footer / unsub_one_click / unsub_preferences / unsub_inferred (integrations
+--     MATRIX-EXPORT-UNSUB-SPEC D6, D18) = campaign_unsubscribes rows in [lo, t1), all and per route (0
+--     when none; inferred = pre-record unsubscribes attributed after the fact, created_at = the
+--     unsubscribe's time).
 --   skipped (integrations SMART-SENDING-SPEC D5) = a broadcast's campaign_smart_skips rows (the
 --     recipients its claim withheld), NULL for a journey; smart_off = a broadcast switched off
 --     (attribs smart_sending is the JSONB false -- the Matrix shows off). skipped_lookback /
@@ -1257,7 +1258,8 @@ unsub AS (
     SELECT u.campaign_id, COUNT(*) AS total,
         COUNT(*) FILTER (WHERE u.route = 'footer') AS footer,
         COUNT(*) FILTER (WHERE u.route = 'one_click') AS one_click,
-        COUNT(*) FILTER (WHERE u.route = 'preferences') AS preferences
+        COUNT(*) FILTER (WHERE u.route = 'preferences') AS preferences,
+        COUNT(*) FILTER (WHERE u.route = 'inferred') AS inferred
     FROM campaign_unsubscribes u
     JOIN camps k ON (k.id = u.campaign_id)
     WHERE u.created_at >= k.lo AND u.created_at < (SELECT t1 FROM bounds)
@@ -1369,6 +1371,7 @@ SELECT JSON_BUILD_OBJECT(
             'unsub_footer', COALESCE(us.footer, 0),
             'unsub_one_click', COALESCE(us.one_click, 0),
             'unsub_preferences', COALESCE(us.preferences, 0),
+            'unsub_inferred', COALESCE(us.inferred, 0),
             'tracked', CASE WHEN EXISTS (SELECT 1 FROM cov WHERE cov.tracked @> TO_JSONB(k.id))
                 THEN JSON_BUILD_OBJECT('orders', COALESCE(t.orders, 0), 'sales_usd', COALESCE(t.sales, 0)) END,
             'matched', CASE WHEN EXISTS (SELECT 1 FROM cov WHERE cov.matched @> TO_JSONB(k.id))

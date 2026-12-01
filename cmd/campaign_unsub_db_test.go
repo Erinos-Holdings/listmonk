@@ -307,6 +307,10 @@ func TestCampaignUnsub_MatrixCounts(t *testing.T) {
 	ins(jr, 1, "footer", "1 hour")
 	ins(jr, 2, "preferences", "70 days") // before the window start: a journey does not count it
 	ins(jr, 3, "one_click", "2 days")
+	// MATRIX-EXPORT-UNSUB-SPEC D18: an inferred row counts in Total and its own route, by its created_at.
+	ins(bc, 6, "inferred", "5 days")
+	ins(jr, 4, "inferred", "3 days")
+	ins(jr, 5, "inferred", "70 days") // before the journey's window start: not counted
 
 	raw, err := f.app.core.GetCampaignMatrix(true, nil, false, nil, nil, nil, false)
 	if err != nil {
@@ -314,17 +318,18 @@ func TestCampaignUnsub_MatrixCounts(t *testing.T) {
 	}
 	var mx struct {
 		Rows []struct {
-			ID     int  `json:"id"`
-			Total  *int `json:"unsub_total"`
-			Footer *int `json:"unsub_footer"`
-			One    *int `json:"unsub_one_click"`
-			Prefs  *int `json:"unsub_preferences"`
+			ID       int  `json:"id"`
+			Total    *int `json:"unsub_total"`
+			Footer   *int `json:"unsub_footer"`
+			One      *int `json:"unsub_one_click"`
+			Prefs    *int `json:"unsub_preferences"`
+			Inferred *int `json:"unsub_inferred"`
 		} `json:"rows"`
 	}
 	if err := json.Unmarshal(raw, &mx); err != nil {
 		t.Fatal(err)
 	}
-	want := map[int][4]int{bc: {4, 2, 1, 1}, jr: {2, 1, 1, 0}}
+	want := map[int][5]int{bc: {5, 2, 1, 1, 1}, jr: {3, 1, 1, 0, 1}}
 	seen := 0
 	for _, r := range mx.Rows {
 		w, ok := want[r.ID]
@@ -332,10 +337,10 @@ func TestCampaignUnsub_MatrixCounts(t *testing.T) {
 			continue
 		}
 		seen++
-		if r.Total == nil || r.Footer == nil || r.One == nil || r.Prefs == nil {
+		if r.Total == nil || r.Footer == nil || r.One == nil || r.Prefs == nil || r.Inferred == nil {
 			t.Fatalf("row %d carries a null: %+v", r.ID, r)
 		}
-		if got := [4]int{*r.Total, *r.Footer, *r.One, *r.Prefs}; got != w {
+		if got := [5]int{*r.Total, *r.Footer, *r.One, *r.Prefs, *r.Inferred}; got != w {
 			t.Fatalf("row %d unsub = %v, want %v", r.ID, got, w)
 		}
 	}

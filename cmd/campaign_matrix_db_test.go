@@ -456,7 +456,7 @@ func TestCampaignMatrixDB(t *testing.T) {
 			"series_key", "set_key", "shop_corp", "shop_creator", "shop_founder", "shop_self", "skipped", "skipped_lookahead",
 			"skipped_lookback", "skipped_purchased", "skipped_silent", "smart_off", "soft_bounces", "started_at", "status",
 			// MATRIX-EXPORT-UNSUB-SPEC D6: the four unsubscribe counts.
-			"tags", "tracked", "unsub_footer", "unsub_one_click", "unsub_preferences", "unsub_total", "views"}
+			"tags", "tracked", "unsub_footer", "unsub_inferred", "unsub_one_click", "unsub_preferences", "unsub_total", "views"}
 		for _, r := range rawRows.Data.Rows {
 			keys := []string{}
 			for k := range r {

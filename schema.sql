@@ -1878,3 +1878,10 @@ CREATE TABLE IF NOT EXISTS campaign_unsubscribes (
     PRIMARY KEY (campaign_id, subscriber_id)
 );
 CREATE INDEX IF NOT EXISTS idx_campaign_unsubscribes_created ON campaign_unsubscribes (campaign_id, created_at);
+
+-- Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D18) -- the route CHECK admits
+-- 'inferred' (pre-record unsubscribes attributed after the fact). Mirrored in
+-- internal/migrations/v6.2.52.go.
+ALTER TABLE campaign_unsubscribes DROP CONSTRAINT IF EXISTS campaign_unsubscribes_route_check;
+ALTER TABLE campaign_unsubscribes ADD CONSTRAINT campaign_unsubscribes_route_check
+    CHECK (route IN ('footer', 'one_click', 'preferences', 'inferred'));

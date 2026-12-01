@@ -147,6 +147,8 @@ var migList = []migFunc{
 	{"v6.2.50", migrations.V6_2_50},
 	// Fork migration (erinos): campaign unsubscribes -- campaign_unsubscribes (one row per person per campaign whose own unsubscribe changed a list row: route footer / one_click / preferences, the first route wins, append-only; written best-effort after the unsubscribe, read by the Campaign Matrix's UNSUBSCRIBED group) (integrations MATRIX-EXPORT-UNSUB-SPEC D1) — see internal/migrations/v6.2.51.go.
 	{"v6.2.51", migrations.V6_2_51},
+	// Fork migration (erinos): campaign unsubscribes, inferred route -- campaign_unsubscribes' route CHECK admits 'inferred' (pre-record unsubscribes attributed after the fact by integrations scripts/backfill-inferred-unsubs.ts; the Campaign Matrix's Inferred sub-column) (integrations MATRIX-EXPORT-UNSUB-SPEC D18) — see internal/migrations/v6.2.52.go.
+	{"v6.2.52", migrations.V6_2_52},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

@@ -68,6 +68,10 @@ func TestCampaignUnsubscribesMigration_V6_2_51(t *testing.T) {
 		if err := V6_2_51(h.db, nil, nil, lo); err != nil {
 			t.Fatalf("V6_2_51 run %d: %v", i, err)
 		}
+		// schema.sql now also carries v6.2.52's widened route CHECK; apply it so the shapes compare.
+		if err := V6_2_52(h.db, nil, nil, lo); err != nil {
+			t.Fatalf("V6_2_52 run %d: %v", i, err)
+		}
 		if got := h.campaignUnsubShape(); got != fresh {
 			t.Fatalf("run %d shape differs from schema.sql\n migration %s\n schema    %s", i, got, fresh)
 		}

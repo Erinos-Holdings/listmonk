@@ -37,7 +37,9 @@ export const SHOP_FIELDS = Object.freeze(['shop_founder', 'shop_self', 'shop_cre
 // Integrations MATRIX-EXPORT-UNSUB-SPEC D6/D7 -- the UNSUBSCRIBED group: Total, then (expanded) the
 // three routes. Counts from campaign_unsubscribes (one per person per campaign, the first route); a
 // rate over Sent in %/$ mode like every count column.
-export const UNSUB_ROUTE_FIELDS = Object.freeze(['unsub_footer', 'unsub_one_click', 'unsub_preferences']);
+// MATRIX-EXPORT-UNSUB-SPEC D18: a fourth route, Inferred (pre-record unsubscribes attributed after
+// the fact), after the three recorded ones.
+export const UNSUB_ROUTE_FIELDS = Object.freeze(['unsub_footer', 'unsub_one_click', 'unsub_preferences', 'unsub_inferred']);
 export const UNSUB_FIELDS = Object.freeze(['unsub_total', ...UNSUB_ROUTE_FIELDS]);
 
 // D5: the count columns that read as a rate over Sent in %/$ mode, left to right.
@@ -290,6 +292,15 @@ const ALL_MID = Object.freeze([
     field: 'unsub_preferences',
     label: 'analytics.matrix.unsubPreferences',
     help: 'analytics.matrix.unsubPreferencesHelp',
+    group: UNSUB_GROUP,
+    heading: 'analytics.matrix.unsubscribed',
+    views: HEALTH,
+    route: true,
+  },
+  {
+    field: 'unsub_inferred',
+    label: 'analytics.matrix.unsubInferred',
+    help: 'analytics.matrix.unsubInferredHelp',
     group: UNSUB_GROUP,
     heading: 'analytics.matrix.unsubscribed',
     views: HEALTH,
