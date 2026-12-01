@@ -3201,22 +3201,23 @@ section.campaign {
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    /* User 2026-11-26: the Unengaged 60d count is still coming -- since 2026-11-29 in the count
-    column, where the number will show. */
-    .audience-switch-spinner {
-      display: inline-block;
-      vertical-align: middle;
-      width: 0.75rem;
-      height: 0.75rem;
-      border: 2px solid $grey-lighter;
-      border-top-color: $primary;
-      border-radius: 50%;
-      animation: audience-switch-spin 0.8s linear infinite;
-    }
-    @keyframes audience-switch-spin {
-      to { transform: rotate(360deg); }
-    }
     .switch { margin-right: 0; justify-self: end; }
+  }
+  /* User 2026-11-26: a figure is still coming -- the Unengaged 60d count column (since 2026-11-29) and,
+     since 2026-12-01, the audience box's count while its preview loads (in place of '…'). */
+  .audience-switch-spinner {
+    display: inline-block;
+    vertical-align: middle;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid $grey-lighter;
+    border-top-color: $primary;
+    border-radius: 50%;
+    animation: audience-switch-spin 0.8s linear infinite;
+  }
+  .audience-count .audience-switch-spinner { width: 1.1rem; height: 1.1rem; }
+  @keyframes audience-switch-spin {
+    to { transform: rotate(360deg); }
   }
   /* Fork (audience select, integrations AUDIENCE-SELECT-SPEC D5) -- List and Audience side by side, the
      two columns equal; the Audience's hover wrapper spans its column so the select is full width. */

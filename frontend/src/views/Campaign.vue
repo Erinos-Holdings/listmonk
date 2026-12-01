@@ -147,8 +147,11 @@
         <b-tooltip :label="audienceCountHelp" type="is-dark" multilined :triggers="['hover', 'focus']"
           position="is-left" append-to-body>
           <p class="audience-count" tabindex="0" data-cy="audience-count">
-            <!-- Audience select (Stage 4 R1): no figure while the preview is wanted and absent. -->
-            {{ sendPendingMark || $utils.formatNumber(audienceBox.count) }}
+            <!-- Audience select (Stage 4 R1): no figure while the preview is wanted and absent.
+                 User 2026-12-01: while it loads, the blue spinner (as on the Unengaged 60d row), not '…'. -->
+            <span v-if="sendDisplay === 'loading'" class="audience-switch-spinner" data-cy="audience-count-loading"
+              aria-hidden="true" />
+            <template v-else>{{ sendPendingMark || $utils.formatNumber(audienceBox.count) }}</template>
             <!-- Smart Sending (SMART-SENDING-SPEC D3; user 2026-11-07): the would-be skipped
                  count as a red badge in the box's corner; the wording stays in the hover. -->
             <span v-if="!sendPendingMark && audienceBox.skipped > 0" class="audience-skipped" data-cy="audience-skipped">
