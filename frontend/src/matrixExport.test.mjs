@@ -346,15 +346,28 @@ test('I14: sheet names "% and $" and "#"; header rows 2-3 with merges matching t
     wb.sheets.forEach((s) => {
       assert.equal(groups.reduce((t, g) => t + g.span, 0), cols.length);
       assert.equal(s.rows[1].length, cols.length);
-      assert.deepEqual(s.rows[2].map((c) => c.value), cols.map((c) => T(c.label)));
+      // Polish 2026-12-01: a column under no group carries its header in row 2, merged down over
+      // rows 2-3 (row 3 blank); a labelled group spans row 2 and its columns' headers are in row 3.
       let col = 1;
       const want = [];
       groups.forEach((g) => {
-        assert.equal(s.rows[1][col - 1].value, g.label ? T(g.label) : '');
-        if (g.span > 1) {
-          want.push({
-            top: 2, left: col, bottom: 2, right: col + g.span - 1,
-          });
+        if (!g.label) {
+          for (let k = 0; k < g.span; k += 1) {
+            const c = col + k;
+            assert.equal(s.rows[1][c - 1].value, T(cols[c - 1].label));
+            assert.equal(s.rows[2][c - 1].value, '');
+            want.push({
+              top: 2, left: c, bottom: 3, right: c,
+            });
+          }
+        } else {
+          assert.equal(s.rows[1][col - 1].value, T(g.label));
+          for (let k = 0; k < g.span; k += 1) assert.equal(s.rows[2][col + k - 1].value, T(cols[col + k - 1].label));
+          if (g.span > 1) {
+            want.push({
+              top: 2, left: col, bottom: 2, right: col + g.span - 1,
+            });
+          }
         }
         col += g.span;
       });
@@ -374,7 +387,11 @@ test('I14: sheet names "% and $" and "#"; header rows 2-3 with merges matching t
   bw.sheets.forEach((s) => {
     assert.equal(brandGroups().reduce((t, g) => t + g.span, 0), brandColumns().length);
     assert.equal(s.freeze.xSplit, 2);
-    assert.equal(s.merges.length, brandGroups().filter((g) => g.span > 1).length);
+    const mergesOf = (g) => {
+      if (!g.label) return g.span;
+      return g.span > 1 ? 1 : 0;
+    };
+    assert.equal(s.merges.length, brandGroups().reduce((n, g) => n + mergesOf(g), 0));
   });
 });
 
@@ -385,6 +402,12 @@ test('D14/D16: the header line, the file name and the Brand Matrix window', () =
   const now = new Date('2026-12-01T20:00:00Z');
   assert.equal(exportFileName('campaign-matrix', 'All brands · French', now), 'campaign-matrix-all-brands-french-2026-12-01.xlsx');
   assert.deepEqual(brandMatrixWindow(now), { from: '2026-10-02', to: '2026-12-01' });
+  // Polish 2026-12-01: a Campaign mode export carries "cmode" in its name; otherwise not.
+  const wbName = (campaignMode) => campaignWorkbook({
+    rows: [], caption: 'All brands', campaignMode, now,
+  }).fileName;
+  assert.equal(wbName(true), 'campaign-matrix-cmode-all-brands-2026-12-01.xlsx');
+  assert.equal(wbName(false), 'campaign-matrix-all-brands-2026-12-01.xlsx');
   // Late evening UTC-wise is still the Mountain day.
   assert.equal(exportFileName('brand-matrix', 'All brands', new Date('2026-12-02T03:00:00Z')), 'brand-matrix-all-brands-2026-12-01.xlsx');
 });

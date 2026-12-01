@@ -151,13 +151,20 @@ export function leftColumns(showBrand = true, showLang = false, expanded = false
 // The top (group) row over the left columns, DERIVED from leftColumns so a span can never disagree
 // with the columns shown: one empty cell over the plain columns, then the SKIPPED group over Total
 // and (expanded) the reasons. `expand: true` marks the cell that carries the expand/collapse box.
+// Polish 2026-12-01 (the user): the collapsible groups' short labels while collapsed (screen only).
+export const COLLAPSED_LABELS = Object.freeze({
+  'analytics.matrix.skipped': 'analytics.matrix.skippedShort',
+  'analytics.matrix.unsubscribed': 'analytics.matrix.unsubShort',
+});
+
 export function leftGroupHeaders(showBrand = true, showLang = false, expanded = false) {
   const cols = leftColumns(showBrand, showLang, expanded);
   const skip = cols.filter((c) => c.group === SKIP_GROUP).length;
   return [
     { label: '', span: cols.length - skip, cls: '' },
+    // Polish 2026-12-01 (the user): collapsed, the group reads SKIP to save width; expanded, SKIPPED.
     {
-      label: 'analytics.matrix.skipped', span: skip, cls: `${SKIP_GROUP} bm-group`, expand: true,
+      label: expanded ? 'analytics.matrix.skipped' : COLLAPSED_LABELS['analytics.matrix.skipped'], span: skip, cls: `${SKIP_GROUP} bm-group`, expand: true,
     },
   ];
 }
@@ -357,8 +364,16 @@ export function groupSpans(cols) {
   return out;
 }
 
+// Polish 2026-12-01 (the user): collapsed, the UNSUBSCRIBED group reads UNSUB to save width (the
+// screen only -- the export keeps the full name).
 export function groupHeaders(showGp, view = DEFAULT_STATE.view, unsubExpanded = false) {
-  return groupSpans(midColumns(showGp, view, unsubExpanded));
+  return groupSpans(midColumns(showGp, view, unsubExpanded)).map((g) => (
+    !unsubExpanded && COLLAPSED_LABELS[g.label] ? { ...g, label: COLLAPSED_LABELS[g.label] } : g));
+}
+
+// fullGroupLabel: a group cell's label back to its heading key (the collapsed short label's full one).
+export function fullGroupLabel(label) {
+  return Object.keys(COLLAPSED_LABELS).find((k) => COLLAPSED_LABELS[k] === label) || label;
 }
 
 // MATRIX-EXPORT-UNSUB-SPEC D12: the export's mid columns -- every column regardless of view and

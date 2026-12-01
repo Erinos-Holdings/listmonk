@@ -12,7 +12,7 @@ import {
   analyticsSkippedCell, analyticsSkippedRows, REASON_FIELDS, PROMO_FIELDS, promoCell,
   COUNT_FIELDS, DEFAULT_STATE, GAP_FAILED, GAP_PENDING, MISSING, NAME_MAX, PENDING_MARK, SHOP_FIELDS, SORT_FIELDS,
   STATUS_ORDER, STORAGE_KEY, cellText, clickSort, conversionValue, dateCell, displayValue, filterByLaunch, filterByName,
-  gapClass, gapRequestIds, gapTip, gpClass, gpLevel, gpTip, groupHeaders, leftColumns, leftGroupHeaders, loadState,
+  fullGroupLabel, gapClass, gapRequestIds, gapTip, gpClass, gpLevel, gpTip, groupHeaders, leftColumns, leftGroupHeaders, loadState,
   mergeGapCounts,
   midColumns, nameCell, normalizeState, saveState, shapeRow, shapeRows, showBrandColumn,
   sortRows, statusCell, statusRank, tableRows, totalsRow,
@@ -167,9 +167,11 @@ test('MATRIX-POLISH I8: header texts -- one Views column, Shop Link Attribution 
   });
   // The group row: nothing over Views/Clicks, then the view's groups; spans match the leaves.
   assert.deepEqual(groupHeaders(false, 'health').map((x) => x.label), [
-    '', 'analytics.conversions.title', 'analytics.matrix.unsubscribed', 'analytics.matrix.bounces', 'analytics.matrix.complaints',
+    '', 'analytics.conversions.title', 'analytics.matrix.unsubShort', 'analytics.matrix.bounces', 'analytics.matrix.complaints',
     'analytics.matrix.gmailGap',
   ]);
+  // Polish 2026-12-01: expanded, the group reads UNSUBSCRIBED; collapsed, UNSUB.
+  assert.equal(groupHeaders(false, 'health', true)[2].label, 'analytics.matrix.unsubscribed');
   const g = groupHeaders(false, 'attribution');
   assert.deepEqual(g.map((x) => x.label), ['', 'analytics.conversions.title', 'analytics.matrix.shopLinks']);
   assert.ok(g[2].cls.includes('bm-shop'));
@@ -722,8 +724,8 @@ test('groupHeaders agree with midColumns', () => {
     // each span is exactly the count of its heading's columns.
     let i = 0;
     g.forEach((x) => {
-      cols.slice(i, i + x.span).forEach((c) => assert.equal(c.heading, x.label, `${gp} ${v} ${c.field}`));
-      assert.equal(x.span, cols.filter((c) => c.heading === x.label).length, `${gp} ${v} ${x.label}`);
+      cols.slice(i, i + x.span).forEach((c) => assert.equal(c.heading, fullGroupLabel(x.label), `${gp} ${v} ${c.field}`));
+      assert.equal(x.span, cols.filter((c) => c.heading === fullGroupLabel(x.label)).length, `${gp} ${v} ${x.label}`);
       if (x.label) assert.ok(x.cls.includes(cols[i].group) && x.cls.includes('bm-group'));
       i += x.span;
     });
@@ -757,7 +759,8 @@ test('the SKIPPED group: top-row span derived from the columns; Total sub-header
       assert.equal(g[0].span + g[1].span, cols.length, 'the two spans cover the left columns');
       assert.equal(g[1].span, expanded ? 4 : 1);
       assert.deepEqual([g[0].label, g[0].cls], ['', '']);
-      assert.deepEqual([g[1].label, g[1].cls, g[1].expand], ['analytics.matrix.skipped', 'bm-skip bm-group', true]);
+      // Polish 2026-12-01: SKIPPED expanded, SKIP collapsed.
+      assert.deepEqual([g[1].label, g[1].cls, g[1].expand], [expanded ? 'analytics.matrix.skipped' : 'analytics.matrix.skippedShort', 'bm-skip bm-group', true]);
       // The group's columns are the LAST columns, contiguous, and only they carry the class.
       const skip = cols.slice(cols.length - g[1].span);
       skip.forEach((c) => assert.equal(c.group, 'bm-skip', c.field));
@@ -1114,11 +1117,12 @@ test('MATRIX-EXPORT-UNSUB I10: group spans derive from the columns; the UNSUBSCR
     assert.equal(g.reduce((t, x) => t + x.span, 0), cols.length);
     let i = 0;
     g.forEach((x) => {
-      cols.slice(i, i + x.span).forEach((c) => assert.equal(c.heading, x.label));
-      assert.equal(!!x.expand, x.label === 'analytics.matrix.unsubscribed');
+      cols.slice(i, i + x.span).forEach((c) => assert.equal(c.heading, fullGroupLabel(x.label)));
+      assert.equal(!!x.expand, fullGroupLabel(x.label) === 'analytics.matrix.unsubscribed');
       i += x.span;
     });
-    const u = g.find((x) => x.label === 'analytics.matrix.unsubscribed');
+    const u = g.find((x) => fullGroupLabel(x.label) === 'analytics.matrix.unsubscribed');
+    if (u) assert.equal(u.label, ex ? 'analytics.matrix.unsubscribed' : 'analytics.matrix.unsubShort');
     if (v === 'health') {
       assert.equal(u.span, ex ? 4 : 1);
       assert.ok(u.cls.includes(UNSUB_GROUP) && u.cls.includes('bm-group'));

@@ -303,12 +303,28 @@ export function buildSheet({
   out.rows.push([{ value: line, bold: true }]);
   out.rowProps.push({ outlineLevel: 0, hidden: false });
 
+  // Polish 2026-12-01 (the user): a column under no group has no blank group cell -- its header is
+  // merged down over rows 2-3 (the value in the merge's top cell; Excel's default bottom alignment
+  // keeps it level with the other row-3 headers). A labelled group spans row 2 as before.
+  const headerRow = columns.map((c) => ({ value: t(c.label), bold: true, fill: GROUP_FILLS[c.group] || null }));
   const groupRow = [];
   let col = 1;
   groups.forEach((g) => {
     const fill = GROUP_FILLS[groupClass(g.cls)] || null;
+    if (!g.label) {
+      for (let i = 0; i < g.span; i += 1) {
+        const c = col + i;
+        groupRow.push(headerRow[c - 1]);
+        headerRow[c - 1] = { value: '', fill: headerRow[c - 1].fill };
+        out.merges.push({
+          top: 2, left: c, bottom: 3, right: c,
+        });
+      }
+      col += g.span;
+      return;
+    }
     for (let i = 0; i < g.span; i += 1) {
-      groupRow.push(i === 0 ? { value: g.label ? t(g.label) : '', bold: true, fill } : { value: '', fill });
+      groupRow.push(i === 0 ? { value: t(g.label), bold: true, fill } : { value: '', fill });
     }
     if (g.span > 1) {
       out.merges.push({
@@ -320,7 +336,7 @@ export function buildSheet({
   out.rows.push(groupRow);
   out.rowProps.push({ outlineLevel: 0, hidden: false });
 
-  out.rows.push(columns.map((c) => ({ value: t(c.label), bold: true, fill: GROUP_FILLS[c.group] || null })));
+  out.rows.push(headerRow);
   out.rowProps.push({ outlineLevel: 0, hidden: false });
 
   rows.forEach((r, i) => {
@@ -353,7 +369,8 @@ export function campaignWorkbook({
   const firstField = cols[0].field;
   const collapsed = (c) => (REASON_FIELDS.includes(c.field) ? !skippedExpanded : !unsubExpanded);
   return {
-    fileName: exportFileName('campaign-matrix', caption, now),
+    // Polish 2026-12-01 (the user): a Campaign mode export says so in its name.
+    fileName: exportFileName(campaignMode ? 'campaign-matrix-cmode' : 'campaign-matrix', caption, now),
     sheets: MODES.map((mode) => buildSheet({
       mode,
       rows,

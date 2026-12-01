@@ -1290,6 +1290,12 @@ section.dashboard (which reopens after them). */
     /* MATRIX-EXPORT-UNSUB-SPEC D11 -- the Export to Excel glyph at the caption row's right end. */
     caption .bm-export {
       background: transparent;
+      /* Polish 2026-12-01 (the user): a 24px glyph, not the small button's 1rem one. */
+      .icon, .icon .mdi::before {
+        font-size: 24px;
+        width: 24px;
+        height: 24px;
+      }
     }
   }
   /* 2026-11-06: the Campaign Matrix's name column shows the name (brand stripped under one brand,
