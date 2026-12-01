@@ -9,11 +9,13 @@ import {
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the roster: the order and names the user gave, the upstream manual last', () => {
-  assert.deepEqual(DOC_PAGES.map((d) => en[d.label]), [
-    'Journey Evidence Brief', 'AI-generated Journey Campaigns', 'Shop Link Attribution', 'Sunset Policy', 'AI-Inspect',
-    'Brand Affiliates', 'SMS Admin',
+test('the roster: the names the user gave, alphabetical (user 2026-12-01), the upstream manual last', () => {
+  const labels = DOC_PAGES.map((d) => en[d.label]);
+  assert.deepEqual(labels, [
+    'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
+    'Shop Link Attribution', 'SMS Admin', 'Sunset Policy',
   ]);
+  assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
   assert.equal(en[EXTERNAL_DOCS.label], 'Listmonk docs');
   assert.equal(EXTERNAL_DOCS.href, 'https://listmonk.app/docs');
   assert.equal(en['docs.title'], 'Documentation');
