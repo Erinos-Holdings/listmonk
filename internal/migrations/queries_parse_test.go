@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -603,11 +604,12 @@ func TestPromoQueriesParse(t *testing.T) {
 	}
 }
 
-// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC I1/I17) -- the charity statements parse
-// under their names with no stray tag; the claim and the served To-send count are the ONLY callers of
-// charity_audience, each gated by charity_applies (the one gate), and no query re-states the
-// audience rule or the gate (the attrib, the creator/self kinds, the charity-on test).
-func TestCharityQueriesParse(t *testing.T) {
+// Fork (audience select, integrations AUDIENCE-SELECT-SPEC A2/A5; was TestCharityQueriesParse,
+// CHARITY-AUDIENCE-SPEC I1/I17) -- the feed statements parse under their names with no stray tag; the
+// claim and the three count queries call the ONE gate (campaign_audience_key) and the ONE dispatch
+// (audience_members), none restates either (no query reads attribs.audience, calls charity_audience
+// or charity_applies, or re-states the charity rule); every classed reader reads reason audience.
+func TestAudienceQueriesParse(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -620,22 +622,30 @@ func TestCharityQueriesParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"upsert-charity-creators", "get-charity-creators-summary", "get-charity-creator",
-		"next-campaigns", "get-campaign-lang-audience", "snapshot-campaign-shop-link-audience", "get-campaign-stats",
-		"query-analytics-campaigns", "get-campaign-matrix"} {
+	newStmts := []string{"upsert-charity-creators", "get-charity-creators-summary", "get-charity-creator",
+		"get-charity-creators-page", "upsert-curated-creators", "get-curated-creators-summary", "get-curated-creator",
+		"get-curated-creators-page"}
+	for _, name := range append(newStmts, "next-campaigns", "get-campaign-lang-audience", "get-campaign-silent-audience",
+		"get-campaign-promo-audience", "snapshot-campaign-shop-link-audience", "get-campaign-stats",
+		"query-analytics-campaigns", "get-campaign-matrix", "get-campaign-gmail-gap") {
 		q, ok := qs[name]
 		if !ok || strings.TrimSpace(q.Query) == "" {
 			t.Errorf("%s missing or empty after parse", name)
 			continue
 		}
-		// The new statements carry no tag (the existing ones keep theirs -- raw, and older comment lines).
-		if strings.Contains(name, "charity") && len(q.Tags) != 0 {
-			t.Errorf("%s carries tags %v (a colon-bearing comment line?)", name, q.Tags)
+	}
+	// The feed statements carry no tag (a colon-bearing comment line would make one).
+	for _, name := range newStmts {
+		if len(qs[name].Tags) != 0 {
+			t.Errorf("%s carries tags %v (a colon-bearing comment line?)", name, qs[name].Tags)
 		}
 	}
+	// A2 -- the claim and the three count queries call the gate and the dispatch.
 	for name, want := range map[string][]string{
-		"next-campaigns":             {"charity_applies(camps.id, FALSE)", "charity_audience(co.campaign_id)", "'charity'::TEXT AS reason"},
-		"get-campaign-lang-audience": {"charity_applies($1, $2::BOOLEAN)", "charity_audience($1)", "AS charity_skipped"},
+		"next-campaigns":               {"campaign_audience_key(camps.id)", "audience_members(ao.campaign_id, ao.audience_key)", "'audience'::TEXT AS reason"},
+		"get-campaign-lang-audience":   {"campaign_audience_key($1, $2::TEXT)", "audience_members($1,", "AS audience_excluded", "AS audience_key", "COALESCE($3::TEXT, attribs->>'lang')"},
+		"get-campaign-silent-audience": {"campaign_audience_key($1, $2::TEXT)", "audience_members($1,", "COALESCE($3::TEXT, attribs->>'lang')"},
+		"get-campaign-promo-audience":  {"campaign_audience_key($1, $5::TEXT)", "audience_members($1,", "COALESCE($6::TEXT, attribs->>'lang')"},
 	} {
 		for _, w := range want {
 			if !strings.Contains(qs[name].Query, w) {
@@ -643,31 +653,46 @@ func TestCharityQueriesParse(t *testing.T) {
 			}
 		}
 	}
-	callers := []string{}
+	// None restates the gate or the dispatch: exactly those four call each; no query reads
+	// attribs.audience or calls charity_audience / charity_applies; the charity rule's kinds appear nowhere.
+	gateCallers, dispatchCallers := []string{}, []string{}
 	for name, q := range qs {
-		if strings.Contains(q.Query, "charity_audience(") {
-			callers = append(callers, name)
+		if strings.Contains(q.Query, "campaign_audience_key(") {
+			gateCallers = append(gateCallers, name)
 		}
-		for _, banned := range []string{"'charity_audience'", `'"creator"'::JSONB`, `'"self"'::JSONB`, "p.kind = 'creator'"} {
+		if strings.Contains(q.Query, "audience_members(") {
+			dispatchCallers = append(dispatchCallers, name)
+		}
+		for _, banned := range []string{"charity_audience(", "charity_applies(", "'charity_audience'", "->'audience'", "->>'audience'",
+			`'"creator"'::JSONB`, `'"self"'::JSONB`, "p.kind = 'creator'", "curated_creators cc WHERE cc.canceled_at"} {
 			if strings.Contains(q.Query, banned) {
-				t.Errorf("%s re-states the charity rule or gate (%s)", name, banned)
+				t.Errorf("%s re-states the audience gate, dispatch or rule (%s)", name, banned)
 			}
 		}
 	}
-	if len(callers) != 2 {
-		t.Errorf("charity_audience callers %v, want exactly next-campaigns and get-campaign-lang-audience", callers)
+	sort.Strings(gateCallers)
+	sort.Strings(dispatchCallers)
+	want := "[get-campaign-lang-audience get-campaign-promo-audience get-campaign-silent-audience next-campaigns]"
+	if fmt.Sprint(gateCallers) != want || fmt.Sprint(dispatchCallers) != want {
+		t.Errorf("gate callers %v, dispatch callers %v, want exactly %s", gateCallers, dispatchCallers, want)
 	}
-	// D4 -- every display reader of campaign_smart_skips excludes reason charity.
+	// A5 -- every display reader of campaign_smart_skips excludes reason audience.
 	for _, name := range []string{"get-campaign-stats", "query-analytics-campaigns", "get-campaign-matrix"} {
-		if !strings.Contains(qs[name].Query, "reason IS DISTINCT FROM 'charity'") {
-			t.Errorf("%s (a display reader) does not exclude reason charity", name)
+		if !strings.Contains(qs[name].Query, "reason IS DISTINCT FROM 'audience'") {
+			t.Errorf("%s (a display reader) does not exclude reason audience", name)
 		}
 	}
-	if !strings.Contains(qs["snapshot-campaign-shop-link-audience"].Query, "k.reason = 'charity'") {
-		t.Error("snapshot-campaign-shop-link-audience (a delivery reader) does not exclude charity-skipped members")
+	if !strings.Contains(qs["snapshot-campaign-shop-link-audience"].Query, "k.reason = 'audience'") {
+		t.Error("snapshot-campaign-shop-link-audience (a delivery reader) does not exclude audience-skipped members")
 	}
 	// Stage 4 R1 -- the Gmail gap's recipients (grecip) are a delivery reader too.
-	if !strings.Contains(qs["get-campaign-gmail-gap"].Query, "sk.reason = 'charity'") {
-		t.Error("get-campaign-gmail-gap (a delivery reader) does not exclude charity-skipped members")
+	if !strings.Contains(qs["get-campaign-gmail-gap"].Query, "sk.reason = 'audience'") {
+		t.Error("get-campaign-gmail-gap (a delivery reader) does not exclude audience-skipped members")
+	}
+	// The old reason name is read nowhere.
+	for name, q := range qs {
+		if strings.Contains(q.Query, "'charity'") {
+			t.Errorf("%s still reads reason 'charity'", name)
+		}
 	}
 }

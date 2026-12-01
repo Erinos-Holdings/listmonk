@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   audienceBox, cloneAttribs, hasEnSplit, enSplit, foldSilentSkip, foldSmartSending, silentSkipOf, skipRowsOf, skipSplitOf,
-  smartSendingOf, toSendOf, charityAudienceOf, charityMembersOf, charitySkippedOf, foldCharityAudience,
+  smartSendingOf, toSendOf, audienceMembersOf, audienceExcludedOf,
 } from './audience-box.mjs'; // eslint-disable-line import/extensions
 
 test('no box for a new campaign or an estimate the server could not make', () => {
@@ -226,19 +226,18 @@ test('the switch rows render: Smart Sending, Unengaged 60d, then Purchased, in o
   const silent = stack.indexOf('data-cy="btn-silent-skip"');
   const bought = stack.indexOf('data-cy="row-purchased"');
   assert.ok(smart > 0 && silent > smart && bought > silent, 'Smart Sending, Unengaged 60d, Purchased -- all in the stack');
-  // Exactly four rows (Charity customers only last -- integrations CHARITY-AUDIENCE-SPEC D2), and none
-  // carries the measured (positioning) style.
+  // Exactly three rows -- the stack holds skips only (integrations AUDIENCE-SELECT-SPEC D5: the Charity
+  // row left it for the Audience select) -- and none carries the measured (positioning) style.
   const rows = stack.match(/<div[^>]*class="audience-switch"[^>]*>/g) || [];
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 3);
   rows.forEach((r) => assert.doesNotMatch(r, /audienceBoxStyle/));
   assert.match(rows[0], /btn-smart-sending/);
   assert.doesNotMatch(rows[0], /v-if/, 'Smart Sending shows whenever the stack does');
   assert.match(rows[1], /btn-silent-skip/);
   assert.match(rows[2], /v-if="showPurchasedRow"/, 'Purchased only where it applies');
-  assert.match(rows[3], /btn-charity-audience/);
-  assert.match(rows[3], /v-if="showSilentSkip"/, 'Charity customers only shows where Unengaged 60d does');
+  assert.doesNotMatch(stack, /charity/i, 'no Charity row in the switch stack (A10)');
   // No switch row exists outside the stack.
-  assert.equal((view.match(/class="audience-switch"/g) || []).length, 4);
+  assert.equal((view.match(/class="audience-switch"/g) || []).length, 3);
   // User 2026-11-29: every row ends in its count; the Purchased row has no switch.
   const purchasedRow = stack.slice(bought, stack.indexOf('</div>', bought));
   assert.doesNotMatch(purchasedRow, /<b-switch/, 'Purchased is not a switch');
@@ -370,67 +369,39 @@ test('promo series: the Promo series group sits in the Campaign tab form flow, n
   assert.ok(group < view.indexOf('</form>'), 'inside the Campaign form');
   const tag = view.slice(view.lastIndexOf('<', group), view.indexOf('>', group));
   assert.doesNotMatch(tag, /audienceBoxStyle/, 'not positioned at the measured top');
-  // Still exactly the four switch rows in the stack.
-  assert.equal((view.match(/class="audience-switch"/g) || []).length, 4);
+  // Still exactly the three switch rows in the stack (AUDIENCE-SELECT-SPEC D5: skips only).
+  assert.equal((view.match(/class="audience-switch"/g) || []).length, 3);
 });
 
-// --- integrations CHARITY-AUDIENCE-SPEC I19 and D2 ---
+// --- integrations AUDIENCE-SELECT-SPEC A9 (ported from CHARITY-AUDIENCE-SPEC I19 and D2) ---
 
-test('charity audience: a clone carries charity_audience; the fold owns the key (I19)', () => {
+test('audience: a clone carries attribs.audience (A9)', () => {
   const src = {
-    charity_audience: true, silent_skip: true, promo_step: 2, lang: 'fr',
+    audience: 'charity', silent_skip: true, promo_step: 2, lang: 'fr',
   };
-  assert.deepEqual(cloneAttribs(src), { charity_audience: true, lang: 'fr' }, 'carried, unlike silent_skip and the Step');
-  assert.equal(src.charity_audience, true, 'input not mutated');
-  assert.deepEqual(foldCharityAudience({ lang: 'en', charityAudience: true }, true), { lang: 'en', charity_audience: true });
-  assert.deepEqual(foldCharityAudience({ lang: 'en', charity_audience: true }, false), { lang: 'en' });
-  assert.deepEqual(foldCharityAudience(null, false), {});
-  assert.equal(charityAudienceOf({ charityAudience: true }), true);
-  assert.equal(charityAudienceOf({ charityAudience: 'true' }), false);
-  assert.equal(charityAudienceOf({ attribs: { charity_audience: true } }), false, 'never read from attribs');
-  assert.equal(charityAudienceOf(null), false);
+  assert.deepEqual(cloneAttribs(src), { audience: 'charity', lang: 'fr' }, 'carried, unlike silent_skip and the Step');
+  assert.equal(src.audience, 'charity', 'input not mutated');
 });
 
-test('charity audience: To send subtracts the non-members; the badge and the skip rows never count them (D2/D4)', () => {
-  // 1000 in the audience, 900 not charity customers (stored toggle on); of the 100 members 6 are Smart
-  // Sending skips (the server's shares already exclude non-members).
+test('audience: To send subtracts the list audience outside the Audience; the badge and the skip rows never count them', () => {
+  // 1000 in the list's audience, 900 outside the Audience; of the 100 members 6 are Smart Sending skips
+  // (the server's shares already exclude the excluded).
   const c = {
-    id: 9, status: 'draft', evergreen: false, audience: 1000, audienceSkipped: 6, audienceCharitySkipped: 900, charityAudience: true,
+    id: 9, status: 'draft', evergreen: false, audience: 1000, audienceSkipped: 6, audienceExcluded: 900, audienceKey: 'charity',
   };
   assert.deepEqual(toSendOf(c), { count: 94, skipped: 6, total: 1000 }, 'the Campaigns list');
-  assert.deepEqual(charityMembersOf(c), { members: 100, total: 1000 });
+  assert.deepEqual(audienceMembersOf(c), { members: 100, total: 1000 });
   const box = audienceBox(c);
   assert.equal(box.count, 94);
   assert.equal(box.skipped, 6, 'no share of the red badge');
   const rowArgs = { smartOn: true, silent: { on: false, count: null }, purchasedApplies: false };
   assert.deepEqual(skipRowsOf(c, rowArgs), { smart: 6, silent: null, purchased: null });
-  // Off on the form over a stored on: nobody is a non-member.
-  assert.equal(toSendOf(c, true, null, null, { on: false, count: null }).count, 994);
-  assert.deepEqual(charitySkippedOf(c, { on: false, count: null }), 0);
-  // On over a stored off: the live preview's non-members.
-  const off = { ...c, charityAudience: false, audienceCharitySkipped: 0 };
-  assert.equal(toSendOf(off).count, 994);
-  assert.equal(toSendOf(off, true, null, null, { on: true, count: 950 }).count, 44);
-  assert.deepEqual(charityMembersOf(off, { on: true, count: 950 }), { members: 50, total: 1000 });
-  // Fail closed shows as To send 0 (everybody a non-member), never negative.
-  assert.equal(toSendOf({ ...c, audienceCharitySkipped: 1000 }).count, 0);
-  assert.equal(toSendOf({ ...c, audienceCharitySkipped: 5000 }).count, 0);
+  // The whole list: nothing excluded.
+  assert.equal(toSendOf({ ...c, audienceKey: null, audienceExcluded: 0 }).count, 994);
+  assert.equal(audienceExcludedOf({ audienceExcluded: -3 }), 0);
+  // Fail closed shows as To send 0 (everybody excluded), never negative.
+  assert.equal(toSendOf({ ...c, audienceExcluded: 1000 }).count, 0);
+  assert.equal(toSendOf({ ...c, audienceExcluded: 5000 }).count, 0);
   // A server that predates the field: nothing subtracted.
   assert.deepEqual(toSendOf({ audience: 10, audienceSkipped: 3 }), { count: 7, skipped: 3, total: 10 });
-});
-
-test('charity audience: the row is labelled, folded on save and previewed from charity-audience', () => {
-  const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
-  assert.equal(en['campaigns.charityAudience'], 'Charity customers only');
-  assert.match(en['campaigns.charityAudienceCount'], /\{n\} of \{total\}/);
-  const view = readFileSync(new URL('./views/Campaign.vue', import.meta.url), 'utf8');
-  const at = view.indexOf('data-cy="btn-charity-audience"');
-  const row = view.slice(at, view.indexOf('</div>', at));
-  assert.match(row, /v-model="form\.charityAudience"/);
-  assert.match(row, /:disabled="!silentSkipEditable"/, 'the Unengaged 60d lock (draft or paused)');
-  assert.match(row, /data-cy="count-charity"/);
-  assert.match(view, /attribs = foldCharityAudience\(attribs, charityOn\)/);
-  assert.match(view, /getCampaignCharityAudience\(id\)/);
-  const api = readFileSync(new URL('./api/index.js', import.meta.url), 'utf8');
-  assert.match(api, /\/api\/campaigns\/\$\{id\}\/charity-audience/);
 });

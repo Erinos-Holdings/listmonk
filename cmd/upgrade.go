@@ -141,6 +141,8 @@ var migList = []migFunc{
 	{"v6.2.47", migrations.V6_2_47},
 	// Fork migration (erinos): charity audience -- charity_creators (one row per Komigo creator: slug and charity fields, newer as_of wins; written by PUT /api/charity/creators), idx_promo_purchases_creator, charity_applies (the one gate: regular, not evergreen, attribs.charity_audience the JSONB true) and charity_audience (the one definition of a charity-on creator's customer, read by the claim as reason charity and by get-campaign-lang-audience) (integrations CHARITY-AUDIENCE-SPEC) — see internal/migrations/v6.2.48.go.
 	{"v6.2.48", migrations.V6_2_48},
+	// Fork migration (erinos): audience select -- curated_creators (one row per Komigo creator identity: email hash, canceled_at; written by PUT /api/curated-creators, newer as_of wins), campaign_audience_key (the one gate: a regular non-evergreen campaign's override or stored attribs.audience) and audience_members (the one dispatch: charity -> charity_audience, minus active curated creators); converts attribs.charity_audience true to audience "charity", removes charity_audience, renames skip reason charity to audience (integrations AUDIENCE-SELECT-SPEC) — see internal/migrations/v6.2.49.go.
+	{"v6.2.49", migrations.V6_2_49},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

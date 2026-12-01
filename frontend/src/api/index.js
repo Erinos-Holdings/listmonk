@@ -606,15 +606,18 @@ export const getCampaignQuiet = async (id, noToast = false) => http.get(`/api/ca
 // Fork (60-day opens, integrations SIXTY-DAY-OPENS-SPEC D4) -- the switch's live preview,
 // {skipped, gmail, yahoo}: the audience members the toggle would skip with it on (stored value
 // ignored), Smart Sending skips excluded. Quiet: no overlay, no toast (the box keeps its count).
-export const getCampaignSilentAudience = async (id) => http.get(`/api/campaigns/${id}/silent-audience`, {
-  camelCase: false, disableToast: true,
+// Audience select (integrations AUDIENCE-SELECT-SPEC D4) -- `params` carries the form's audience /
+// language overrides ({audience, lang}) while they differ from the save; {} = the stored values.
+export const getCampaignSilentAudience = async (id, params) => http.get(`/api/campaigns/${id}/silent-audience`, {
+  params: params || {}, camelCase: false, disableToast: true,
 });
 
-// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- the toggle row's live "N of M",
-// {members, total}: the audience and its charity members with the toggle treated as on (stored value
-// ignored). Quiet: no overlay, no toast.
-export const getCampaignCharityAudience = async (id) => http.get(`/api/campaigns/${id}/charity-audience`, {
-  camelCase: false, disableToast: true,
+// Fork (audience select, integrations AUDIENCE-SELECT-SPEC D4) -- the Send display's figures for the
+// form's audience and language ({audience, lang}, each optional): {total, no_lang, audience_key,
+// audience_excluded, skipped, smart_skipped, purchased_skipped, silent_skipped, to_send}. Quiet, raw
+// keys.
+export const getCampaignAudiencePreview = async (id, params) => http.get(`/api/campaigns/${id}/audience-preview`, {
+  params: params || {}, camelCase: false, disableToast: true,
 });
 
 // Fork (promo series, integrations PROMO-SERIES-SPEC D5) -- the Promo series group's live preview,

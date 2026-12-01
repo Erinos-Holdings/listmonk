@@ -138,11 +138,12 @@ ORDER BY %order% OFFSET $7 LIMIT (CASE WHEN $8 < 1 THEN NULL ELSE $8 END);
 --   journey) and a broadcast switched off -- so the Campaign Analytics Skipped figure is the Matrix's.
 --   skipped_lookback / skipped_lookahead / skipped_silent (integrations SIXTY-DAY-OPENS-SPEC D5) are
 --   the matrix's reason counts, by the same NULL-reason column test.
---   (integrations CHARITY-AUDIENCE-SPEC D4) a DISPLAY reader -- skipped excludes reason charity (never
---   a recipient, not a skip), so the reason counts still sum to it.
+--   (integrations AUDIENCE-SELECT-SPEC D3, was CHARITY-AUDIENCE-SPEC D4) a DISPLAY reader -- skipped
+--   excludes reason audience (outside the campaign's audience -- never a recipient, not a skip), so the
+--   reason counts still sum to it.
 SELECT c.id, c.name, c.status, c.evergreen, c.started_at, c.created_at, c.sent,
     CASE WHEN NOT c.evergreen THEN (SELECT COUNT(*) FROM campaign_smart_skips sk WHERE sk.campaign_id = c.id
-        AND sk.reason IS DISTINCT FROM 'charity') END AS skipped,
+        AND sk.reason IS DISTINCT FROM 'audience') END AS skipped,
     CASE WHEN NOT c.evergreen THEN (SELECT COUNT(*) FROM campaign_smart_skips sk WHERE sk.campaign_id = c.id
         AND COALESCE(sk.reason, CASE WHEN sk.due_list_id IS NOT NULL THEN 'lookahead' ELSE 'lookback' END) = 'lookback') END AS skipped_lookback,
     CASE WHEN NOT c.evergreen THEN (SELECT COUNT(*) FROM campaign_smart_skips sk WHERE sk.campaign_id = c.id
@@ -272,11 +273,12 @@ bounces AS (
 ),
 -- Fork (smart sending, integrations SMART-SENDING-SPEC D5) -- skipped = the recipients the campaign's
 -- claim recorded as Smart Sending skips (campaign_smart_skips rows); 0 when none.
--- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D4) -- a DISPLAY reader. A charity row
--- (not in the charity audience -- never a recipient) is not a skip and is not counted.
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D3, was CHARITY-AUDIENCE-SPEC D4) -- a
+-- DISPLAY reader. An audience row (outside the campaign's audience -- never a recipient) is not a skip
+-- and is not counted.
 skips AS (
     SELECT campaign_id, COUNT(*) AS num FROM campaign_smart_skips
-    WHERE campaign_id = ANY($1) AND reason IS DISTINCT FROM 'charity'
+    WHERE campaign_id = ANY($1) AND reason IS DISTINCT FROM 'audience'
     GROUP BY campaign_id
 )
 SELECT id as campaign_id,
@@ -430,38 +432,43 @@ promo AS MATERIALIZED (
     CROSS JOIN LATERAL promo_purchasers(camps.id, promo_campaign_tags(camps.id)) x
     WHERE NOT camps.evergreen
 ),
--- Fork (charity audience, integrations listmonk/CHARITY-AUDIENCE-SPEC D1/D3) -- the claimed broadcasts
--- the ONE gate admits (charity_applies), the charity audience of each (charity_audience, the ONE
--- definition -- computed only for a gated campaign, so a toggle-off claim scans nothing), and the
--- audience members NOT in it (charityOut), who are recorded with reason charity below.
+-- Fork (audience select, integrations listmonk/AUDIENCE-SELECT-SPEC D2/D3; was the charity audience,
+-- CHARITY-AUDIENCE-SPEC D1/D3) -- the claimed broadcasts the ONE gate gives an audience
+-- (campaign_audience_key, NULL = the whole list), the members of each (audience_members, the ONE
+-- dispatch -- computed only for a campaign with an audience, so a whole-list claim scans nothing), and
+-- the claim's audience rows NOT among them (audOut), who are recorded with reason audience below. An
+-- unknown stored key -- the dispatch returns nobody, everyone is an audience row (fail closed).
 -- MATERIALIZED for the held CTE's reason.
-charityOn AS MATERIALIZED (
-    SELECT camps.id AS campaign_id FROM camps
-    WHERE NOT camps.evergreen AND charity_applies(camps.id, FALSE)
+audOn AS MATERIALIZED (
+    SELECT g.campaign_id, g.audience_key FROM (
+        SELECT camps.id AS campaign_id, campaign_audience_key(camps.id) AS audience_key FROM camps
+        WHERE NOT camps.evergreen
+    ) g
+    WHERE g.audience_key IS NOT NULL
 ),
-charityIn AS MATERIALIZED (
-    SELECT co.campaign_id, x.subscriber_id
-    FROM charityOn co
-    CROSS JOIN LATERAL charity_audience(co.campaign_id) x
+audIn AS MATERIALIZED (
+    SELECT ao.campaign_id, x.subscriber_id
+    FROM audOn ao
+    CROSS JOIN LATERAL audience_members(ao.campaign_id, ao.audience_key) x
 ),
-charityOut AS MATERIALIZED (
+audOut AS MATERIALIZED (
     SELECT a.campaign_id, a.subscriber_id
     FROM aud a
-    JOIN charityOn co ON (co.campaign_id = a.campaign_id)
-    WHERE NOT EXISTS (SELECT 1 FROM charityIn ci WHERE ci.campaign_id = a.campaign_id AND ci.subscriber_id = a.subscriber_id)
+    JOIN audOn ao ON (ao.campaign_id = a.campaign_id)
+    WHERE NOT EXISTS (SELECT 1 FROM audIn ai WHERE ai.campaign_id = a.campaign_id AND ai.subscriber_id = a.subscriber_id)
 ),
--- Charity audience (D3) -- a charity row FIRST, for every audience member not in the charity audience;
--- every later branch is written only for charity members (NOT EXISTS charityOut), so a non-member gets
+-- Audience (D3) -- an audience row FIRST, for every claim audience member outside the campaign's
+-- audience; every later branch is written only for members (NOT EXISTS audOut), so an outsider gets
 -- exactly one row. Then the Smart Sending rows, unchanged, with their reason (lookahead when the due
 -- pair is set, else lookback); then a purchased row ONLY for an audience member with no Smart Sending
--- row in this claim; then a silent row ONLY for one with neither (precedence -- charity, Smart Sending,
+-- row in this claim; then a silent row ONLY for one with neither (precedence -- audience, Smart Sending,
 -- purchased, silent; neither promo nor the toggle ever changes a Smart Sending row or count). Same
 -- checkpoint bound.
 skips AS (
     SELECT a.campaign_id, a.subscriber_id, NULL::INT AS journey_campaign_id,
         NULL::TIMESTAMP WITH TIME ZONE AS journey_sent_at, NULL::INT AS due_list_id,
-        NULL::TIMESTAMP WITH TIME ZONE AS due_at, 'charity'::TEXT AS reason
-    FROM charityOut a
+        NULL::TIMESTAMP WITH TIME ZONE AS due_at, 'audience'::TEXT AS reason
+    FROM audOut a
     JOIN camps ON (camps.id = a.campaign_id)
     WHERE a.subscriber_id > camps.last_subscriber_id
     UNION ALL
@@ -472,7 +479,7 @@ skips AS (
     JOIN camps ON (camps.id = a.campaign_id)
     JOIN jsends js ON (js.campaign_id = a.campaign_id AND js.subscriber_id = a.subscriber_id)
     WHERE a.subscriber_id > camps.last_subscriber_id
-        AND NOT EXISTS (SELECT 1 FROM charityOut co WHERE co.campaign_id = a.campaign_id AND co.subscriber_id = a.subscriber_id)
+        AND NOT EXISTS (SELECT 1 FROM audOut co WHERE co.campaign_id = a.campaign_id AND co.subscriber_id = a.subscriber_id)
     UNION ALL
     SELECT a.campaign_id, a.subscriber_id, NULL::INT, NULL::TIMESTAMP WITH TIME ZONE,
         NULL::INT, NULL::TIMESTAMP WITH TIME ZONE, 'purchased'
@@ -480,7 +487,7 @@ skips AS (
     JOIN camps ON (camps.id = a.campaign_id)
     JOIN promo pr ON (pr.campaign_id = a.campaign_id AND pr.subscriber_id = a.subscriber_id)
     WHERE a.subscriber_id > camps.last_subscriber_id
-        AND NOT EXISTS (SELECT 1 FROM charityOut co WHERE co.campaign_id = a.campaign_id AND co.subscriber_id = a.subscriber_id)
+        AND NOT EXISTS (SELECT 1 FROM audOut co WHERE co.campaign_id = a.campaign_id AND co.subscriber_id = a.subscriber_id)
         AND NOT EXISTS (SELECT 1 FROM jsends js WHERE js.campaign_id = a.campaign_id AND js.subscriber_id = a.subscriber_id)
     UNION ALL
     SELECT a.campaign_id, a.subscriber_id, NULL::INT, NULL::TIMESTAMP WITH TIME ZONE,
@@ -489,7 +496,7 @@ skips AS (
     JOIN camps ON (camps.id = a.campaign_id)
     JOIN silent si ON (si.campaign_id = a.campaign_id AND si.subscriber_id = a.subscriber_id)
     WHERE a.subscriber_id > camps.last_subscriber_id
-        AND NOT EXISTS (SELECT 1 FROM charityOut co WHERE co.campaign_id = a.campaign_id AND co.subscriber_id = a.subscriber_id)
+        AND NOT EXISTS (SELECT 1 FROM audOut co WHERE co.campaign_id = a.campaign_id AND co.subscriber_id = a.subscriber_id)
         AND NOT EXISTS (SELECT 1 FROM jsends js WHERE js.campaign_id = a.campaign_id AND js.subscriber_id = a.subscriber_id)
         AND NOT EXISTS (SELECT 1 FROM promo pr WHERE pr.campaign_id = a.campaign_id AND pr.subscriber_id = a.subscriber_id)
 ),
@@ -795,11 +802,11 @@ grecip AS (
                   WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'
                   ELSE m.sl_status != 'unsubscribed' END)
         AND (c.attribs->>'lang' IS NULL OR m.lang2 = c.attribs->>'lang')
-        -- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D4, Stage 4 R1) -- a DELIVERY
-        -- reader, so a member the claim recorded with reason charity (never sent) is no recipient.
-        -- Only charity -- the existing Smart Sending behaviour is unchanged.
+        -- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D3; CHARITY-AUDIENCE-SPEC D4, Stage 4
+        -- R1) -- a DELIVERY reader, so a member the claim recorded with reason audience (never sent) is
+        -- no recipient. Only audience -- the existing Smart Sending behaviour is unchanged.
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
-            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id AND sk.reason = 'charity')
+            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id AND sk.reason = 'audience')
 ),
 gcnt AS (
     SELECT r.campaign_id,
@@ -869,12 +876,12 @@ aud AS (
     -- Fork (hold scope, integrations HOLD-SCOPE-SPEC D1) -- the claim's brand-hold rule, so no
     -- recipient row is written for someone the claim never sends to.
     WHERE NOT EXISTS (SELECT 1 FROM brand_hold_rows($1::INT) bh WHERE bh.list_id = sl.list_id AND bh.subscriber_id = sl.subscriber_id)
-        -- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D4) -- a DELIVERY reader, so no recipient
-        -- row for a member the claim recorded with reason charity (never sent). Only charity -- Shop
-        -- Link Rate's existing Smart Sending behaviour is unchanged. The snapshot runs after the
-        -- claim's statement has committed, so its rows are visible here.
+        -- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D3; CHARITY-AUDIENCE-SPEC D4) -- a
+        -- DELIVERY reader, so no recipient row for a member the claim recorded with reason audience
+        -- (never sent). Only audience -- Shop Link Rate's existing Smart Sending behaviour is unchanged.
+        -- The snapshot runs after the claim's statement has committed, so its rows are visible here.
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips k
-            WHERE k.campaign_id = $1::INT AND k.subscriber_id = sl.subscriber_id AND k.reason = 'charity')
+            WHERE k.campaign_id = $1::INT AND k.subscriber_id = sl.subscriber_id AND k.reason = 'audience')
 ),
 r AS (
     INSERT INTO campaign_shop_link_recipients (campaign_id, subscriber_id, brand, kind)
@@ -1248,9 +1255,9 @@ skp AS (
         COUNT(*) FILTER (WHERE sk.reason = 'purchased') AS purchased
     FROM campaign_smart_skips sk
     WHERE sk.campaign_id IN (SELECT id FROM camps WHERE NOT evergreen)
-        -- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D4) -- a DISPLAY reader. A charity
-        -- row is never a recipient and not a skip.
-        AND sk.reason IS DISTINCT FROM 'charity'
+        -- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D3; CHARITY-AUDIENCE-SPEC D4) -- a
+        -- DISPLAY reader. An audience row is never a recipient and not a skip.
+        AND sk.reason IS DISTINCT FROM 'audience'
     GROUP BY sk.campaign_id
 ),
 convdoc AS (
@@ -1465,8 +1472,13 @@ SELECT COUNT(DISTINCT sl.subscriber_id)::INT
 -- them carry NO language (subscriber_lang = 'none', the rows an English send reaches by
 -- COALESCE-EN); it is zero for a non-English campaign by construction, and the UI splits
 -- the EN+ count as "n en + m no language" with it, as the Lists grid does.
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D4) -- the form's state as overrides, $2 the
+-- audience key (NULL = the stored attribs.audience, '' = the whole list) and $3 the language (NULL =
+-- the stored attribs.lang), so the Send display follows the form before a save (the audience-preview
+-- endpoint); the served campaign JSON passes NULL, NULL. Every predicate that read the stored language
+-- reads camp.lang, which carries the override.
 WITH camp AS (
-    SELECT id, type, attribs->>'lang' AS lang FROM campaigns WHERE id = $1
+    SELECT id, type, COALESCE($3::TEXT, attribs->>'lang') AS lang FROM campaigns WHERE id = $1
 ),
 campLists AS (
     SELECT lists.id AS list_id, optin FROM lists
@@ -1495,30 +1507,31 @@ silent AS MATERIALIZED (
 promo AS MATERIALIZED (
     SELECT subscriber_id FROM promo_purchasers($1, promo_campaign_tags($1))
 ),
--- Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- charity_skipped is the audience
--- members NOT in charity_audience (the ONE definition), counted only while charity_applies (the ONE
--- gate; $2 is its preview flag -- the editor's "N of M" before the toggle is saved). The gate is an
--- uncorrelated one-time filter, so an untoggled campaign scans nothing. FIRST in precedence, as in
--- the claim -- the three skip counts above exclude charity non-members. total and no_lang stay the raw
--- audience; the served To send subtracts charity_skipped beside the skip total.
-cgate AS (
-    SELECT charity_applies($1, $2::BOOLEAN) AS applies
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D2/D4; was CHARITY-AUDIENCE-SPEC D2) --
+-- audience_excluded is the audience members NOT in audience_members (the ONE dispatch) for the key the
+-- ONE gate returns (campaign_audience_key, with $2 the override). A NULL key (the whole list) is an
+-- uncorrelated one-time filter, so a whole-list campaign scans nothing. FIRST in precedence, as in the
+-- claim -- the three skip counts exclude the excluded. total and no_lang stay the raw audience; the
+-- served To send subtracts audience_excluded beside the skip total. audience_key is the gate's answer.
+agate AS (
+    SELECT campaign_audience_key($1, $2::TEXT) AS audience_key
 ),
-charity AS MATERIALIZED (
-    SELECT x.subscriber_id FROM charity_audience($1) x WHERE charity_applies($1, $2::BOOLEAN)
+amem AS MATERIALIZED (
+    SELECT x.subscriber_id FROM audience_members($1, (SELECT ag.audience_key FROM agate ag)) x
 )
 SELECT COUNT(DISTINCT sl.subscriber_id) AS total,
        COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE subscriber_lang(s.attribs) = 'none') AS no_lang,
-       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE (cg.applies AND ch.subscriber_id IS NULL) IS NOT TRUE
+       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE (ag.audience_key IS NOT NULL AND am.subscriber_id IS NULL) IS NOT TRUE
            AND j.subscriber_id IS NOT NULL) AS skipped,
-       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE (cg.applies AND ch.subscriber_id IS NULL) IS NOT TRUE
+       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE (ag.audience_key IS NOT NULL AND am.subscriber_id IS NULL) IS NOT TRUE
            AND j.subscriber_id IS NULL AND pr.subscriber_id IS NOT NULL) AS purchased_skipped,
-       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE (cg.applies AND ch.subscriber_id IS NULL) IS NOT TRUE
+       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE (ag.audience_key IS NOT NULL AND am.subscriber_id IS NULL) IS NOT TRUE
            AND j.subscriber_id IS NULL AND pr.subscriber_id IS NULL AND si.subscriber_id IS NOT NULL) AS silent_skipped,
-       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE cg.applies AND ch.subscriber_id IS NULL) AS charity_skipped,
+       COUNT(DISTINCT sl.subscriber_id) FILTER (WHERE ag.audience_key IS NOT NULL AND am.subscriber_id IS NULL) AS audience_excluded,
+       (SELECT ag2.audience_key FROM agate ag2) AS audience_key,
        (CASE WHEN CARDINALITY(promo_campaign_tags($1)) > 0 THEN promo_feed_stale() ELSE FALSE END) AS promo_stale
     FROM camp
-    CROSS JOIN cgate cg
+    CROSS JOIN agate ag
     JOIN campLists cl ON TRUE
     JOIN subscriber_lists sl ON sl.list_id = cl.list_id
         AND (
@@ -1533,7 +1546,7 @@ SELECT COUNT(DISTINCT sl.subscriber_id) AS total,
     LEFT JOIN jsends j ON (j.subscriber_id = sl.subscriber_id)
     LEFT JOIN silent si ON (si.subscriber_id = sl.subscriber_id)
     LEFT JOIN promo pr ON (pr.subscriber_id = sl.subscriber_id)
-    LEFT JOIN charity ch ON (ch.subscriber_id = sl.subscriber_id)
+    LEFT JOIN amem am ON (am.subscriber_id = sl.subscriber_id)
     -- Fork (hold scope, integrations HOLD-SCOPE-SPEC D1) -- the claim's brand-hold rule.
     WHERE NOT EXISTS (SELECT 1 FROM brand_hold_rows($1) bh WHERE bh.list_id = sl.list_id AND bh.subscriber_id = sl.subscriber_id);
 
@@ -1544,8 +1557,12 @@ SELECT COUNT(DISTINCT sl.subscriber_id) AS total,
 -- Smart Sending skips, in all and by provider. Read-only. Promo series (integrations
 -- PROMO-SERIES-SPEC D5) -- the purchasers under the STORED promo fields are excluded the same way
 -- (the claim's precedence -- purchased before silent).
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D4) -- the form's overrides, as in
+-- get-campaign-lang-audience -- $2 the audience key (NULL = stored, '' = the whole list), $3 the language
+-- (NULL = stored). The count is intersected with the overridden audience exactly as the claim would
+-- (audience first) -- a member outside it is never a silent skip here.
 WITH camp AS (
-    SELECT id, type, attribs->>'lang' AS lang FROM campaigns WHERE id = $1
+    SELECT id, type, COALESCE($3::TEXT, attribs->>'lang') AS lang FROM campaigns WHERE id = $1
 ),
 campLists AS (
     SELECT lists.id AS list_id, optin FROM lists
@@ -1560,6 +1577,12 @@ silent AS MATERIALIZED (
 ),
 promo AS MATERIALIZED (
     SELECT subscriber_id FROM promo_purchasers($1, promo_campaign_tags($1))
+),
+agate AS (
+    SELECT campaign_audience_key($1, $2::TEXT) AS audience_key
+),
+amem AS MATERIALIZED (
+    SELECT x.subscriber_id FROM audience_members($1, (SELECT ag.audience_key FROM agate ag)) x
 ),
 aud AS (
     SELECT DISTINCT si.subscriber_id, si.provider
@@ -1578,6 +1601,8 @@ aud AS (
     JOIN silent si ON (si.subscriber_id = sl.subscriber_id)
     WHERE NOT EXISTS (SELECT 1 FROM jsends j WHERE j.subscriber_id = sl.subscriber_id)
         AND NOT EXISTS (SELECT 1 FROM promo pr WHERE pr.subscriber_id = sl.subscriber_id)
+        AND ((SELECT ag.audience_key FROM agate ag) IS NULL
+            OR EXISTS (SELECT 1 FROM amem am WHERE am.subscriber_id = sl.subscriber_id))
         AND NOT EXISTS (SELECT 1 FROM brand_hold_rows($1) bh WHERE bh.list_id = sl.list_id AND bh.subscriber_id = sl.subscriber_id)
 )
 SELECT COUNT(*) AS skipped,
@@ -1596,8 +1621,11 @@ FROM aud;
 --   skipped = audience members (get-campaign-lang-audience's join and brand-hold rule) who would be
 --     recorded purchased -- promo_purchasers under the given values, not Smart Sending skips.
 --   stale = promo_feed_stale(); last_received_at = the newest feed write. Read-only, counts only.
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D4) -- $5 the audience key (NULL = stored,
+-- '' = the whole list) and $6 the language (NULL = stored), the form's overrides; skipped is
+-- intersected with the overridden audience exactly as the claim would (audience first).
 WITH c AS (
-    SELECT id, type::TEXT AS type, evergreen, attribs->>'lang' AS lang,
+    SELECT id, type::TEXT AS type, evergreen, COALESCE($6::TEXT, attribs->>'lang') AS lang,
         COALESCE($2::JSONB, attribs->'promo_code') AS code,
         COALESCE($3::JSONB, attribs->'promo_step') AS step,
         COALESCE($4::JSONB, attribs->'promo_tags') AS tags
@@ -1615,6 +1643,12 @@ promo AS MATERIALIZED (
     SELECT x.subscriber_id FROM c
     CROSS JOIN LATERAL promo_purchasers($1, promo_applicable_tags(c.type, c.evergreen, c.code, c.step, c.tags)) x
 ),
+agate AS (
+    SELECT campaign_audience_key($1, $5::TEXT) AS audience_key
+),
+amem AS MATERIALIZED (
+    SELECT x.subscriber_id FROM audience_members($1, (SELECT ag.audience_key FROM agate ag)) x
+),
 aud AS (
     SELECT DISTINCT sl.subscriber_id
     FROM c
@@ -1631,6 +1665,8 @@ aud AS (
         AND (c.lang IS NULL OR COALESCE(NULLIF(LOWER(LEFT(s.attribs->>'lang', 2)), ''), 'en') = c.lang)
     JOIN promo pr ON (pr.subscriber_id = sl.subscriber_id)
     WHERE NOT EXISTS (SELECT 1 FROM jsends j WHERE j.subscriber_id = sl.subscriber_id)
+        AND ((SELECT ag.audience_key FROM agate ag) IS NULL
+            OR EXISTS (SELECT 1 FROM amem am WHERE am.subscriber_id = sl.subscriber_id))
         AND NOT EXISTS (SELECT 1 FROM brand_hold_rows($1) bh WHERE bh.list_id = sl.list_id AND bh.subscriber_id = sl.subscriber_id)
 )
 SELECT
@@ -1703,6 +1739,55 @@ FROM charity_creators;
 -- gate read and the backfill's canary read-back).
 SELECT creator_id, slug, charity_id, donation_type, branding_name, tier, as_of, received_at
 FROM charity_creators WHERE creator_id = $1;
+
+-- name: get-charity-creators-page
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D9/D10) -- keyset paging of every row for the
+-- integrations CreatorMirrorReconcile -- the rows with creator_id > $1 ('' = from the start), ordered by
+-- creator_id (the primary key), at most $2.
+SELECT creator_id, slug, charity_id, donation_type, branding_name, tier, as_of, received_at
+FROM charity_creators WHERE creator_id > $1 ORDER BY creator_id LIMIT $2;
+
+-- name: upsert-curated-creators
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D9) -- the curated-creator registry write,
+-- one statement. $1..$4 are parallel arrays (creator id, email hash, canceled_at (NULL = active),
+-- as_of), validated and de-duplicated by creator id (newest as_of kept) in Go. Newer wins -- a row
+-- replaces the stored row only when its as_of >= the stored as_of (equal rewrites). Returns the rows NOT
+-- written (kept) with the STORED as_of and canceled_at. Never deletes.
+WITH x AS (
+    SELECT * FROM UNNEST($1::TEXT[], $2::TEXT[], $3::TIMESTAMP WITH TIME ZONE[],
+        $4::TIMESTAMP WITH TIME ZONE[]) AS x(creator_id, email_hash, canceled_at, as_of)
+),
+w AS (
+    INSERT INTO curated_creators AS cc (creator_id, email_hash, canceled_at, as_of, received_at)
+    SELECT x.creator_id, x.email_hash, x.canceled_at, x.as_of, NOW() FROM x
+    ON CONFLICT (creator_id) DO UPDATE SET email_hash = EXCLUDED.email_hash,
+        canceled_at = EXCLUDED.canceled_at, as_of = EXCLUDED.as_of, received_at = NOW()
+    WHERE EXCLUDED.as_of >= cc.as_of
+    RETURNING cc.creator_id
+)
+SELECT x.creator_id, c.as_of, c.canceled_at
+FROM x
+JOIN curated_creators c ON (c.creator_id = x.creator_id)
+WHERE NOT EXISTS (SELECT 1 FROM w WHERE w.creator_id = x.creator_id)
+ORDER BY x.creator_id;
+
+-- name: get-curated-creators-summary
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D9) -- rows, active rows (canceled_at NULL)
+-- and the newest write.
+SELECT COUNT(*) AS "rows", COUNT(*) FILTER (WHERE canceled_at IS NULL) AS "active",
+    MAX(received_at) AS last_received_at
+FROM curated_creators;
+
+-- name: get-curated-creator
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D9) -- one creator identity's row.
+SELECT creator_id, email_hash, canceled_at, as_of, received_at
+FROM curated_creators WHERE creator_id = $1;
+
+-- name: get-curated-creators-page
+-- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D10) -- keyset paging of every row (creator_id
+-- > $1, '' = from the start), ordered by creator_id, at most $2.
+SELECT creator_id, email_hash, canceled_at, as_of, received_at
+FROM curated_creators WHERE creator_id > $1 ORDER BY creator_id LIMIT $2;
 
 -- name: get-evergreen-sent-split
 -- Fork (campaign-page audience box). Of the subscribers evergreen campaign $1 has SENT to

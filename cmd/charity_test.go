@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knadh/listmonk/internal/core"
 	"github.com/knadh/listmonk/models"
 )
 
@@ -24,11 +25,24 @@ func TestCharityRoutes(t *testing.T) {
 	for _, re := range []string{
 		`g\.PUT\("/api/charity/creators", pm\(a\.PutCharityCreators, "subscribers:manage"\)\)`,
 		`g\.GET\("/api/charity/creators", pm\(a\.GetCharityCreators, "subscribers:get_all"\)\)`,
-		`g\.GET\("/api/campaigns/:id/charity-audience", pm\(hasID\(a\.GetCampaignCharityAudience\), "campaigns:get_all", "campaigns:get"\)\)`,
+		// AUDIENCE-SELECT A14 -- the preview with the campaign GET's permissions; the registry routes.
+		`g\.GET\("/api/campaigns/:id/audience-preview", pm\(hasID\(a\.GetCampaignAudiencePreview\), "campaigns:get_all", "campaigns:get"\)\)`,
+		`g\.PUT\("/api/curated-creators", pm\(a\.PutCuratedCreators, "subscribers:manage"\)\)`,
+		`g\.GET\("/api/curated-creators", pm\(a\.GetCuratedCreators, "subscribers:get_all"\)\)`,
 	} {
 		if !regexp.MustCompile(re).Match(b) {
 			t.Fatalf("handlers.go does not register %s", re)
 		}
+	}
+	// AUDIENCE-SELECT A14 -- the charity-audience route is gone.
+	if strings.Contains(string(b), "charity-audience") || strings.Contains(string(b), "GetCampaignCharityAudience") {
+		t.Fatal("handlers.go still registers /api/campaigns/:id/charity-audience")
+	}
+	// The campaign GET's permissions, exactly (the preview must not be wider or narrower).
+	get := regexp.MustCompile(`g\.GET\("/api/campaigns/:id", pm\(hasID\(a\.GetCampaign\), ("[^)]*")\)\)`).FindSubmatch(b)
+	prev := regexp.MustCompile(`g\.GET\("/api/campaigns/:id/audience-preview", pm\(hasID\(a\.GetCampaignAudiencePreview\), ("[^)]*")\)\)`).FindSubmatch(b)
+	if get == nil || prev == nil || string(get[1]) != string(prev[1]) {
+		t.Fatalf("audience-preview permissions %q differ from the campaign GET's %q", prev, get)
 	}
 }
 
@@ -112,24 +126,107 @@ func TestValidatePromoPurchasesCreators(t *testing.T) {
 	}
 }
 
-func TestValidCharityAudience(t *testing.T) {
+// AUDIENCE-SELECT A7 -- attribs.audience is absent or a registry key; any other value is refused; the
+// retired charity_audience is refused whatever its value.
+func TestValidAudience(t *testing.T) {
 	for _, c := range []struct {
 		attribs models.JSON
-		ok, on  bool
+		ok      bool
+		key     string
 	}{
-		{models.JSON{}, true, false},
-		{models.JSON{"charity_audience": true}, true, true},
-		{models.JSON{"charity_audience": false}, true, false},
-		{models.JSON{"charity_audience": "true"}, false, false},
-		{models.JSON{"charity_audience": 1.0}, false, false},
-		{models.JSON{"charity_audience": nil}, false, false},
+		{models.JSON{}, true, ""},
+		{models.JSON{"audience": "charity"}, true, "charity"},
+		{models.JSON{"audience": ""}, false, ""},
+		{models.JSON{"audience": "Charity"}, false, "Charity"},
+		{models.JSON{"audience": "nope"}, false, "nope"},
+		{models.JSON{"audience": true}, false, ""},
+		{models.JSON{"audience": 1.0}, false, ""},
+		{models.JSON{"audience": nil}, false, ""},
+		{models.JSON{"audience": []any{"charity"}}, false, ""},
 	} {
-		if got := models.ValidCharityAudience(c.attribs); got != c.ok {
+		if got := models.ValidAudience(c.attribs); got != c.ok {
 			t.Errorf("%v: valid %v, want %v", c.attribs, got, c.ok)
 		}
 		cm := models.Campaign{Attribs: c.attribs}
-		if got := cm.CharityAudience(); got != c.on {
-			t.Errorf("%v: on %v, want %v", c.attribs, got, c.on)
+		if got := cm.AudienceKey(); got != c.key {
+			t.Errorf("%v: key %q, want %q", c.attribs, got, c.key)
 		}
+	}
+	for _, v := range []any{true, false, "true", nil} {
+		if !models.HasLegacyCharityAudience(models.JSON{"charity_audience": v}) {
+			t.Errorf("charity_audience %v not detected as the retired key", v)
+		}
+	}
+	if models.HasLegacyCharityAudience(models.JSON{"audience": "charity"}) {
+		t.Error("audience flagged as the retired key")
+	}
+	// Every registry row has a non-empty key and an i18n label key under campaigns.audience.
+	for _, a := range models.Audiences {
+		if a.Key == "" || !strings.HasPrefix(a.Label, "campaigns.audience.") {
+			t.Errorf("registry row %+v", a)
+		}
+	}
+}
+
+// A7 -- the preview's overrides: audience absent / '' / a registry key; lang absent / a CampaignLangs
+// code; anything else refused.
+func TestAudiencePreviewParams(t *testing.T) {
+	str := func(p *string) string {
+		if p == nil {
+			return "<nil>"
+		}
+		return *p
+	}
+	for _, c := range []struct {
+		q         map[string][]string
+		aud, lang string
+		bad       bool
+	}{
+		{map[string][]string{}, "<nil>", "<nil>", false},
+		{map[string][]string{"audience": {""}}, "", "<nil>", false},
+		{map[string][]string{"audience": {"charity"}, "lang": {"fr"}}, "charity", "fr", false},
+		{map[string][]string{"lang": {"en"}}, "<nil>", "en", false},
+		{map[string][]string{"audience": {"nope"}}, "", "", true},
+		{map[string][]string{"audience": {"Charity"}}, "", "", true},
+		{map[string][]string{"lang": {""}}, "", "", true},
+		{map[string][]string{"lang": {"pt"}}, "", "", true},
+		{map[string][]string{"lang": {"EN"}}, "", "", true},
+	} {
+		aud, lang, err := audiencePreviewParams(c.q)
+		if (err != nil) != c.bad {
+			t.Errorf("%v: err %v, want bad=%v", c.q, err, c.bad)
+			continue
+		}
+		if !c.bad && (str(aud) != c.aud || str(lang) != c.lang) {
+			t.Errorf("%v: %s/%s, want %s/%s", c.q, str(aud), str(lang), c.aud, c.lang)
+		}
+	}
+}
+
+// A13 -- the Start toast fires when To send is 0 BECAUSE of the audience: some of the list's audience
+// excluded and nobody left; never for a whole-list campaign or one with recipients left.
+func TestAudienceEmptyWarning(t *testing.T) {
+	for _, c := range []struct {
+		a    core.LangAudience
+		want bool
+	}{
+		{core.LangAudience{Total: 5, AudienceExcluded: 5}, true},
+		{core.LangAudience{Total: 5, AudienceExcluded: 3, Skipped: 2}, true},
+		{core.LangAudience{Total: 5, AudienceExcluded: 3}, false},
+		{core.LangAudience{Total: 0}, false},
+		{core.LangAudience{Total: 5, Skipped: 5}, false},
+	} {
+		if got := audienceEmptyWarning(c.a); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.a, got, c.want)
+		}
+	}
+	// The status handler emits it under the renamed key, and the old key is gone.
+	b, err := os.ReadFile("campaigns.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `audienceEmptyWarning(aud)`) || !strings.Contains(string(b), `"campaigns.warnAudienceEmpty"`) ||
+		strings.Contains(string(b), "warnCharityAudienceEmpty") {
+		t.Fatal("UpdateCampaignStatus does not emit campaigns.warnAudienceEmpty through audienceEmptyWarning")
 	}
 }

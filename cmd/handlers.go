@@ -253,12 +253,18 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.PUT("/api/promo/purchases", pm(a.PutPromoPurchases, "subscribers:manage"))
 		g.GET("/api/promo/purchases", pm(a.GetPromoPurchases, "subscribers:get_all"))
 		g.GET("/api/campaigns/:id/promo-audience", pm(hasID(a.GetCampaignPromoAudience), "campaigns:manage_all", "campaigns:manage"))
-		// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2/D5, charity.go) -- the charity feed
-		// (the Site-Config leg's listmonk_sync writes; the GET is the summary / one creator's row) and the
-		// toggle row's live "N of M" (read-only, the campaign GET's permissions).
+		// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D5, charity.go) -- the charity feed
+		// (the Site-Config leg's listmonk_sync writes; the GET is the summary / one creator's row / a
+		// keyset page for CreatorMirrorReconcile, AUDIENCE-SELECT-SPEC D10).
 		g.PUT("/api/charity/creators", pm(a.PutCharityCreators, "subscribers:manage"))
 		g.GET("/api/charity/creators", pm(a.GetCharityCreators, "subscribers:get_all"))
-		g.GET("/api/campaigns/:id/charity-audience", pm(hasID(a.GetCampaignCharityAudience), "campaigns:get_all", "campaigns:get"))
+		// Fork (audience select, integrations AUDIENCE-SELECT-SPEC D4/D9, audience.go) -- the Send
+		// display's figures for the form's audience and language (read-only, the campaign GET's
+		// permissions) and the curated-creator registry (the Creator leg's and the reconciler's
+		// listmonk_sync writes; the GET is the summary / one row / a keyset page).
+		g.GET("/api/campaigns/:id/audience-preview", pm(hasID(a.GetCampaignAudiencePreview), "campaigns:get_all", "campaigns:get"))
+		g.PUT("/api/curated-creators", pm(a.PutCuratedCreators, "subscribers:manage"))
+		g.GET("/api/curated-creators", pm(a.GetCuratedCreators, "subscribers:get_all"))
 		// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D2/D6/D9/D10, sms.go) -- the short-link
 		// proxy to the ShortlinksProd admin API and the SMS promo code report and marking. One
 		// permission for every route: sms:manage (not campaigns:get_analytics, not campaigns:manage).

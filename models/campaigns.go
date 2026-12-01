@@ -135,10 +135,13 @@ type Campaign struct {
 	// Never stored: the attrib is the one record.
 	SilentSkipOn bool `db:"-" json:"silent_skip"`
 
-	// CharityAudienceOn (fork, charity audience, integrations CHARITY-AUDIENCE-SPEC D2) is the effective
-	// value of attribs.charity_audience (CharityAudience) wherever the campaign JSON is served
-	// (core.FillAudience). Never stored: the attrib is the one record.
-	CharityAudienceOn bool `db:"-" json:"charity_audience"`
+	// AudienceKeyOut (fork, audience select, integrations AUDIENCE-SELECT-SPEC D1) is the effective
+	// audience key wherever the campaign JSON is served (core.FillAudience): the gate
+	// campaign_audience_key's answer when the live count ran (draft / scheduled broadcasts), else the
+	// stored attribs.audience on a regular non-evergreen campaign (prepareAudience). Null = the whole
+	// list. Never stored: the attrib is the one record. Deliberately not named `audience` -- that
+	// top-level field is the live count.
+	AudienceKeyOut null.String `db:"-" json:"audience_key"`
 
 	// Fork (promo series, integrations PROMO-SERIES-SPEC D1) -- the three promo fields' served values
 	// (core.FillAudience, models/promo.go): Code "" when absent, Step null when absent, Purchase tags
@@ -202,11 +205,11 @@ type CampaignMeta struct {
 	// step 2/3 with tags and the feed is current); AudienceSkipped is the TOTAL (Smart Sending +
 	// purchased + silent). Null exactly when Audience is.
 	AudiencePurchasedSkipped null.Int `db:"-" json:"audience_purchased_skipped"`
-	// AudienceCharitySkipped (fork, charity audience, integrations CHARITY-AUDIENCE-SPEC D2) is how many
-	// of Audience are NOT in the charity audience while the STORED toggle applies (0 otherwise). It is
-	// not a skip (D4): AudienceSkipped never includes it, and the served To send is Audience -
-	// AudienceCharitySkipped - AudienceSkipped. Null exactly when Audience is.
-	AudienceCharitySkipped null.Int `db:"-" json:"audience_charity_skipped"`
+	// AudienceExcluded (fork, audience select, integrations AUDIENCE-SELECT-SPEC D1/D3) is how many of
+	// Audience are NOT members of the campaign's effective audience (audience_members; 0 for the whole
+	// list). It is not a skip: AudienceSkipped never includes it, and the served To send is Audience -
+	// AudienceExcluded - AudienceSkipped. Null exactly when Audience is.
+	AudienceExcluded null.Int `db:"-" json:"audience_excluded"`
 	// AudiencePending (fork, integrations LIST-AUDIENCE-SPEED-SPEC D2) is true on a list row that
 	// would carry the audience fields above when the list was read with no_audience=true: the count
 	// was skipped and the page reads it from GET /api/campaigns/:id. Omitted when false, so the
@@ -649,30 +652,6 @@ func (c *Campaign) SilentSkip() bool {
 // boolean -- the API refuses any other value (the SQL treats any other value as off, never raising).
 func ValidSilentSkip(attribs JSON) bool {
 	v, present := attribs[SilentSkipAttrib]
-	if !present {
-		return true
-	}
-	_, ok := v.(bool)
-	return ok
-}
-
-// CharityAudienceAttrib (fork, charity audience, integrations CHARITY-AUDIENCE-SPEC D2) is the
-// campaign attribs key that narrows one broadcast to the customers of charity-on creators: absent or
-// false = off, the JSONB true = on. Whether it applies is the SQL gate charity_applies (schema.sql);
-// who is in the audience is charity_audience -- Go re-implements neither.
-const CharityAudienceAttrib = "charity_audience"
-
-// CharityAudience reports whether the toggle is on as far as the attribs go (exactly the boolean
-// true, the only value charity_applies reads as on).
-func (c *Campaign) CharityAudience() bool {
-	v, ok := c.Attribs[CharityAudienceAttrib].(bool)
-	return ok && v
-}
-
-// ValidCharityAudience (D2) reports whether attribs.charity_audience is absent or a boolean -- the
-// API refuses any other value (the SQL reads anything but the JSONB true as off, never raising).
-func ValidCharityAudience(attribs JSON) bool {
-	v, present := attribs[CharityAudienceAttrib]
 	if !present {
 		return true
 	}

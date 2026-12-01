@@ -10,7 +10,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/core"
 	"github.com/labstack/echo/v4"
 )
@@ -26,10 +25,8 @@ import (
 //       written. Two rows for one creator_id keep the newest as_of. Newer wins against the stored row.
 //       {written, kept: [{creator_id, as_of, charity_id}]} (kept = not written, stored as_of newer).
 //   GET /api/charity/creators  subscribers:get_all -- {rows, on, last_received_at}; ?creator_id=<id>
-//       that creator's row (null when none).
-//   GET /api/campaigns/:id/charity-audience  campaigns:get_all / campaigns:get plus the campaign's list
-//       permission -- {members, total}: the audience and its charity members with the toggle treated
-//       as on (the editor's "N of M" before a save).
+//       that creator's row (null when none); ?after=<id>&limit=<n> a keyset page (AUDIENCE-SELECT-SPEC
+//       D10). The campaign page's count moved to GET /api/campaigns/:id/audience-preview (audience.go).
 
 const (
 	charityMaxRows        = 1000
@@ -151,38 +148,37 @@ func (a *App) PutCharityCreators(c echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{map[string]any{"written": written, "kept": kept}})
 }
 
-// GetCharityCreators is the summary, or with ?creator_id= one creator's row (D5).
+// GetCharityCreators is the summary, with ?creator_id= one creator's row (D5), or with ?after=&limit= a
+// keyset page of every row (integrations AUDIENCE-SELECT-SPEC D9/D10: {results, next}, next = the last
+// id, null on the last page -- the CreatorMirrorReconcile read).
 func (a *App) GetCharityCreators(c echo.Context) error {
-	if c.QueryParams().Has("creator_id") {
-		out, err := a.core.GetCharityCreator(c.QueryParam("creator_id"))
+	q := c.QueryParams()
+	if q.Has("creator_id") {
+		out, err := a.core.GetCharityCreator(q.Get("creator_id"))
 		if err != nil {
 			return err
 		}
 		return c.JSON(http.StatusOK, okResp{out})
+	}
+	after, limit, paged, err := keysetParams(q)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	if paged {
+		rows, err := a.core.GetCharityCreatorsPage(after, limit)
+		if err != nil {
+			return err
+		}
+		var next *string
+		if len(rows) == limit {
+			n := rows[len(rows)-1].CreatorID
+			next = &n
+		}
+		return c.JSON(http.StatusOK, okResp{map[string]any{"results": rows, "next": next}})
 	}
 	out, err := a.core.GetCharityCreatorsSummary()
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, okResp{out})
-}
-
-// GetCampaignCharityAudience is the toggle row's live "N of M" (D2): the same count path
-// (get-campaign-lang-audience) with the gate's preview flag on. {members, total}. Read-only.
-func (a *App) GetCampaignCharityAudience(c echo.Context) error {
-	id := getID(c)
-
-	if err := a.checkCampaignPerm(auth.PermTypeGet, id, c); err != nil {
-		return err
-	}
-
-	aud, err := a.core.CampaignCharityPreview(id)
-	if err != nil {
-		return err
-	}
-	members := aud.Total - aud.CharitySkipped
-	if members < 0 {
-		members = 0
-	}
-	return c.JSON(http.StatusOK, okResp{map[string]int{"members": members, "total": aud.Total}})
 }

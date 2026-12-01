@@ -201,6 +201,13 @@ type Queries struct {
 	UpsertCharityCreators     *sqlx.Stmt `query:"upsert-charity-creators"`
 	GetCharityCreatorsSummary *sqlx.Stmt `query:"get-charity-creators-summary"`
 	GetCharityCreator         *sqlx.Stmt `query:"get-charity-creator"`
+	// Fork (audience select, integrations AUDIENCE-SELECT-SPEC D9/D10) -- the keyset page of the
+	// charity feed and the curated-creator registry.
+	GetCharityCreatorsPage    *sqlx.Stmt `query:"get-charity-creators-page"`
+	UpsertCuratedCreators     *sqlx.Stmt `query:"upsert-curated-creators"`
+	GetCuratedCreatorsSummary *sqlx.Stmt `query:"get-curated-creators-summary"`
+	GetCuratedCreator         *sqlx.Stmt `query:"get-curated-creator"`
+	GetCuratedCreatorsPage    *sqlx.Stmt `query:"get-curated-creators-page"`
 	// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D8-D10) -- queries/sms.sql: the SMS promo
 	// code report (rows, feed, known) and the marking.
 	GetSMSPromoRows    *sqlx.Stmt `query:"get-sms-promo-rows"`

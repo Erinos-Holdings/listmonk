@@ -1,11 +1,13 @@
 package main
 
 // Fork (charity audience) -- integrations listmonk/CHARITY-AUDIENCE-SPEC I1-I9, I12, I13, I15-I18,
-// I20, I21 against a real database, through the REAL statements: charity_applies and charity_audience
-// (schema.sql), the claim (next-campaigns, through store.NextCampaigns / the claim path), the batches
+// I20, I21 against a real database, through the REAL statements: charity_audience (schema.sql), the
+// claim (next-campaigns, through store.NextCampaigns / the claim path), the batches
 // (next-campaign-subscribers), get-campaign-lang-audience (core.CampaignLangAudience /
-// CampaignCharityPreview), the charity feed routes and the display and delivery readers of
-// campaign_smart_skips. Shares newLinkHarness / ssFixture / claimPath (LISTMONK_TEST_PG opt-in). The
+// CampaignAudiencePreview), the charity feed routes and the display and delivery readers of
+// campaign_smart_skips. Ported to AUDIENCE-SELECT-SPEC (A3 the gate campaign_audience_key, A4 the claim
+// with attribs.audience "charity" writing reason audience, A5 the classed readers reading reason
+// audience); the registry, the dispatch, the overrides and the creator registry are audience_db_test.go. Shares newLinkHarness / ssFixture / claimPath (LISTMONK_TEST_PG opt-in). The
 // differential runs the claim through the statement as it was before this change
 // (cmd/testdata/next-campaigns.pre-charity.sql, verbatim from the previous commit) beside the current
 // one. Fixture names are acme.test / beta.test only.
@@ -68,15 +70,6 @@ func (w *charityWorld) audience(camp int) []int {
 	return ids
 }
 
-func (w *charityWorld) applies(camp int, preview bool) bool {
-	w.f.t.Helper()
-	var b bool
-	if err := w.h.db.Get(&b, `SELECT charity_applies($1, $2)`, camp, preview); err != nil {
-		w.f.t.Fatalf("charity_applies(%d): %v", camp, err)
-	}
-	return b
-}
-
 func link(kind, slug string) string {
 	return fmt.Sprintf(`{"url": "https://acme.test/?ref=%s", "kind": %q, "slug": %q}`, slug, kind, slug)
 }
@@ -125,7 +118,7 @@ func TestCharityAudienceFunction(t *testing.T) {
 	w.bought("o4", "cr1", "case@acme.test")
 	w.bought("o5", "Cr1", "creator@acme.test")
 
-	camp := f.camp("Acme giving", false, "regular", "draft", `{"charity_audience": true}`, w.target)
+	camp := f.camp("Acme giving", false, "regular", "draft", `{"audience": "charity"}`, w.target)
 	got := w.audience(camp)
 	for name, id := range in {
 		if !has(got, id) {
@@ -154,7 +147,7 @@ func TestCharityAudienceFunction(t *testing.T) {
 	// No brand: no rows.
 	scratch := f.list("Scratch")
 	f.join(in["bought from Cr1"], scratch, "confirmed")
-	if a := w.audience(f.camp("No brand", false, "regular", "draft", `{"charity_audience": true}`, scratch)); len(a) != 0 {
+	if a := w.audience(f.camp("No brand", false, "regular", "draft", `{"audience": "charity"}`, scratch)); len(a) != 0 {
 		t.Errorf("an unbranded campaign's audience %v", a)
 	}
 	// I3 -- turning Cr1 off drops both its attributed and its purchase customers.
@@ -164,51 +157,78 @@ func TestCharityAudienceFunction(t *testing.T) {
 	}
 }
 
-// --- I17 -- the gate ---
+// --- AUDIENCE-SELECT A3 -- the gate (campaign_audience_key; charity_applies is no longer read) ---
 
-func TestCharityApplies(t *testing.T) {
+func (w *charityWorld) gate(camp int, override any) *string {
+	w.f.t.Helper()
+	var k *string
+	if err := w.h.db.Get(&k, `SELECT campaign_audience_key($1, $2::TEXT)`, camp, override); err != nil {
+		w.f.t.Fatalf("campaign_audience_key(%d): %v", camp, err)
+	}
+	return k
+}
+
+func TestCampaignAudienceKey(t *testing.T) {
 	w := newCharityWorld(t)
 	f := w.f
+	str := func(p *string) string {
+		if p == nil {
+			return "NULL"
+		}
+		return *p
+	}
 	cases := []struct {
-		name            string
-		evergreen       bool
-		typ, attribs    string
-		stored, preview bool
+		name         string
+		evergreen    bool
+		typ, attribs string
+		override     any
+		want         string
 	}{
-		{"regular, true", false, "regular", `{"charity_audience": true}`, true, true},
-		{"regular, false", false, "regular", `{"charity_audience": false}`, false, true},
-		{"regular, absent", false, "regular", `{}`, false, true},
-		{"regular, the string true", false, "regular", `{"charity_audience": "true"}`, false, true},
-		{"regular, a number", false, "regular", `{"charity_audience": 1}`, false, true},
-		{"evergreen, true", true, "regular", `{"charity_audience": true}`, false, false},
-		{"opt-in, true", false, "optin", `{"charity_audience": true}`, false, false},
+		{"regular, charity", false, "regular", `{"audience": "charity"}`, nil, "charity"},
+		{"regular, absent", false, "regular", `{}`, nil, "NULL"},
+		{"regular, empty string", false, "regular", `{"audience": ""}`, nil, "NULL"},
+		{"regular, a number (non-string)", false, "regular", `{"audience": 1}`, nil, "NULL"},
+		{"regular, true (non-string)", false, "regular", `{"audience": true}`, nil, "NULL"},
+		{"regular, an object (non-string)", false, "regular", `{"audience": {"k": "charity"}}`, nil, "NULL"},
+		{"regular, the retired boolean only", false, "regular", `{"charity_audience": true}`, nil, "NULL"},
+		{"regular, an unknown key (returned: fail closed downstream)", false, "regular", `{"audience": "nope"}`, nil, "nope"},
+		{"override wins over stored", false, "regular", `{}`, "charity", "charity"},
+		{"override '' = whole list", false, "regular", `{"audience": "charity"}`, "", "NULL"},
+		{"evergreen", true, "regular", `{"audience": "charity"}`, nil, "NULL"},
+		{"evergreen, override", true, "regular", `{}`, "charity", "NULL"},
+		{"opt-in", false, "optin", `{"audience": "charity"}`, nil, "NULL"},
 	}
 	for _, c := range cases {
 		id := f.camp(c.name, c.evergreen, c.typ, "draft", c.attribs, w.target)
-		if got := w.applies(id, false); got != c.stored {
-			t.Errorf("%s: charity_applies(stored) %v, want %v", c.name, got, c.stored)
-		}
-		if got := w.applies(id, true); got != c.preview {
-			t.Errorf("%s: charity_applies(preview) %v, want %v", c.name, got, c.preview)
+		if got := str(w.gate(id, c.override)); got != c.want {
+			t.Errorf("%s: campaign_audience_key %s, want %s", c.name, got, c.want)
 		}
 	}
-	if w.applies(999999, true) {
-		t.Error("an unknown campaign applies")
+	// The one-argument form (the claim's call) reads the stored value.
+	id := f.camp("one-arg", false, "regular", "draft", `{"audience": "charity"}`, w.target)
+	var k *string
+	if err := w.h.db.Get(&k, `SELECT campaign_audience_key($1)`, id); err != nil || str(k) != "charity" {
+		t.Fatalf("campaign_audience_key(id) %s %v", str(k), err)
+	}
+	if str(w.gate(999999, nil)) != "NULL" {
+		t.Error("an unknown campaign has an audience")
 	}
 }
 
-// --- I4, I5, I6, I7, I18 -- the claim and the served count ---
+// --- I4, I5, I6, I7, I18 / AUDIENCE-SELECT A4 -- the claim and the served count ---
 
 func charityRows(t *testing.T, h *linkHarness, camp int) []int {
 	t.Helper()
 	ids := []int{}
-	if err := h.db.Select(&ids, `SELECT subscriber_id FROM campaign_smart_skips WHERE campaign_id = $1 AND reason = 'charity' ORDER BY subscriber_id`, camp); err != nil {
+	if err := h.db.Select(&ids, `SELECT subscriber_id FROM campaign_smart_skips WHERE campaign_id = $1 AND reason = 'audience' ORDER BY subscriber_id`, camp); err != nil {
 		t.Fatal(err)
 	}
 	return ids
 }
 
-func TestCharityClaim(t *testing.T) {
+// TestAudienceClaim is TestCharityClaim ported (A4): the claim with attribs.audience "charity" behaves
+// as the released charity_audience = true claim did, writing reason audience.
+func TestAudienceClaim(t *testing.T) {
 	w := newCharityWorld(t)
 	f, h := w.f, w.h
 	old := claimPath{
@@ -241,11 +261,12 @@ func TestCharityClaim(t *testing.T) {
 		return all
 	}
 
-	// I6 -- toggle absent / false, on an evergreen-free claim, and on an opt-in campaign: the claim is
-	// byte-identical to the previous statement and writes no charity row.
+	// I6 / A3 -- no audience (absent, a non-string stored value, the retired boolean -- the migration
+	// removed it, an SQL write could not), and an opt-in campaign with one: the claim is byte-identical to
+	// the pre-charity statement and writes no audience row.
 	for _, c := range []struct{ typ, attribs string }{
-		{"regular", `{}`}, {"regular", `{"charity_audience": false}`}, {"regular", `{` + promo + `}`},
-		{"regular", `{"charity_audience": "true"}`}, {"optin", `{"charity_audience": true}`},
+		{"regular", `{}`}, {"regular", `{"audience": 1}`}, {"regular", `{` + promo + `}`},
+		{"regular", `{"charity_audience": true}`}, {"regular", `{"audience": ""}`}, {"optin", `{"audience": "charity"}`},
 	} {
 		a := f.camp("Old "+c.attribs, false, c.typ, "running", c.attribs, w.target)
 		b := f.camp("New "+c.attribs, false, c.typ, "running", c.attribs, w.target)
@@ -269,7 +290,7 @@ func TestCharityClaim(t *testing.T) {
 		h.db.MustExec(`UPDATE campaigns SET status = 'cancelled' WHERE id IN ($1, $2)`, a, b)
 	}
 	// An evergreen with the toggle on is never claimed: no charity row.
-	ev := f.camp("Evergreen on", true, "regular", "running", `{"charity_audience": true}`, w.target)
+	ev := f.camp("Evergreen on", true, "regular", "running", `{"audience": "charity"}`, w.target)
 	st := &store{queries: h.q, core: h.app.core}
 	if _, err := st.NextCampaigns([]int64{}, []int64{}); err != nil {
 		t.Fatal(err)
@@ -280,7 +301,7 @@ func TestCharityClaim(t *testing.T) {
 	h.db.MustExec(`UPDATE campaigns SET status = 'cancelled' WHERE id = $1`, ev)
 
 	// I18 before the claim: the served count on a draft equals the claim's to_send on the same fixture.
-	on := `{"charity_audience": true, ` + promo + `}`
+	on := `{"audience": "charity", ` + promo + `}`
 	draft := f.camp("Draft on", false, "regular", "draft", on, w.target)
 	aud, err := h.app.core.CampaignLangAudience(draft)
 	if err != nil {
@@ -303,8 +324,8 @@ func TestCharityClaim(t *testing.T) {
 		if n := strings.Count(" "+keys+" ", fmt.Sprintf(" %d:", s)); n != 1 {
 			t.Fatalf("subscriber %d has %d skip rows: %s", s, n, keys)
 		}
-		if !strings.Contains(" "+keys+" ", fmt.Sprintf(" %d:charity ", s)) {
-			t.Fatalf("subscriber %d is not a charity row: %s", s, keys)
+		if !strings.Contains(" "+keys+" ", fmt.Sprintf(" %d:audience ", s)) {
+			t.Fatalf("subscriber %d is not an audience row: %s", s, keys)
 		}
 	}
 	if !strings.Contains(keys, fmt.Sprintf("%d:lookback", memberJourney)) {
@@ -315,7 +336,8 @@ func TestCharityClaim(t *testing.T) {
 	if toSend != len(got) {
 		t.Fatalf("to_send %d, recipients %d (sent == to_send)", toSend, len(got))
 	}
-	if aud.ToSend() != toSend || aud.CharitySkipped != len(nonMembers) || aud.Total != 7 {
+	if aud.ToSend() != toSend || aud.AudienceExcluded != len(nonMembers) || aud.Total != 7 ||
+		!aud.AudienceKey.Valid || aud.AudienceKey.String != "charity" {
 		t.Fatalf("served count %+v (to send %d), claim to_send %d", aud, aud.ToSend(), toSend)
 	}
 	// The three skip counts exclude charity non-members (precedence): only the member's journey skip.
@@ -323,24 +345,25 @@ func TestCharityClaim(t *testing.T) {
 		t.Fatalf("served skip shares %+v, want Smart Sending 1 only", aud)
 	}
 
-	// I18 -- untoggled: charity_skipped 0; the preview flag counts the non-members anyway.
+	// I18 -- no audience: audience_excluded 0; the override counts the non-members anyway.
 	plainDraft := f.camp("Draft off", false, "regular", "draft", `{}`, w.target)
-	if a, _ := h.app.core.CampaignLangAudience(plainDraft); a.CharitySkipped != 0 {
-		t.Fatalf("untoggled charity_skipped %d", a.CharitySkipped)
+	if a, _ := h.app.core.CampaignLangAudience(plainDraft); a.AudienceExcluded != 0 || a.AudienceKey.Valid {
+		t.Fatalf("whole-list audience_excluded %d key %v", a.AudienceExcluded, a.AudienceKey)
 	}
-	if a, err := h.app.core.CampaignCharityPreview(plainDraft); err != nil || a.CharitySkipped != len(nonMembers) {
-		t.Fatalf("preview %+v %v, want charity_skipped %d", a, err, len(nonMembers))
+	charity := "charity"
+	if a, err := h.app.core.CampaignAudiencePreview(plainDraft, &charity, nil); err != nil || a.AudienceExcluded != len(nonMembers) {
+		t.Fatalf("preview %+v %v, want audience_excluded %d", a, err, len(nonMembers))
 	}
-	evDraft := f.camp("Evergreen draft on", true, "regular", "draft", `{"charity_audience": true}`, w.target)
-	if a, _ := h.app.core.CampaignCharityPreview(evDraft); a.CharitySkipped != 0 {
-		t.Fatalf("an evergreen's preview charity_skipped %d", a.CharitySkipped)
+	evDraft := f.camp("Evergreen draft on", true, "regular", "draft", `{"audience": "charity"}`, w.target)
+	if a, _ := h.app.core.CampaignAudiencePreview(evDraft, &charity, nil); a.AudienceExcluded != 0 {
+		t.Fatalf("an evergreen's preview audience_excluded %d", a.AudienceExcluded)
 	}
 	h.db.MustExec(`UPDATE campaigns SET status = 'cancelled' WHERE status IN ('draft', 'running')`)
 
 	// I4 re-claim -- a claim, one batch, a pause; a new non-member above the checkpoint and a member
 	// becoming a non-member below it; resumed: the new one gets a charity row, earlier rows kept, the
 	// already-sent recipient never gets a row, to_send equals the recipients.
-	rc := f.camp("Giving re-claim", false, "regular", "running", `{"charity_audience": true}`, w.target)
+	rc := f.camp("Giving re-claim", false, "regular", "running", `{"audience": "charity"}`, w.target)
 	cur.claimOnce(t, h, rc, others(rc, rc))
 	first := cur.batch(t, h, rc, 1)
 	if len(first) != 1 || first[0] != member {
@@ -369,7 +392,7 @@ func TestCharityClaim(t *testing.T) {
 
 	// I7 -- fail closed: an empty charity_creators sends to nobody.
 	h.db.MustExec(`DELETE FROM charity_creators`)
-	fc := f.camp("Giving empty", false, "regular", "running", `{"charity_audience": true}`, w.target)
+	fc := f.camp("Giving empty", false, "regular", "running", `{"audience": "charity"}`, w.target)
 	if got := cur.drain(t, h, fc, others(fc, fc)); len(got) != 0 {
 		t.Fatalf("empty charity_creators sent to %v", got)
 	}
@@ -382,11 +405,29 @@ func TestCharityClaim(t *testing.T) {
 	if toSend != 0 {
 		t.Fatalf("fail closed to_send %d", toSend)
 	}
+	h.db.MustExec(`UPDATE campaigns SET status = 'cancelled' WHERE id = $1`, fc)
+
+	// AUDIENCE-SELECT A3 -- an unknown stored key (only possible across image versions) fails CLOSED:
+	// the gate returns it, the dispatch answers nobody, everyone is an audience row, nothing is sent, and
+	// the served count agrees (To send 0, the Start toast's condition).
+	w.creator("Cr1b", "alice", "auto")
+	uk := f.camp("Unknown key", false, "regular", "running", `{"audience": "not-a-registry-key"}`, w.target)
+	ukDraft := f.camp("Unknown key draft", false, "regular", "draft", `{"audience": "not-a-registry-key"}`, w.target)
+	ua, err := h.app.core.CampaignLangAudience(ukDraft)
+	if err != nil || ua.ToSend() != 0 || ua.AudienceExcluded != ua.Total || ua.Total == 0 || !audienceEmptyWarning(ua) {
+		t.Fatalf("unknown key served count %+v %v, want everyone excluded and the toast", ua, err)
+	}
+	if got := cur.drain(t, h, uk, others(uk, ukDraft)); len(got) != 0 {
+		t.Fatalf("unknown key sent to %v", got)
+	}
+	if r := charityRows(t, h, uk); len(r) != auds {
+		t.Fatalf("unknown key: %d audience rows, audience %d", len(r), auds)
+	}
 }
 
-// --- I8, I20 -- display readers exclude charity; delivery readers count it ---
+// --- I8, I20 / AUDIENCE-SELECT A5 -- display readers exclude reason audience; delivery readers count it ---
 
-func TestCharityReaders(t *testing.T) {
+func TestAudienceReaders(t *testing.T) {
 	w := newCharityWorld(t)
 	f, h := w.f, w.h
 	w.creator("Cr1", "alice", "auto")
@@ -396,7 +437,7 @@ func TestCharityReaders(t *testing.T) {
 	journeyList := f.list("Acme first order", "brand:acme")
 	f.send(f.camp("Acme thanks", true, "regular", "running", `{}`, journeyList), journey, "1 hour")
 
-	camp := f.camp("Giving", false, "regular", "running", `{"charity_audience": true, "lang": "en"}`, w.target)
+	camp := f.camp("Giving", false, "regular", "running", `{"audience": "charity", "lang": "en"}`, w.target)
 	// The body names the shop link, so the claim path would snapshot it; run the snapshot directly.
 	st := &store{queries: h.q, core: h.app.core}
 	if _, err := st.NextCampaigns([]int64{}, []int64{}); err != nil {
@@ -482,9 +523,10 @@ func TestCharityReaders(t *testing.T) {
 	}
 }
 
-// --- Stage 4 R1 -- get-campaign-gmail-gap is a delivery reader: a charity row is no recipient ---
+// --- Stage 4 R1 / AUDIENCE-SELECT A5 -- get-campaign-gmail-gap is a delivery reader: an audience row is
+// no recipient ---
 
-func TestCharityGmailGap(t *testing.T) {
+func TestAudienceGmailGap(t *testing.T) {
 	w := newCharityWorld(t)
 	f, h := w.f, w.h
 	w.creator("Cr1", "alice", "auto")
@@ -498,7 +540,7 @@ func TestCharityGmailGap(t *testing.T) {
 	gSmart := w.member("smart@gmail.com", `{}`) // a non-member AND a journey send: only a charity row
 	f.send(f.camp("Acme thanks", true, "regular", "running", `{}`, journeyList), gSmart, "1 hour")
 
-	on := f.camp("Giving", false, "regular", "running", `{"charity_audience": true}`, w.target)
+	on := f.camp("Giving", false, "regular", "running", `{"audience": "charity"}`, w.target)
 	off := f.camp("Plain", false, "regular", "running", `{}`, w.target)
 	st := &store{queries: h.q, core: h.app.core}
 	if _, err := st.NextCampaigns([]int64{}, []int64{}); err != nil {

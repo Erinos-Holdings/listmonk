@@ -109,7 +109,7 @@ var bodyActionsDataPin = map[string]string{
 	"Campaign.Lang":              "inert: returns a string",
 	"Campaign.SmartSending":      "inert: returns a bool",
 	"Campaign.SilentSkip":        "inert: returns a bool",
-	"Campaign.CharityAudience":   "inert: returns a bool",
+	"Campaign.AudienceKey":       "inert: returns a string",
 	"Campaign.PromoCode":         "inert: returns a string",
 	"Campaign.PromoStep":         "inert: returns an int",
 	"Campaign.PromoTags":         "inert: returns a copy of the strings",

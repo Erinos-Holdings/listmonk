@@ -286,7 +286,13 @@ func (a *App) GetCampaignSilentAudience(c echo.Context) error {
 		return err
 	}
 
-	out, err := a.core.CampaignSilentAudience(id)
+	// Fork (audience select, AUDIENCE-SELECT-SPEC D4) -- the form's audience / language overrides.
+	aud, lang, err := audiencePreviewParams(c.QueryParams())
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", err.Error()))
+	}
+
+	out, err := a.core.CampaignSilentAudience(id, aud, lang)
 	if err != nil {
 		return err
 	}
@@ -699,10 +705,11 @@ func (a *App) UpdateCampaignStatus(c echo.Context) error {
 				if lang := out.Lang(); lang != "" && aud.Total == 0 {
 					w = append(w, a.i18n.Ts("campaigns.warnNoLangAudience", "lang", models.SendLangCode(lang)))
 				}
-				// Fork (charity audience, CHARITY-AUDIENCE-SPEC D2) -- To send is 0 because nobody in the
-				// audience is a charity-on creator's customer (the toggle on, the audience not empty).
-				if aud.CharitySkipped > 0 && aud.ToSend() == 0 {
-					w = append(w, a.i18n.T("campaigns.warnCharityAudienceEmpty"))
+				// Fork (audience select, AUDIENCE-SELECT-SPEC D5; was the charity toast) -- To send is 0
+				// because nobody in the list's audience is a member of the campaign's Audience (an
+				// audience set, the list's audience not empty).
+				if audienceEmptyWarning(aud) {
+					w = append(w, a.i18n.T("campaigns.warnAudienceEmpty"))
 				}
 				if aud.Skipped > 0 {
 					w = append(w, a.i18n.Ts("campaigns.warnSmartSkip", "n", strconv.Itoa(aud.Skipped)))
@@ -1862,11 +1869,14 @@ func (a *App) validateCampaignFields(c campReq) (campReq, error) {
 	if !models.ValidSilentSkip(c.Attribs) {
 		return c, errors.New(a.i18n.T("campaigns.invalidSilentSkip"))
 	}
-	// Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- attribs.charity_audience is
-	// absent or a boolean. The only refusal of another value: charity_applies reads anything but the
-	// JSONB true as off.
-	if !models.ValidCharityAudience(c.Attribs) {
-		return c, errors.New(a.i18n.T("campaigns.invalidCharityAudience"))
+	// Fork (audience select, integrations AUDIENCE-SELECT-SPEC D1) -- attribs.audience is absent or a
+	// registry key (models.Audiences); the retired attribs.charity_audience is refused with a message
+	// naming `audience` (migration v6.2.49 converted every stored one).
+	if models.HasLegacyCharityAudience(c.Attribs) {
+		return c, errors.New(a.i18n.T("campaigns.legacyCharityAudience"))
+	}
+	if !models.ValidAudience(c.Attribs) {
+		return c, errors.New(a.i18n.T("campaigns.invalidAudience"))
 	}
 	// Fork (promo series, PROMO-SERIES-SPEC D1) -- attribs.promo_code / promo_step / promo_tags are
 	// validated only (models.ValidatePromo, the one rule): any other shape, a Step or tags without a

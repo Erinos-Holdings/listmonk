@@ -216,7 +216,13 @@ func (a *App) GetCampaignPromoAudience(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", err.Error()))
 	}
 
-	out, err := a.core.CampaignPromoAudience(id, code, step, tags)
+	// Fork (audience select, AUDIENCE-SELECT-SPEC D4) -- the form's audience / language overrides.
+	aud, lang, err := audiencePreviewParams(c.QueryParams())
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", err.Error()))
+	}
+
+	out, err := a.core.CampaignPromoAudience(id, code, step, tags, aud, lang)
 	if err != nil {
 		return err
 	}

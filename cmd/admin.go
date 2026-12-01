@@ -57,6 +57,10 @@ type serverConfig struct {
 	// and its secret are set: the SES pane shows "Recompute now" to brands:manage holders. Only
 	// the boolean -- never the URL or the secret.
 	HealthRefreshEnabled bool `json:"health_refresh_enabled"`
+	// Fork (audience select, integrations AUDIENCE-SELECT-SPEC D1) -- the audience registry
+	// (models.Audiences: key + i18n label key), the campaign page's Audience options. The page never
+	// keeps a JS copy.
+	Audiences []models.AudienceDef `json:"audiences"`
 }
 
 // GetServerConfig returns general server config.
@@ -73,6 +77,7 @@ func (a *App) GetServerConfig(c echo.Context) error {
 		UTMEnabled:       a.cfg.UTMEnable,
 		ImportPresets:    make([]subimporter.PresetInfo, 0, len(a.importPresets)),
 		ReviewEnabled:    reviewEnabled(),
+		Audiences:        models.Audiences,
 		Privacy: struct {
 			DisableTracking    bool `json:"disable_tracking"`
 			IndividualTracking bool `json:"individual_tracking"`

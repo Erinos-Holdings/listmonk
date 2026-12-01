@@ -102,7 +102,7 @@ func promoPreviewOf(t *testing.T, h *linkHarness, camp int, q url.Values) promoP
 
 func silentAudienceIDs(t *testing.T, h *linkHarness, camp int) int {
 	t.Helper()
-	a, err := h.app.core.CampaignSilentAudience(camp)
+	a, err := h.app.core.CampaignSilentAudience(camp, nil, nil)
 	if err != nil {
 		t.Fatalf("silent audience: %v", err)
 	}
@@ -728,7 +728,7 @@ func TestPromoHostileData(t *testing.T) {
 		if _, err := h.app.core.CampaignLangAudience(id); err != nil {
 			t.Errorf("%s: lang audience raised %v", attribs, err)
 		}
-		if _, err := h.app.core.CampaignSilentAudience(id); err != nil {
+		if _, err := h.app.core.CampaignSilentAudience(id, nil, nil); err != nil {
 			t.Errorf("%s: silent audience raised %v", attribs, err)
 		}
 		promoPreviewOf(t, h, id, nil)

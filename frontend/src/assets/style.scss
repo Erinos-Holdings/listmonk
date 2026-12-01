@@ -3217,15 +3217,14 @@ section.campaign {
       to { transform: rotate(360deg); }
     }
     .switch { margin-right: 0; justify-self: end; }
-    /* Fork (charity audience, integrations CHARITY-AUDIENCE-SPEC D2) -- the Charity customers only row's
-       "N of M": not a skip (never red), on its own line under the label and switch. */
-    .audience-switch-of {
-      grid-column: 1 / -1;
-      justify-self: end;
-      padding-right: 0.25rem;
-      color: $grey-dark;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+  }
+  /* Fork (audience select, integrations AUDIENCE-SELECT-SPEC D5) -- List and Audience side by side, the
+     two columns equal; the Audience's hover wrapper spans its column so the select is full width. */
+  .audience-select-row {
+    margin-bottom: 0;
+    .audience-select-tip {
+      display: block;
+      width: 100%;
     }
   }
   .audience-box {

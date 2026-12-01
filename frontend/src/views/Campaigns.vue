@@ -584,8 +584,9 @@ import CopyText from '../components/CopyText.vue';
 import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import { isSendPlus } from '../langs';
 import {
-  cloneAttribs, hasEnSplit, enSplit, skipSplitOf, smartSendingOf, toSendOf, charityAudienceOf, charityMembersOf,
+  cloneAttribs, hasEnSplit, enSplit, skipSplitOf, smartSendingOf, toSendOf, audienceMembersOf,
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
+import { audienceLabelKey } from '../audienceSelect.mjs'; // eslint-disable-line import/extensions
 import { promoCells } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
 import { rateCell, rateTipKey } from '../campaignRates.mjs'; // eslint-disable-line import/extensions
 import { thresholdsFromDocs, tierClass, tierOf } from '../campaignTiers.mjs'; // eslint-disable-line import/extensions
@@ -943,12 +944,15 @@ export default Vue.extend({
       if (!ts) {
         return base;
       }
-      // Charity audience (integrations CHARITY-AUDIENCE-SPEC D2) -- the stored toggle's "N of M"; To send
-      // (toSendOf) already subtracts the non-members.
-      if (charityAudienceOf(c)) {
-        const m = charityMembersOf(c);
-        base = `${base} ${this.$t('campaigns.toSendCharity', {
-          n: this.$utils.formatNumber(m.members), total: this.$utils.formatNumber(m.total),
+      // Audience select (integrations AUDIENCE-SELECT-SPEC D5) -- the Audience named by its label with
+      // its "N of M"; To send (toSendOf) already subtracts the list's audience outside it.
+      if (c.audienceKey) {
+        const m = audienceMembersOf(c);
+        const labelKey = audienceLabelKey(this.serverConfig.audiences, c.audienceKey);
+        base = `${base} ${this.$t('campaigns.toSendAudience', {
+          label: labelKey ? this.$t(labelKey) : c.audienceKey,
+          n: this.$utils.formatNumber(m.members),
+          total: this.$utils.formatNumber(m.total),
         })}`;
       }
       const sp = skipSplitOf(c);

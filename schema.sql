@@ -1720,3 +1720,55 @@ CREATE OR REPLACE FUNCTION charity_audience(camp_id INT) RETURNS TABLE (subscrib
             )
         );
 $$ LANGUAGE sql STABLE;
+
+-- Fork (audience select, integrations listmonk/AUDIENCE-SELECT-SPEC D1/D2/D9). Mirrored in
+-- internal/migrations/v6.2.49.go (keep the two identical; v6_2_49_db_test.go asserts it verbatim). The
+-- migration's data statements (charity_audience -> audience, reason charity -> audience) live there
+-- only. charity_applies above is no longer read but stays defined (the .549 rollback binary prepares
+-- it).
+--
+-- curated_creators -- one row per Komigo creator identity: the canonical-email hash (promo_email_hash,
+-- sent by the client) and canceled_at (NULL = active). Written only by PUT /api/curated-creators (the
+-- integrations HandleListmonkSync Creator leg and the hourly CreatorMirrorReconcile), newer as_of wins.
+-- No CHECK constraint (validated by the API -- a raise must never reach the claim).
+--
+-- campaign_audience_key -- the ONE gate: NULL unless the campaign is regular and not evergreen; then
+-- p_override when not NULL ('' = the whole list), else a non-empty JSON string attribs.audience, else
+-- NULL. Lists no keys. Read by next-campaigns (the claim) and the three count queries
+-- (get-campaign-lang-audience, get-campaign-silent-audience, get-campaign-promo-audience).
+--
+-- audience_members -- the ONE dispatch: p_key -> its membership function (charity -> charity_audience;
+-- any other key -> nobody, so an unknown stored key fails CLOSED), minus every subscriber whose
+-- promo_email_hash is an ACTIVE curated creator's email_hash (one active identity on an email excludes
+-- it). The keys here and models.Audiences agree (cmd/audience_db_test.go).
+CREATE TABLE IF NOT EXISTS curated_creators (
+    creator_id TEXT PRIMARY KEY,
+    email_hash TEXT NOT NULL,
+    canceled_at TIMESTAMP WITH TIME ZONE NULL,
+    as_of TIMESTAMP WITH TIME ZONE NOT NULL,
+    received_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_curated_creators_email_hash ON curated_creators (email_hash);
+CREATE OR REPLACE FUNCTION campaign_audience_key(camp_id INT, p_override TEXT DEFAULT NULL) RETURNS TEXT AS $$
+    SELECT (
+        SELECT CASE
+            WHEN c.type <> 'regular' OR c.evergreen IS NOT FALSE THEN NULL
+            WHEN p_override IS NOT NULL THEN NULLIF(p_override, '')
+            WHEN JSONB_TYPEOF(c.attribs->'audience') = 'string' THEN NULLIF(c.attribs->>'audience', '')
+            ELSE NULL END
+        FROM campaigns c WHERE c.id = camp_id
+    );
+$$ LANGUAGE sql STABLE;
+CREATE OR REPLACE FUNCTION audience_members(camp_id INT, p_key TEXT) RETURNS TABLE (subscriber_id INT) AS $$
+    WITH raw AS MATERIALIZED (
+        SELECT x.subscriber_id FROM charity_audience(camp_id) x WHERE p_key = 'charity'
+    ),
+    active AS MATERIALIZED (
+        SELECT DISTINCT cc.email_hash FROM curated_creators cc
+        WHERE cc.canceled_at IS NULL AND EXISTS (SELECT 1 FROM raw)
+    )
+    SELECT DISTINCT r.subscriber_id
+    FROM raw r
+    JOIN subscribers s ON (s.id = r.subscriber_id)
+    WHERE NOT EXISTS (SELECT 1 FROM active a WHERE a.email_hash = promo_email_hash(s.email));
+$$ LANGUAGE sql STABLE;
