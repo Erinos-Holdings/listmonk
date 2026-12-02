@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
-  DOC_PAGES, EXTERNAL_DOCS, docHref, docPage,
+  ANALYSIS_PREFIX, DOC_PAGES, EXTERNAL_DOCS, docHref, docPage,
 } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
@@ -12,7 +12,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 test('the roster: the names the user gave, alphabetical (user 2026-12-01), the upstream manual last', () => {
   const labels = DOC_PAGES.map((d) => en[d.label]);
   assert.deepEqual(labels, [
-    'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
+    '_Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
     'Shop Link Attribution', 'SMS Admin', 'Sunset Policy',
   ]);
   assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
@@ -29,9 +29,25 @@ test('every roster page exists, every page file is on the roster, and the slug f
     assert.equal(docHref(d.slug), `/admin/docs/${d.slug}`);
   });
   const files = readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => f.replace(/\.html$/, '')).sort();
-  assert.deepEqual(files, DOC_PAGES.map((d) => d.slug).sort());
+  assert.deepEqual(files.filter((f) => !f.startsWith(ANALYSIS_PREFIX)), DOC_PAGES.map((d) => d.slug).sort());
+  assert.ok(DOC_PAGES.every((d) => !d.slug.startsWith(ANALYSIS_PREFIX)), 'an analysis is listed in the hub, not the navigation');
   assert.equal(docPage('sunset-policy').label, 'docs.sunsetPolicy');
   assert.equal(docPage('nope'), null);
+});
+
+// User 2026-12-01: each analysis is its own page, listed only in the _Analysis hub's table of contents.
+test('every analysis page is linked from the _Analysis hub, and every hub link has its page', () => {
+  const dir = new URL('../public/docs/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.startsWith(ANALYSIS_PREFIX) && f.endsWith('.html'))
+    .map((f) => f.replace(/\.html$/, '')).sort();
+  const hub = read('../public/docs/analysis.html');
+  const linked = [...hub.matchAll(/href="\/admin\/docs\/(analysis-[a-z0-9-]+)"/g)].map((m) => m[1]);
+  assert.ok(files.length > 0);
+  assert.deepEqual([...new Set(linked)].sort(), files);
+  files.forEach((f) => {
+    assert.match(f, /^[a-z0-9-]+$/, 'cmd/handlers.go reDocPage');
+    assert.match(read(`../public/docs/${f}.html`), /href="\/admin\/docs\/analysis"/, `${f} links back to the hub`);
+  });
 });
 
 test('the navigation group lists the roster then the manual, and never routes through the first-child click', () => {

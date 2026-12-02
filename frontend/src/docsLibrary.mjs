@@ -5,7 +5,13 @@
 // Usage guide's links and every <doc-link> read this list, so a page is named once. `label` is an
 // i18n key. The last navigation entry, the upstream manual, is EXTERNAL_DOCS -- always last.
 
+//
+// The `analysis` page is the hub of decision analyses (user 2026-12-01): each analysis is its own
+// page, public/docs/analysis-<brand>-<topic>.html, listed only in the hub's brand-grouped table of
+// contents, never here -- ANALYSIS_PREFIX names them (docsLibrary.test.mjs keeps the hub and the
+// files in step). Its label "_Analysis" sorts first.
 export const DOC_PAGES = Object.freeze([
+  Object.freeze({ slug: 'analysis', label: 'docs.analysis' }),
   Object.freeze({ slug: 'ai-journey-campaigns', label: 'docs.aiJourneys' }),
   Object.freeze({ slug: 'ai-inspect', label: 'docs.aiInspect' }),
   Object.freeze({ slug: 'audience', label: 'docs.audience' }),
@@ -15,6 +21,8 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'sms-admin', label: 'docs.smsAdmin' }),
   Object.freeze({ slug: 'sunset-policy', label: 'docs.sunsetPolicy' }),
 ]);
+
+export const ANALYSIS_PREFIX = 'analysis-';
 
 export const EXTERNAL_DOCS = Object.freeze({ href: 'https://listmonk.app/docs', label: 'docs.listmonkDocs' });
 

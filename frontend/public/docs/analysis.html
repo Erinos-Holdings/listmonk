@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- _Analysis: the hub of decision analyses, one table of contents grouped by brand (brands A-Z, newest analysis first within a brand). Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Each analysis is its own page, frontend/public/docs/analysis-<brand>-<topic>.html, listed ONLY here (not in the navigation); docsLibrary.test.mjs fails when an analysis-*.html file is not linked from this page or a link here has no file. Add one by writing its page and adding its row under its brand, then releasing the fork. -->
+<title>_Analysis</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
+h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
+h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:1.15rem;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+.brand{margin-top:28px}
+.brand h3{font-size:1.35rem;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+a.entry{display:grid;grid-template-columns:1fr auto;gap:4px 18px;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--warm);padding:16px 18px;margin-top:10px}
+a.entry:hover{border-color:var(--accent);border-left-color:var(--warm)}
+a.entry b{font-family:var(--display);font-size:1.2rem;font-weight:600;color:var(--accent)}
+a.entry .date{font-size:.85rem;color:var(--ink-3);white-space:nowrap}
+a.entry .what{grid-column:1 / -1;color:var(--ink-2);font-size:.95rem}
+a.entry .decided{grid-column:1 / -1;font-size:.9rem}
+.live{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--good);border:1px solid currentColor;border-radius:3px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;row-gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1;grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+.note{font-size:.88rem;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Documentation · Decisions · Due diligence</div>
+  <h1>Analysis</h1>
+  <div class="meta">Robbie Jackson · 2026-12-01 · One page per analysis, grouped by brand.</div>
+</header>
+<p class="lede">The research behind decisions about what we send: the question, the data, what it showed, what was decided and who approved it. Each analysis is kept here so the reasoning outlives the conversation it came from, and so there is a record of the due diligence behind the decision.</p>
+
+<h2>By brand</h2>
+<div class="brand">
+  <h3>JoyBelle</h3>
+  <a class="entry" href="/admin/docs/analysis-joybelle-glue-replenish">
+    <b>Running Low: when should the glue reminder go out?</b><span class="date">Dec 1, 2026</span>
+    <span class="what">How long Brush-On Glue customers really wait before reordering, and when the replenish reminder should send.</span>
+    <span class="decided"><span class="live">Live</span>60 days after the last glue order (originally requested: 90). Approved by Kaylinn.</span>
+  </a>
+</div>
+
+<h2>What every analysis records</h2>
+<ol class="flow">
+  <li><b>The question.</b><span>The decision it informs, in one sentence, and what was originally requested.</span></li>
+  <li><b>The data and how it was counted.</b><span>Where the numbers came from, the dates covered, and what was left out (canceled orders, duplicates). Enough that someone could repeat it.</span></li>
+  <li><b>What it showed.</b><span>The findings, with a chart where one helps and the numbers behind it.</span></li>
+  <li><b>The decision.</b><span>What was chosen, who approved it and when, and when it went live.</span></li>
+  <li><b>The follow-up.</b><span>When the decision gets checked against real results, and the date it is next reviewed.</span></li>
+</ol>
+<p class="note">An analysis is a record of what a decision was based on at the time. Its figures are not updated in place; a later recheck is added as a new section or a new analysis.</p>
+</div>
+</body>
+</html>

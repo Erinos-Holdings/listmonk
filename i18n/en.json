@@ -952,6 +952,7 @@
     "dashboard.usage.guideSunset": "Sunset flow",
     "docs.title": "Documentation",
     "docs.linkTitle": "Opens this documentation page in a new tab",
+    "docs.analysis": "_Analysis",
     "docs.journeyEvidence": "Journey Evidence Brief",
     "docs.aiJourneys": "AI-generated Journey Campaigns",
     "docs.shopLinks": "Shop Link Attribution",

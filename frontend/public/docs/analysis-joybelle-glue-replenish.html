@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Analysis: JoyBelle Brush-On Glue replenish timing (the 90 vs 60 day decision, 2026-12-01). An analysis page: listed under its brand on the _Analysis hub (analysis.html), not in the left navigation; served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Figures computed 2026-12-01 from the Zoho order-item exports (to 2026-03-31) and the enricher Order rows (from 2026-03-13); they are a record of what the decision was based on -- do not refresh them in place. A later recheck is a new section or a new page. -->
+<title>JoyBelle Running Low: glue reminder timing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
+h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
+h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:1.15rem;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+.back{font-size:.9rem;margin-top:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.stat{font-family:var(--display);font-size:2.6rem;font-weight:600;line-height:1;color:var(--ink)}
+.stat small{font-family:var(--body);font-size:.9rem;font-weight:500;color:var(--ink-3);margin-left:6px}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.decision{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--warm);padding:18px 20px;margin-top:24px}
+.decision h2{margin:0 0 6px;font-size:1.5rem}
+.decision p{margin:6px 0;color:var(--ink-2)}
+.live{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--good);border:1px solid currentColor;border-radius:3px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.note{font-size:.88rem;color:var(--ink-3)}
+figure{margin:20px 0 0;background:var(--surface);border:1px solid var(--line);padding:18px 18px 10px}
+figure h3{margin:0}
+figure .sub{font-size:.9rem;color:var(--ink-3);margin:2px 0 8px}
+figcaption{font-size:.95rem;color:var(--ink-2);margin-top:6px}
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .tick{fill:var(--ink-3);font:12px var(--body)}
+svg .axis{fill:var(--ink-3);font:12px var(--body)}
+svg .bar{fill:var(--accent)}
+svg .bar:hover{opacity:.8}
+svg .line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+svg .hit{fill:transparent}
+svg .hit:hover{fill:var(--accent-soft)}
+svg .mark-rec{stroke:var(--warm);stroke-width:2}
+svg .mark-old{stroke:var(--ink-3);stroke-width:1.5;stroke-dasharray:4 4}
+svg .dot-rec{fill:var(--warm);stroke:var(--surface);stroke-width:2}
+svg .dot-old{fill:var(--ink-3);stroke:var(--surface);stroke-width:2}
+svg .mark-label{fill:var(--ink);font:600 12.5px var(--body)}
+details{margin-top:10px;font-size:.93rem}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+ul.plain{padding-left:18px}
+ul.plain li{margin:8px 0}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;row-gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1;grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+td.num,th.num{text-align:right}
+tr.hl td{background:var(--warm-soft)}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Analysis · JoyBelle · Replenish journey</div>
+  <h1>Running Low: when should the glue reminder go out?</h1>
+  <div class="meta">Prepared by Robbie Jackson · 2026-12-01 · Decision approved by Kaylinn, Dec 1, 2026.</div>
+  <p class="back"><a href="/admin/docs/analysis">&larr; All analyses</a></p>
+</header>
+
+<p class="lede">JoyBelle's "Running Low" email (subject "Something's running low…") reminds Brush-On Glue buyers to reorder. Marketing's original request was to send it 90 days after a purchase. Before the reminder went live, I checked how often customers actually reorder glue. This page records what the order history showed, what was decided and why.</p>
+
+<div class="decision">
+  <h2>Decision: send it 60 days after the last glue order</h2>
+  <p>Customers reorder glue sooner than I expected. At 60 days the email lands while they are actually running low. At 90, most people who were going to reorder already have.</p>
+  <p><span class="live">Live</span> List <b>JOYBELLE Replenish Brush On Glue</b> switched on Dec 1, 2026 at 11:18 PM MT with Replenish set to 60 days. The five language versions (English, Spanish, French, German, Italian) were already running and approved. The first emails go out at the daily run, 8:10 AM MT.</p>
+</div>
+
+<h2>The decision record</h2>
+<div class="tablewrap"><table>
+  <tr><th>Item</th><th>Record</th></tr>
+  <tr><td>Question</td><td>How many days after a glue purchase should the "Running Low" reminder send?</td></tr>
+  <tr><td>Original request</td><td>90 days (Marketing, Nov 24, 2026)</td></tr>
+  <tr><td>Recommended</td><td>60 days, from the analysis below (Robbie Jackson, Dec 1, 2026)</td></tr>
+  <tr><td>Approved</td><td>60 days, Kaylinn (Marketing), Dec 1, 2026</td></tr>
+  <tr><td>Live</td><td>Dec 1, 2026, 11:18 PM MT</td></tr>
+  <tr><td>Next review</td><td>First send checked Dec 3; four-week review by Dec 22, 2026; recheck with a full year of glue sales in mid-January 2027</td></tr>
+</table></div>
+
+<h2>The numbers at a glance</h2>
+<div class="cards">
+  <div class="card"><div class="stat">64<small>days</small></div><p>Typical time between one glue order and the next (the median of 1,383 reorders).</p></div>
+  <div class="card"><div class="stat">51%<small>by day 60</small></div><p>Of customers who reorder within six months, half have done it by day 60. By day 90 it is 64%.</p></div>
+  <div class="card"><div class="stat">73<small>people</small></div><p>Opted-in buyers due at 60 days in the Nov 25 count, against 43 at 90. The first send's real number is on the list.</p></div>
+</div>
+
+<h2>How long customers wait before reordering</h2>
+<figure>
+  <h3>Days between one glue order and the next</h3>
+  <p class="sub">1,383 reorders, in 15-day groups. Hover a bar for its count.</p>
+<svg class="chart" viewBox="0 0 760 290" role="img" aria-labelledby="c1t c1d">
+<title id="c1t">How long customers wait before reordering glue</title><desc id="c1d">Bar chart of days between glue orders in 15-day groups; reorders are steady from about two weeks to four months, then taper off.</desc>
+<line class="grid" x1="44" x2="744" y1="246" y2="246"/><text class="tick" x="36" y="250" text-anchor="end">0</text>
+<line class="grid" x1="44" x2="744" y1="202" y2="202"/><text class="tick" x="36" y="206" text-anchor="end">50</text>
+<line class="grid" x1="44" x2="744" y1="158" y2="158"/><text class="tick" x="36" y="162" text-anchor="end">100</text>
+<line class="grid" x1="44" x2="744" y1="114" y2="114"/><text class="tick" x="36" y="118" text-anchor="end">150</text>
+<line class="grid" x1="44" x2="744" y1="70" y2="70"/><text class="tick" x="36" y="74" text-anchor="end">200</text>
+<line class="grid" x1="44" x2="744" y1="26" y2="26"/><text class="tick" x="36" y="30" text-anchor="end">250</text>
+<path class="bar" d="M45,246 V81.9 Q45,77.9 49,77.9 H92.8 Q96.8,77.9 96.8,81.9 V246 Z"><title>0–14 days: 191 reorders</title></path>
+<path class="bar" d="M98.8,246 V56.4 Q98.8,52.4 102.8,52.4 H146.6 Q150.6,52.4 150.6,56.4 V246 Z"><title>15–29 days: 220 reorders</title></path>
+<path class="bar" d="M152.7,246 V130.3 Q152.7,126.3 156.7,126.3 H200.5 Q204.5,126.3 204.5,130.3 V246 Z"><title>30–44 days: 136 reorders</title></path>
+<path class="bar" d="M206.5,246 V152.3 Q206.5,148.3 210.5,148.3 H254.3 Q258.3,148.3 258.3,152.3 V246 Z"><title>45–59 days: 111 reorders</title></path>
+<path class="bar" d="M260.4,246 V152.3 Q260.4,148.3 264.4,148.3 H308.2 Q312.2,148.3 312.2,152.3 V246 Z"><title>60–74 days: 111 reorders</title></path>
+<path class="bar" d="M314.2,246 V166.4 Q314.2,162.4 318.2,162.4 H362 Q366,162.4 366,166.4 V246 Z"><title>75–89 days: 95 reorders</title></path>
+<path class="bar" d="M368.1,246 V155 Q368.1,151 372.1,151 H415.9 Q419.9,151 419.9,155 V246 Z"><title>90–104 days: 108 reorders</title></path>
+<path class="bar" d="M421.9,246 V169 Q421.9,165 425.9,165 H469.7 Q473.7,165 473.7,169 V246 Z"><title>105–119 days: 92 reorders</title></path>
+<path class="bar" d="M475.8,246 V207.8 Q475.8,203.8 479.8,203.8 H523.6 Q527.6,203.8 527.6,207.8 V246 Z"><title>120–134 days: 48 reorders</title></path>
+<path class="bar" d="M529.6,246 V201.6 Q529.6,197.6 533.6,197.6 H577.4 Q581.4,197.6 581.4,201.6 V246 Z"><title>135–149 days: 55 reorders</title></path>
+<path class="bar" d="M583.5,246 V219.2 Q583.5,215.2 587.5,215.2 H631.3 Q635.3,215.2 635.3,219.2 V246 Z"><title>150–164 days: 35 reorders</title></path>
+<path class="bar" d="M637.3,246 V230.6 Q637.3,226.6 641.3,226.6 H685.1 Q689.1,226.6 689.1,230.6 V246 Z"><title>165–179 days: 22 reorders</title></path>
+<path class="bar" d="M691.2,246 V110.1 Q691.2,106.1 695.2,106.1 H739 Q743,106.1 743,110.1 V246 Z"><title>180 days or more: 159 reorders</title></path>
+<text class="tick" x="44" y="264" text-anchor="middle">0</text>
+<text class="tick" x="151.7" y="264" text-anchor="middle">30</text>
+<text class="tick" x="259.4" y="264" text-anchor="middle">60</text>
+<text class="tick" x="367.1" y="264" text-anchor="middle">90</text>
+<text class="tick" x="474.8" y="264" text-anchor="middle">120</text>
+<text class="tick" x="582.5" y="264" text-anchor="middle">150</text>
+<text class="tick" x="690.2" y="264" text-anchor="start">180+</text>
+<text class="axis" x="394" y="286" text-anchor="middle">days until the next glue order</text>
+<line class="mark-rec" x1="259.4" x2="259.4" y1="18" y2="246"/><text class="mark-label" x="253.4" y="14" text-anchor="end">Chosen: 60</text>
+<line class="mark-old" x1="367.1" x2="367.1" y1="18" y2="246"/><text class="mark-label" x="373.1" y="14">Original request: 90</text>
+</svg>
+  <figcaption>Reorders are steady from about two weeks out to four months, then taper off. The middle of the pack reorders at about two months.</figcaption>
+  <details><summary>Show the numbers</summary>
+  <div class="tablewrap"><table>
+    <tr><th>Days until next order</th><th class="num">Reorders</th></tr>
+    <tr><td>0–14</td><td class="num">191</td></tr><tr><td>15–29</td><td class="num">220</td></tr>
+    <tr><td>30–44</td><td class="num">136</td></tr><tr><td>45–59</td><td class="num">111</td></tr>
+    <tr class="hl"><td>60–74</td><td class="num">111</td></tr><tr><td>75–89</td><td class="num">95</td></tr>
+    <tr><td>90–104</td><td class="num">108</td></tr><tr><td>105–119</td><td class="num">92</td></tr>
+    <tr><td>120–134</td><td class="num">48</td></tr><tr><td>135–149</td><td class="num">55</td></tr>
+    <tr><td>150–164</td><td class="num">35</td></tr><tr><td>165–179</td><td class="num">22</td></tr>
+    <tr><td>180 or more</td><td class="num">159</td></tr>
+  </table></div></details>
+</figure>
+
+<h2>By day 90, two out of three reorders have already happened</h2>
+<figure>
+  <h3>Share of reorders that have already happened, by day</h3>
+  <p class="sub">Of customers who reorder within six months. Hover the line for any 15-day point.</p>
+<svg class="chart" viewBox="0 0 760 290" role="img" aria-labelledby="c2t c2d">
+<title id="c2t">Share of reorders that have already happened, by day</title><desc id="c2d">Line rising from 0% at day 0 to 51% at day 60, 64% at day 90 and 100% at day 180.</desc>
+<line class="grid" x1="52" x2="742" y1="240" y2="240"/><text class="tick" x="44" y="244" text-anchor="end">0%</text>
+<line class="grid" x1="52" x2="742" y1="185" y2="185"/><text class="tick" x="44" y="189" text-anchor="end">25%</text>
+<line class="grid" x1="52" x2="742" y1="130" y2="130"/><text class="tick" x="44" y="134" text-anchor="end">50%</text>
+<line class="grid" x1="52" x2="742" y1="75" y2="75"/><text class="tick" x="44" y="79" text-anchor="end">75%</text>
+<line class="grid" x1="52" x2="742" y1="20" y2="20"/><text class="tick" x="44" y="24" text-anchor="end">100%</text>
+<text class="tick" x="52" y="258" text-anchor="middle">0</text>
+<text class="tick" x="167" y="258" text-anchor="middle">30</text>
+<text class="tick" x="282" y="258" text-anchor="middle">60</text>
+<text class="tick" x="397" y="258" text-anchor="middle">90</text>
+<text class="tick" x="512" y="258" text-anchor="middle">120</text>
+<text class="tick" x="627" y="258" text-anchor="middle">150</text>
+<text class="tick" x="742" y="258" text-anchor="middle">180</text>
+<text class="axis" x="397" y="280" text-anchor="middle">days since the last glue order</text>
+<line class="mark-rec" x1="282" x2="282" y1="20" y2="240"/><line class="mark-old" x1="397" x2="397" y1="20" y2="240"/>
+<polyline class="line" points="52,240 71.2,231.5 90.3,218.2 109.5,206.4 128.7,193.6 147.8,181.9 167,167.6 186.2,158.8 205.3,151.8 224.5,145.5 243.7,138.8 262.8,134 282,127.7 301.2,123 320.3,117 339.5,114 358.7,108.5 377.8,104.7 397,98.2 416.2,88.7 435.3,81.6 454.5,73.4 473.7,67.9 492.8,63.1 512,56.1 531.2,51.8 550.3,48.6 569.5,45.6 588.7,41.8 607.8,36.8 627,32 646.2,29.3 665.3,26.8 684.5,25.5 703.7,24 722.8,22.5 742,20"/>
+<circle class="hit" cx="52" cy="240" r="9"><title>Day 0: 0% of reorders done</title></circle>
+<circle class="hit" cx="109.5" cy="206.4" r="9"><title>Day 15: 15% of reorders done</title></circle>
+<circle class="hit" cx="167" cy="167.6" r="9"><title>Day 30: 33% of reorders done</title></circle>
+<circle class="hit" cx="224.5" cy="145.5" r="9"><title>Day 45: 43% of reorders done</title></circle>
+<circle class="hit" cx="282" cy="127.7" r="9"><title>Day 60: 51% of reorders done</title></circle>
+<circle class="hit" cx="339.5" cy="114" r="9"><title>Day 75: 57% of reorders done</title></circle>
+<circle class="hit" cx="397" cy="98.2" r="9"><title>Day 90: 64% of reorders done</title></circle>
+<circle class="hit" cx="454.5" cy="73.4" r="9"><title>Day 105: 76% of reorders done</title></circle>
+<circle class="hit" cx="512" cy="56.1" r="9"><title>Day 120: 84% of reorders done</title></circle>
+<circle class="hit" cx="569.5" cy="45.6" r="9"><title>Day 135: 88% of reorders done</title></circle>
+<circle class="hit" cx="627" cy="32" r="9"><title>Day 150: 95% of reorders done</title></circle>
+<circle class="hit" cx="684.5" cy="25.5" r="9"><title>Day 165: 97% of reorders done</title></circle>
+<circle class="hit" cx="742" cy="20" r="9"><title>Day 180: 100% of reorders done</title></circle>
+<circle class="dot-rec" cx="282" cy="127.7" r="5"><title>Day 60: 51% of reorders done</title></circle><text class="mark-label" x="291" y="143.7">51% by day 60</text>
+<circle class="dot-old" cx="397" cy="98.2" r="5"><title>Day 90: 64% of reorders done</title></circle><text class="mark-label" x="406" y="114.2">64% by day 90</text>
+</svg>
+  <figcaption>A 90-day reminder would arrive after most natural reorders. At 60, half have reordered and the rest are still actively buying.</figcaption>
+  <details><summary>Show the numbers</summary>
+  <div class="tablewrap"><table>
+    <tr><th>Glue purchases at least six months old</th><th class="num">Reordered within</th><th class="num">Share</th></tr>
+    <tr><td>3,583 purchases</td><td class="num">30 days</td><td class="num">8.1%</td></tr>
+    <tr><td></td><td class="num">45 days</td><td class="num">10.5%</td></tr>
+    <tr class="hl"><td></td><td class="num">60 days</td><td class="num">12.5%</td></tr>
+    <tr><td></td><td class="num">75 days</td><td class="num">14.0%</td></tr>
+    <tr><td></td><td class="num">90 days</td><td class="num">15.8%</td></tr>
+    <tr><td></td><td class="num">120 days</td><td class="num">20.5%</td></tr>
+    <tr><td></td><td class="num">150 days</td><td class="num">23.2%</td></tr>
+    <tr><td></td><td class="num">180 days</td><td class="num">24.5%</td></tr>
+  </table></div></details>
+</figure>
+
+<h2>What this means for the email</h2>
+<ul class="plain">
+  <li><b>It arrives at the right moment.</b> At 60 days half of the customers who will reorder have done it, and the rest are still actively buying. "Running low" is actually true for them.</li>
+  <li><b>Nobody gets nagged after reordering.</b> The 60-day clock restarts every time a customer buys glue, so someone who reorders on their own only gets the email 60 days after that order. Each purchase earns at most one reminder.</li>
+  <li><b>The first send catches up recent buyers.</b> Switching the list on included everyone subscribed whose last glue order was 60 to 180 days ago: about 73 people at the Nov 25 count. A buyer whose last order is older than 180 days is left to win-back mail.</li>
+  <li><b>It's a small, targeted email.</b> About one in five glue buyers has reordered so far (819 of 3,970). Expect a modest audience that grows steadily, not a big blast.</li>
+  <li><b>Only opted-in customers get it.</b> The reminder goes to buyers confirmed on JoyBelle's newsletter on the day it sends, and never to anyone who unsubscribed.</li>
+</ul>
+
+<h2>What happens next</h2>
+<ol class="flow">
+  <li><b>First send, Dec 2, 8:10 AM MT.</b><span>The daily run adds the due buyers to the list and the running "Running Low" automation sends in each person's language.</span></li>
+  <li><b>First-send check, by Dec 3.</b><span>The number joined is compared with the list's count, and the sends are confirmed.</span></li>
+  <li><b>Four-week review, by Dec 22.</b><span>Sends, bounces, unsubscribes and reorders; and a check that nobody got two reminders for one order.</span></li>
+  <li><b>Recheck with a full year of data, mid-January 2027.</b><span>Glue's sales history starts Jan 14, 2026. With a full year, the 60-day choice is checked again against customers beyond the launch months.</span></li>
+</ol>
+
+<h2>About the data</h2>
+<ul class="plain">
+  <li><b>What was counted:</b> 5,467 paid Brush-On Glue orders (SKU <code style="font-size:.9em">JoyBelle-BrushOnGlue</code>, the only glue product) from 3,970 customers, Jan 14 to Dec 1, 2026. That is glue's whole sales history.</li>
+  <li><b>What was left out:</b> canceled and fraud orders. Orders a day or two apart count as one purchase, so a split checkout is not a "reorder".</li>
+  <li><b>Bottles per order:</b> 97% of orders are a single bottle, so the time between orders is a fair measure of how long one bottle lasts.</li>
+  <li><b>The day-60 and day-90 shares</b> use only purchases at least six months old, so every customer had the full six months to reorder. Those are mostly launch-month buyers, which is why a recheck is planned.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> Zoho Analytics order-item exports (orders through Mar 31, 2026) and the integration's order records (from Mar 13, 2026), combined without double counting. Analysis run Dec 1, 2026.</li>
+  <li><span class="pill">Internal</span> The SKU journeys build (Nov 24, 2026) and its live count on the Lists page, which supplied the Nov 25 audience figures.</li>
+</ul>
+</div>
+</body>
+</html>
