@@ -20,9 +20,10 @@
 }
 
 $body-family: "Inter", "Helvetica Neue", sans-serif;
-// Page model 2 (the user 2026-12-02): 90% of the former 15px -- the size the user ran every laptop at
-// through browser zoom. Everything set in rem (controls, headings, spacing) scales with it.
-$body-size: 13.5px;
+// Page model 2 (the user 2026-12-02): 14px -- a step up from the 90% (13.5px) the user ran every
+// laptop at through browser zoom, still without a horizontal scroll on the matrices. Everything set
+// in rem (controls, headings, spacing, the sidebar) scales with it.
+$body-size: 14px;
 $background: $white-bis;
 $body-background-color: $white-bis;
 $primary: #0055d4;

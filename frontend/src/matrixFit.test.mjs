@@ -32,7 +32,14 @@ test('the box ends at the window bottom less what the page shows below it, never
 
 test('every page fits its tables; the boxes stop a scroll at their end from moving the page', () => {
   assert.match(TABLE_BOXES, /\.b-table \.table-wrapper/);
-  assert.match(TABLE_BOXES, /\.table-container:not\(\[data-matrix-fit\]\)/);
+  assert.match(TABLE_BOXES, /\.main \.table-container/);
+  // erinos.567 regression: a box is measured at its natural height (cap lifted), never capped --
+  // otherwise a box first fitted before its rows arrived kept that short height.
+  const src = read('./matrixFit.mjs');
+  assert.match(src, /el\.style\.maxHeight = 'none';\n {2}const r = el\.getBoundingClientRect\(\);/);
+  // A scroll only moves the fades; it never refits.
+  assert.match(src, /const onScroll = \(\) => measure\(el, false\);/);
+  assert.match(src, /el\.addEventListener\('scroll', onScroll/);
   const app = read('./App.vue');
   assert.match(app, /fitTables\(/);
   assert.match(read('./assets/style.scss'), /overscroll-behavior: contain;/);

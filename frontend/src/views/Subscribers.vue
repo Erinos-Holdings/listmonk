@@ -877,7 +877,10 @@ export default Vue.extend({
 
     // SUBSCRIBERS-FILTERS D4 -- the Lists dropdown's options and enablement.
     listOpts() {
-      return listOptions(this.lists, this.brandSelection, this.queryParams.listID);
+      // Page model 2: under All brands the navbar launch filter narrows the lists offered.
+      return listOptions(this.lists, this.brandSelection, this.queryParams.listID, {
+        launch: this.$store.getters.launch, docs: this.$store.getters.launchDocs,
+      });
     },
 
     // D5 -- the Status dropdown is enabled only on a list route.

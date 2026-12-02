@@ -140,6 +140,11 @@ export function changedFilters(getPref, session, query) {
 // Reset: unset every filter pref (setPref(k, undefined) drops the key from the blob) and remove
 // every page-state and session-state key. The caller then reloads the route without its query, so
 // every page and the store start from the defaults. Never throws.
+// The pane (tab) choices Reset puts back to their defaults -- the Brands and Analytics pages open on
+// Matrix again (the user, 2026-12-02). A pane is NOT a filter: being on another tab never lights the
+// button (changedFilters does not read these).
+export const RESET_PANES = Object.freeze(['brands.pane', 'analytics.pane']);
+
 export function resetFilterStorage(setPref, session) {
   Object.keys(FILTER_PREFS).forEach((k) => {
     try {
@@ -157,7 +162,7 @@ export function resetFilterStorage(setPref, session) {
       keys.push(session.key(i));
     }
     keys.forEach((k) => {
-      if (typeof k === 'string' && (k.startsWith(PAGE_STATE_PREFIX) || k in SESSION_STATES)) {
+      if (typeof k === 'string' && (k.startsWith(PAGE_STATE_PREFIX) || k in SESSION_STATES || RESET_PANES.includes(k))) {
         session.removeItem(k);
       }
     });

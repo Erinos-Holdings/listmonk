@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  FILTER_PREFS, PAGE_SAVERS, SESSION_STATES, changedFilters, resetFilterStorage,
+  FILTER_PREFS, PAGE_SAVERS, RESET_PANES, SESSION_STATES, changedFilters, resetFilterStorage,
 } from './resetFilters.mjs'; // eslint-disable-line import/extensions
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,7 +68,9 @@ test('global selections, page searches, sorts, modes and link scopes are each ch
   );
 });
 
-test('reset clears every filter and keeps panes and layout prefs', () => {
+// Page model 2 (the user 2026-12-02): Reset also puts the Brands and Analytics tabs back to Matrix
+// (RESET_PANES); the Dashboard pane and layout prefs are kept.
+test('reset clears every filter and the Brands/Analytics tabs, and keeps layout prefs', () => {
   const raw = {
     'brand.lang': 'es', 'brand.tag': 'BFCM-2026', 'dashboard.pane': 'ses', 'settings.tab': 2,
   };
@@ -78,7 +80,8 @@ test('reset clears every filter and keeps panes and layout prefs', () => {
   });
   resetFilterStorage(p.set, s);
   assert.deepEqual(raw, { 'dashboard.pane': 'ses', 'settings.tab': 2 });
-  assert.deepEqual(s.keys().sort(), ['analytics.pane', 'brands.pane']);
+  assert.deepEqual(s.keys(), []);
+  assert.deepEqual(RESET_PANES, ['brands.pane', 'analytics.pane']);
   assert.deepEqual(changedFilters(p.get, s, {}), []);
 });
 

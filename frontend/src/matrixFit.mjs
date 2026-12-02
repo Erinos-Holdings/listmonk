@@ -36,8 +36,15 @@ export function fitTarget({
   return Math.max(FIT_FLOOR, Math.floor(windowHeight - boxTop - below));
 }
 
-// Measures and fits one scroll box (fitTarget); true when it was fitted.
+// Measures and fits one scroll box (fitTarget); true when it was fitted. The box is measured at its
+// NATURAL height (its cap lifted for the measurement, inside one frame, its scroll position kept):
+// measuring the capped box read the empty space a previous, smaller fit left below it as "content
+// below", so a box first fitted before its rows arrived stayed that short (erinos.567: the Total row
+// sat mid-screen, not at the window's bottom).
 export function fitBox(el) {
+  /* eslint-disable no-param-reassign */
+  const { scrollTop } = el;
+  el.style.maxHeight = 'none';
   const r = el.getBoundingClientRect();
   const doc = document.documentElement;
   const h = fitTarget({
@@ -46,17 +53,19 @@ export function fitBox(el) {
     docHeight: doc.scrollHeight,
     windowHeight: window.innerHeight,
   });
-  el.style.maxHeight = h === null ? '' : `${h}px`; // eslint-disable-line no-param-reassign
+  el.style.maxHeight = h === null ? '' : `${h}px`;
+  el.scrollTop = scrollTop;
+  /* eslint-enable no-param-reassign */
   return h !== null;
 }
 
-// The scroll boxes fitTables fits: every frozen-header table box (style.scss), except the matrices,
-// which v-matrix-fit fits together with their fades.
-export const TABLE_BOXES = '.main .table-container:not([data-matrix-fit]), .main .b-table .table-wrapper';
+// The scroll boxes fitTables fits: every frozen-header table box (style.scss).
+export const TABLE_BOXES = '.main .table-container, .main .b-table .table-wrapper';
 
 // Fits every table box on the page; App.vue runs it after each route change, resize and DOM update.
+// A matrix box (v-matrix-fit) is fitted through its directive, which places its fades too.
 export function fitTables(root = document) {
-  root.querySelectorAll(TABLE_BOXES).forEach((el) => fitBox(el));
+  root.querySelectorAll(TABLE_BOXES).forEach((el) => (el.matrixFit ? el.matrixFit.run() : fitBox(el)));
 }
 
 // Which fades show: top once scrolled down, bottom while rows remain below the visible part. A
@@ -94,12 +103,16 @@ function place(fade, b, on) {
   fade.classList.toggle('is-on', on);
 }
 
-function measure(el) {
+// refit: also fit the box to the window (on load, resize and row changes) -- a scroll only moves the
+// fades (fitting lifts the cap for a moment, which must never happen mid-scroll).
+function measure(el, refit) {
   const st = el.matrixFit;
   if (!st) {
     return;
   }
-  fitBox(el);
+  if (refit) {
+    fitBox(el);
+  }
 
   const table = el.querySelector('table');
   const caption = table ? table.querySelector(':scope > caption') : null;
@@ -129,13 +142,13 @@ export const matrixFit = {
       el.parentNode.insertBefore(d, el.nextSibling);
       return d;
     };
-    const run = () => measure(el);
-    el.setAttribute('data-matrix-fit', ''); // fitTables skips it (TABLE_BOXES)
+    const run = () => measure(el, true);
+    const onScroll = () => measure(el, false);
     // eslint-disable-next-line no-param-reassign
     el.matrixFit = {
-      top: fade('matrix-fade-top'), bottom: fade('matrix-fade-bottom'), run,
+      top: fade('matrix-fade-top'), bottom: fade('matrix-fade-bottom'), run, onScroll,
     };
-    el.addEventListener('scroll', run, { passive: true });
+    el.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', run);
     run();
   },
@@ -152,7 +165,7 @@ export const matrixFit = {
     if (!st) {
       return;
     }
-    el.removeEventListener('scroll', st.run);
+    el.removeEventListener('scroll', st.onScroll);
     window.removeEventListener('resize', st.run);
     st.top.remove();
     st.bottom.remove();

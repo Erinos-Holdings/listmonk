@@ -8,7 +8,7 @@
 // correction of a route happens in the guard (subscribersRouteFix) before the page mounts, so the
 // page never issues a request the server refuses.
 import { LANG_VALUES, SUBSCRIBER_ROUTES, normalizeLang } from './langScope.mjs'; // eslint-disable-line import/extensions
-import { scopeListIds, storeLists } from './brandScope.mjs'; // eslint-disable-line import/extensions
+import { matchesLaunch, scopeListIds, storeLists } from './brandScope.mjs'; // eslint-disable-line import/extensions
 import { groupLists } from './listGroups.mjs'; // eslint-disable-line import/extensions
 import {
   RESTORE_PARAM, SORT_ORDERS, enumOf, isOwnRestore, keptListId, pageNumberOf, routeHasAny, textOf,
@@ -87,8 +87,11 @@ const nameOf = (l) => (l && typeof l.name === 'string' ? l.name : '');
 // else null. Under a brand, a group or No brand: that scope's lists, byBrand empty. Page model 2
 // (the user 2026-12-02; was disabled): under All brands every list is offered -- the ordinary ones
 // in byBrand, one { brand, lists } group per brand slug (A-Z, the brandless last as brand ''), the
-// system lists of every brand in system -- so the control is always enabled.
-export function listOptions(lists, selection, routeListId) {
+// system lists of every brand in system -- so the control is always enabled. Under All brands the
+// navbar launch filter narrows them (the user, 2026-12-02): `launch` with its `docs` keeps only the
+// lists of brands matching it (brandScope.mjs::matchesLaunch); a brandless list is always kept, as
+// No brand is in the selector.
+export function listOptions(lists, selection, routeListId, { launch = 'all', docs = [] } = {}) {
   const all = storeLists(lists);
   const rid = Number.isInteger(routeListId) && routeListId > 0 ? routeListId : null;
   // Fork (brand groups, integrations BRAND-GROUPS-SPEC D6) -- a group is scoped too: its lists.
@@ -96,7 +99,8 @@ export function listOptions(lists, selection, routeListId) {
     ? scopeListIds(all, selection) : null;
   // A selection that resolves to no scope (All brands, or a group's stored shape) reads as All brands.
   const scoped = Array.isArray(scopeIds);
-  const ids = scoped ? scopeIds : all.filter((l) => l).map((l) => l.id);
+  const launchOk = (l) => !l.brand || matchesLaunch(l.brand, launch, docs);
+  const ids = scoped ? scopeIds : all.filter((l) => l && launchOk(l)).map((l) => l.id);
   // SUBSCRIBERS-FILTERS-2-SPEC D5 -- the one grouping, shared with the Campaigns page.
   const grouped = groupLists(all.filter((l) => l && ids.includes(l.id)));
   let { ordinary } = grouped;

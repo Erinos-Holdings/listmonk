@@ -144,6 +144,16 @@ test('list options', () => {
   assert.deepEqual(ids(a.system), [4, 3]);
   assert.equal(a.extra, null);
   assert.equal(listOptions(LISTS, undefined, null).enabled, true);
+  // Under All brands the launch filter narrows by brand; the brandless are always kept.
+  const docs = [{ brand: 'ruze', stage: 'launched' }, { brand: 'shala', stage: 'presend' }];
+  const launched = listOptions(LISTS, { kind: 'all' }, null, { launch: 'launched', docs });
+  assert.deepEqual(launched.byBrand.map((g) => g.brand), ['ruze', '']);
+  assert.deepEqual(ids(launched.system), [4, 3]);
+  const presend = listOptions(LISTS, { kind: 'all' }, null, { launch: 'presend', docs });
+  assert.deepEqual(presend.byBrand.map((g) => g.brand), ['shala', '']);
+  assert.deepEqual(presend.system, []);
+  // A brand selection is the brand's own lists whatever the launch value.
+  assert.deepEqual(ids(listOptions(LISTS, RUZE, null, { launch: 'presend', docs }).ordinary), [2, 1]);
   // Fork (integrations BRAND-GROUPS-SPEC I7) -- a group is scoped: enabled, the members' lists.
   const g = listOptions(LISTS, { kind: 'group', group: 'incubating', slugs: ['ruze', 'shala'] }, null);
   assert.equal(g.enabled, true);
@@ -199,7 +209,8 @@ test('status gate', () => {
   assert.match(subs, /statusOn\(\) \{\s*return statusEnabled\(this\.queryParams\.listID\);/);
   assert.match(subs, /data-cy="select-status"[\s\S]*?:disabled="!statusOn"/);
   assert.match(subs, /data-cy="select-list"[\s\S]*?:disabled="!listOpts\.enabled"/);
-  assert.match(subs, /listOpts\(\) \{\s*return listOptions\(this\.lists, this\.brandSelection, this\.queryParams\.listID\);/);
+  // Page model 2: the navbar launch filter rides along (it narrows All brands).
+  assert.match(subs, /listOpts\(\) \{[\s\S]*?return listOptions\(this\.lists, this\.brandSelection, this\.queryParams\.listID, \{\s*launch: this\.\$store\.getters\.launch, docs: this\.\$store\.getters\.launchDocs,\s*\}\);/);
 });
 
 // I11 -- the page's controls: no language picker, no segment or language chip.
