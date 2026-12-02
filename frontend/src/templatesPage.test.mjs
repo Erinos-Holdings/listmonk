@@ -27,8 +27,10 @@ const DOCS = [{ brand: 'bnkd', status: 'unknown', stage: 'presend' }, { brand: '
 const ids = (opts) => templateRows(T, { selection: ALL, ...opts }).map((t) => t.id);
 
 test('Footer | Other: official templates are Footer, everything else Other', () => {
-  assert.deepEqual([...TEMPLATE_KINDS], ['other', 'footer']);
-  assert.equal(normalizeTemplateKind('x'), 'other');
+  // Footer first and the default (the user, 2026-12-02; was Other).
+  assert.deepEqual([...TEMPLATE_KINDS], ['footer', 'other']);
+  assert.equal(normalizeTemplateKind('x'), 'footer');
+  // (The page passes the kind it normalized; the helper's own parameter default stays Other.)
   assert.deepEqual(ids({}), [1, 2, 3]);
   assert.deepEqual(ids({ kind: 'footer' }), [4, 5]);
 });

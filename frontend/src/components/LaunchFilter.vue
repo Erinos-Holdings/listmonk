@@ -15,18 +15,22 @@
         {{ $t('brand.launch.all') }}
       </b-radio-button>
       <!-- Fork (integrations listmonk/LAUNCH-STAGE-SPEC D6) -- one button per stage; a stage
-           button is disabled at count 0 (launchOptionDisabled), All never by count. -->
+           button is disabled at count 0 (launchOptionDisabled), All never by count. Page model 2
+           (the user 2026-12-02): no count in the label (room in the navbar); the count on hover. -->
       <b-radio-button v-model="value" native-value="launched" size="is-small" type="is-primary"
-        :disabled="optionDisabled(counts.launched)" data-cy="launch-launched">
-        {{ $t('brand.launch.launched', { n: counts.launched }) }}
+        :disabled="optionDisabled(counts.launched)" :title="$t('brand.launch.count', { n: counts.launched })"
+        data-cy="launch-launched">
+        {{ $t('brand.launch.launched') }}
       </b-radio-button>
       <b-radio-button v-model="value" native-value="waitlist" size="is-small" type="is-primary"
-        :disabled="optionDisabled(counts.waitlist)" data-cy="launch-waitlist">
-        {{ $t('brand.launch.waitlist', { n: counts.waitlist }) }}
+        :disabled="optionDisabled(counts.waitlist)" :title="$t('brand.launch.count', { n: counts.waitlist })"
+        data-cy="launch-waitlist">
+        {{ $t('brand.launch.waitlist') }}
       </b-radio-button>
       <b-radio-button v-model="value" native-value="presend" size="is-small" type="is-primary"
-        :disabled="optionDisabled(counts.presend)" data-cy="launch-presend">
-        {{ $t('brand.launch.presend', { n: counts.presend }) }}
+        :disabled="optionDisabled(counts.presend)" :title="$t('brand.launch.count', { n: counts.presend })"
+        data-cy="launch-presend">
+        {{ $t('brand.launch.presend') }}
       </b-radio-button>
     </b-field>
   </div>

@@ -27,7 +27,8 @@
     <brand-context-notice v-for="b in noticeBrands" :key="`notice-${b}`" :record-brand="b"
       :kind="$tc('globals.terms.campaign', 1).toLowerCase()" />
 
-    <form @submit.prevent="onSubmit">
+    <!-- Page model 2: the fields' on-border labels need room below the header rule. -->
+    <form class="analytics-form" @submit.prevent="onSubmit">
       <div class="columns">
         <div class="column is-6">
           <b-field :label="$t('globals.terms.campaigns')" label-position="on-border">

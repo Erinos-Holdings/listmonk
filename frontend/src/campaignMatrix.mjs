@@ -186,15 +186,16 @@ export function statusCell(row) {
 
 export const MODES = Object.freeze(['pct', 'num']);
 
-// D4: the kind pill -- the Campaigns page's kinds (campaignsRouteQuery.mjs SCOPE_KINDS), default All.
+// D4: the kind pill -- the Campaigns page's kinds (campaignsRouteQuery.mjs SCOPE_KINDS); default
+// Broadcasts, as on the Campaigns page (the user, 2026-12-02; was All).
 export const KINDS = Object.freeze(['all', 'broadcasts', 'automations']);
 
 // MATRIX-VIEWS D2: the Health | Attribution view toggle.
 export const VIEWS = Object.freeze(['health', 'attribution']);
 
-// D5: default sort Date descending; mode %/$; kind All; view Health (MATRIX-VIEWS D2).
+// D5: default sort Date descending; mode %/$; kind Broadcasts; view Health (MATRIX-VIEWS D2).
 export const DEFAULT_STATE = Object.freeze({
-  sort: Object.freeze({ field: 'date', order: 'desc' }), mode: 'pct', kind: 'all', view: 'health',
+  sort: Object.freeze({ field: 'date', order: 'desc' }), mode: 'pct', kind: 'broadcasts', view: 'health',
 });
 
 // The sessionStorage key of { sort, mode, kind, view }.

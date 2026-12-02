@@ -364,8 +364,9 @@ test('D7: the GP colour compares the send-day rate against the STORED thresholds
 test('state: the session state round-trips and anything unreadable is the default', () => {
   const mem = new Map();
   const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) };
+  // Kind Broadcasts by default (the user, 2026-12-02; was All).
   assert.deepEqual(loadState(store), {
-    sort: { field: 'date', order: 'desc' }, mode: 'pct', kind: 'all', view: 'health',
+    sort: { field: 'date', order: 'desc' }, mode: 'pct', kind: 'broadcasts', view: 'health',
   });
   assert.equal(saveState(store, {
     sort: { field: 'views', order: 'asc' }, mode: 'num', kind: 'automations', view: 'attribution',

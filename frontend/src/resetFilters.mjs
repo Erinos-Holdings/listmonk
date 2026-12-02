@@ -37,7 +37,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // The five global selections first (store/index.js reads them), then the page filters.
 export const FILTER_PREFS = Object.freeze({
   'brand.global': (v) => (v === null || v === undefined ? ALL : v),
-  'brand.launch': (v) => v || 'all',
+  'brand.launch': (v) => v || 'launched', // the store's unset default (store/index.js launchStored)
   [LANG_PREF]: (v) => v || 'all',
   [TAG_PREF]: (v) => v || '',
   [MODE_PREF]: (v) => normalizeMode(v || 'off'),

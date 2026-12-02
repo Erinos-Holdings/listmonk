@@ -55,12 +55,17 @@
       <div class="page-toolbar">
         <div>
           <b-field grouped>
-            <!-- D4 -- the lists of the brand scope, system lists grouped last; disabled under All
-                 brands unless the route already names a list (then All lists + that list). -->
+            <!-- D4 -- the lists of the brand scope, system lists grouped last. Page model 2 (the
+                 user 2026-12-02): under All brands every list, one group per brand, then the system
+                 lists (subscriberFilters.mjs::listOptions). -->
             <b-select data-cy="select-list" :aria-label="$t('subscribers.listFilter')"
               :value="queryParams.listID || ''" :disabled="!listOpts.enabled" @input="onListSelect">
               <option value="">{{ $t('subscribers.allLists') }}</option>
               <option v-for="l in listOpts.ordinary" :key="l.id" :value="l.id">{{ l.name }}</option>
+              <optgroup v-for="g in listOpts.byBrand" :key="`b-${g.brand}`"
+                :label="g.brand ? brandLabelOf(g.brand, brandRows) : $t('brand.selector.none')">
+                <option v-for="l in g.lists" :key="l.id" :value="l.id">{{ l.name }}</option>
+              </optgroup>
               <optgroup v-if="listOpts.system.length" :label="$t('subscribers.systemLists')">
                 <option v-for="l in listOpts.system" :key="l.id" :value="l.id">{{ l.name }}</option>
               </optgroup>
@@ -278,7 +283,7 @@ import SubscriberForm from './SubscriberForm.vue';
 import CopyText from '../components/CopyText.vue';
 import { campaignLangLabel, sendLangLabel } from '../langs';
 import {
-  effectiveListIds, filterByIds, gridFilterOf, scopeUnion, subscriberExportParams, subscriberQueryBody,
+  brandLabelOf, effectiveListIds, filterByIds, gridFilterOf, scopeUnion, subscriberExportParams, subscriberQueryBody,
 } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import {
   answeredFilter, bulkTarget, byQueryLangNote, langParam, routeLangLabel, subscriberResponseCurrent,
@@ -372,6 +377,9 @@ export default Vue.extend({
   },
 
   methods: {
+    // Page model 2 -- a brand group's label in the Lists dropdown under All brands.
+    brandLabelOf,
+
     // Count the lists from which a subscriber has not unsubscribed.
     listCount(lists) {
       return lists.reduce((defVal, item) => (defVal + (item.subscriptionStatus !== 'unsubscribed' ? 1 : 0)), 0);

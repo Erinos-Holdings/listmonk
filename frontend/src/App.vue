@@ -163,6 +163,7 @@ import TagSelector from './components/TagSelector.vue';
 import CampaignModeToggle from './components/CampaignModeToggle.vue';
 import HealthSync from './components/HealthSync.vue';
 import ResetFilters from './components/ResetFilters.vue';
+import { fitTables } from './matrixFit.mjs'; // eslint-disable-line import/extensions
 
 export default Vue.extend({
   name: 'App',
@@ -478,6 +479,21 @@ export default Vue.extend({
     this.reviewPending = null;
     window.addEventListener('message', this.onReviewMessage);
     this.$events.$on('review.select-result', this.onReviewSelectResult);
+
+    // Fork (page model 2, the user 2026-12-02) -- every table's scroll box ends at the window's
+    // bottom (matrixFit.mjs fitTables), so the page never scrolls its header and filters away. Run
+    // after any change under .main (a route, rows arriving, a toggle) and on resize, debounced.
+    let fitTimer = null;
+    const fitSoon = () => {
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(() => window.requestAnimationFrame(() => fitTables()), 50);
+    };
+    window.addEventListener('resize', fitSoon);
+    // childList only: fitting writes a style attribute, which must not re-trigger the observer.
+    if (window.MutationObserver) {
+      new MutationObserver(fitSoon).observe(this.$el, { childList: true, subtree: true });
+    }
+    fitSoon();
   },
 });
 </script>

@@ -4,16 +4,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FADE_ROWS, fadeBoxes, fadeState, fitHeight,
+  FADE_ROWS, FIT_FLOOR, MAX_BELOW, TABLE_BOXES, fadeBoxes, fadeState, fitTarget,
 } from './matrixFit.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the box ends at the window bottom, never below the floor', () => {
-  assert.equal(fitHeight(200, 1000), 788);
-  assert.equal(fitHeight(200, 1000, 0), 800);
-  assert.equal(fitHeight(900, 1000), 240, 'a short window keeps a usable box');
-  assert.equal(fitHeight(200.6, 1000.4), 787);
+test('the box ends at the window bottom less what the page shows below it, never below the floor', () => {
+  // A matrix: only the page padding (24px) below the box.
+  assert.equal(fitTarget({
+    boxTop: 200, boxBottom: 1800, docHeight: 1824, windowHeight: 1000,
+  }), 776);
+  // A b-table: the bottom page numbers (50px) and the padding below the box.
+  assert.equal(fitTarget({
+    boxTop: 260, boxBottom: 900, docHeight: 974, windowHeight: 1000,
+  }), 666);
+  assert.equal(fitTarget({
+    boxTop: 900, boxBottom: 1300, docHeight: 1320, windowHeight: 1000,
+  }), FIT_FLOOR, 'a short window keeps a usable box');
+  // A box with a section below it (the Brands Usage guide) is left alone.
+  assert.equal(fitTarget({
+    boxTop: 200, boxBottom: 600, docHeight: 600 + MAX_BELOW + 1, windowHeight: 1000,
+  }), null);
+  assert.equal(fitTarget({
+    boxTop: 200, boxBottom: 600, docHeight: 600 + MAX_BELOW, windowHeight: 1000,
+  }), 1000 - 200 - MAX_BELOW);
+});
+
+test('every page fits its tables; the boxes stop a scroll at their end from moving the page', () => {
+  assert.match(TABLE_BOXES, /\.b-table \.table-wrapper/);
+  assert.match(TABLE_BOXES, /\.table-container:not\(\[data-matrix-fit\]\)/);
+  const app = read('./App.vue');
+  assert.match(app, /fitTables\(/);
+  assert.match(read('./assets/style.scss'), /overscroll-behavior: contain;/);
 });
 
 test('fades: top once scrolled, bottom while rows remain below', () => {

@@ -132,23 +132,28 @@ test('list options', () => {
   assert.equal(n.enabled, true);
   assert.deepEqual(ids(n.ordinary), [6]);
   assert.deepEqual(n.system, []);
-  // All brands, no route list: disabled, nothing to offer.
-  assert.deepEqual(listOptions(LISTS, { kind: 'all' }, null), {
-    enabled: false, ordinary: [], system: [], extra: null,
-  });
-  assert.equal(listOptions(LISTS, undefined, null).enabled, false);
+  assert.deepEqual(n.byBrand, [], 'a scope lists its lists flat');
+  // Page model 2 (the user 2026-12-02; was disabled): All brands offers every list -- the ordinary
+  // ones grouped by brand (A-Z, the brandless last), every system list in system.
+  const a = listOptions(LISTS, { kind: 'all' }, null);
+  assert.equal(a.enabled, true);
+  assert.deepEqual(a.ordinary, []);
+  assert.deepEqual(a.byBrand.map((g) => g.brand), [...new Set(a.byBrand.map((g) => g.brand))]);
+  assert.equal(a.byBrand[a.byBrand.length - 1].brand, '', 'the brandless last');
+  assert.deepEqual(a.byBrand.flatMap((g) => ids(g.lists)).sort(), [1, 2, 5, 6].sort());
+  assert.deepEqual(ids(a.system), [4, 3]);
+  assert.equal(a.extra, null);
+  assert.equal(listOptions(LISTS, undefined, null).enabled, true);
   // Fork (integrations BRAND-GROUPS-SPEC I7) -- a group is scoped: enabled, the members' lists.
   const g = listOptions(LISTS, { kind: 'group', group: 'incubating', slugs: ['ruze', 'shala'] }, null);
   assert.equal(g.enabled, true);
   assert.deepEqual(ids(g.ordinary), [2, 5, 1]);
   assert.deepEqual(ids(g.system), [4, 3]);
   assert.equal(listOptions(LISTS, { kind: 'group', group: 'incubating', slugs: ['ruze', 'shala'] }, 6).extra.id, 6);
-  // The stored shape (no slugs) is no scope: as All brands.
-  assert.equal(listOptions(LISTS, { kind: 'group', group: 'incubating' }, null).enabled, false);
-  // All brands, a route list: enabled with exactly that list (All lists is the template's own).
-  assert.deepEqual(listOptions(LISTS, { kind: 'all' }, 5), {
-    enabled: true, ordinary: [], system: [], extra: { id: 5, name: 'Shala' },
-  });
+  // The stored shape (no slugs) is no scope: as All brands (every list, by brand).
+  assert.ok(listOptions(LISTS, { kind: 'group', group: 'incubating' }, null).byBrand.length > 0);
+  // All brands, a route list: offered among the rest, no extra option.
+  assert.equal(listOptions(LISTS, { kind: 'all' }, 5).extra, null);
   // Out of the selected brand: an extra option with the store's name.
   assert.deepEqual(listOptions(LISTS, RUZE, 5).extra, { id: 5, name: 'Shala' });
   // Unknown to the store (archived, deleted, not permitted): #<id>.
@@ -157,7 +162,7 @@ test('list options', () => {
   // An array store works too; an empty store offers nothing.
   assert.deepEqual(ids(listOptions(LISTS.results, RUZE, null).ordinary), [2, 1]);
   assert.deepEqual(listOptions({}, RUZE, null), {
-    enabled: true, ordinary: [], system: [], extra: null,
+    enabled: true, ordinary: [], system: [], byBrand: [], extra: null,
   });
 });
 
@@ -365,11 +370,12 @@ test('PAGE-STATE I4: a link wins, and the replace decision is false whenever the
 
 test('PAGE-STATE I5: a stored list not offered is All lists; unknown enums and bad pages default', () => {
   assert.deepEqual(offeredSubscriberListIds(LISTS, RUZE), [2, 1, 4, 3]);
-  assert.deepEqual(offeredSubscriberListIds(LISTS, { kind: 'all' }), []);
+  // Page model 2: All brands offers every list (by brand, then the system lists).
+  assert.deepEqual(offeredSubscriberListIds(LISTS, { kind: 'all' }).sort(), [1, 2, 3, 4, 5, 6]);
   // List 5 is Shala's: not offered under RUZE -> All lists (and with nothing else kept, no replace).
   assert.equal(subscribersRestoreRoute({ listID: 5 }, BARE, offeredSubscriberListIds(LISTS, RUZE)), null);
   assert.deepEqual(subscribersRestoreRoute({ listID: 5, search: 'a' }, BARE, [1, 2]).name, 'subscribers');
-  assert.equal(subscribersRestoreRoute({ listID: 2 }, BARE, offeredSubscriberListIds(LISTS, { kind: 'all' })), null);
+  assert.equal(subscribersRestoreRoute({ listID: 2 }, BARE, offeredSubscriberListIds(LISTS, { kind: 'all' })).params.listID, '2');
   const bad = restoreSubscribersPage({ orderBy: 'password', order: 'up' }, BARE);
   assert.equal(bad.orderBy, 'id');
   assert.equal(bad.order, 'desc');

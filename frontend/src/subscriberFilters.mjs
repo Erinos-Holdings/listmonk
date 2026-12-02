@@ -81,26 +81,50 @@ export function subscribersRouteFix(to, selection, toggleVisible) {
 
 const nameOf = (l) => (l && typeof l.name === 'string' ? l.name : '');
 
-// D4 -- the Lists dropdown: { enabled, ordinary, system, extra }. ordinary/system are { id, name }
-// sorted by name (system = the server's journey_locked); extra is the route's list when it is not
-// among them (out of the selected brand, or not in the lists store -- labelled `#<id>`), else
-// null. Enabled under a brand or No brand; under All brands only when the route names a list, and
-// then the only option besides All lists is that list (so the arrival can be cleared).
+// D4 -- the Lists dropdown: { enabled, ordinary, system, byBrand, extra }. ordinary/system are
+// { id, name } sorted by name (system = the server's journey_locked); extra is the route's list when
+// it is not among them (out of the selected brand, or not in the lists store -- labelled `#<id>`),
+// else null. Under a brand, a group or No brand: that scope's lists, byBrand empty. Page model 2
+// (the user 2026-12-02; was disabled): under All brands every list is offered -- the ordinary ones
+// in byBrand, one { brand, lists } group per brand slug (A-Z, the brandless last as brand ''), the
+// system lists of every brand in system -- so the control is always enabled.
 export function listOptions(lists, selection, routeListId) {
   const all = storeLists(lists);
   const rid = Number.isInteger(routeListId) && routeListId > 0 ? routeListId : null;
   // Fork (brand groups, integrations BRAND-GROUPS-SPEC D6) -- a group is scoped too: its lists.
-  const scoped = selection && (selection.kind === 'brand' || selection.kind === 'none' || selection.kind === 'group');
-  const ids = scoped ? scopeListIds(all, selection) : null;
+  const scopeIds = selection && (selection.kind === 'brand' || selection.kind === 'none' || selection.kind === 'group')
+    ? scopeListIds(all, selection) : null;
+  // A selection that resolves to no scope (All brands, or a group's stored shape) reads as All brands.
+  const scoped = Array.isArray(scopeIds);
+  const ids = scoped ? scopeIds : all.filter((l) => l).map((l) => l.id);
   // SUBSCRIBERS-FILTERS-2-SPEC D5 -- the one grouping, shared with the Campaigns page.
-  const { ordinary, system } = groupLists(ids ? all.filter((l) => l && ids.includes(l.id)) : []);
+  const grouped = groupLists(all.filter((l) => l && ids.includes(l.id)));
+  let { ordinary } = grouped;
+  const byBrand = [];
+  if (!scoped) {
+    const brandOf = (id) => {
+      const l = all.find((x) => x && x.id === id);
+      return l && typeof l.brand === 'string' ? l.brand : '';
+    };
+    ordinary.forEach((o) => {
+      const b = brandOf(o.id);
+      let g = byBrand.find((x) => x.brand === b);
+      if (!g) {
+        g = { brand: b, lists: [] };
+        byBrand.push(g);
+      }
+      g.lists.push(o);
+    });
+    byBrand.sort((a, b) => (a.brand === '') - (b.brand === '') || a.brand.localeCompare(b.brand));
+    ordinary = [];
+  }
   let extra = null;
-  if (rid !== null && !(ids && ids.includes(rid))) {
+  if (rid !== null && !ids.includes(rid)) {
     const known = all.find((l) => l && l.id === rid);
     extra = { id: rid, name: known && nameOf(known) ? nameOf(known) : `#${rid}` };
   }
   return {
-    enabled: !!ids || rid !== null, ordinary, system, extra,
+    enabled: true, ordinary, system: grouped.system, byBrand, extra,
   };
 }
 
@@ -216,7 +240,7 @@ export function restoreSubscribersPage(stored, route) {
 // extra list): none under All brands, where the dropdown is disabled.
 export function offeredSubscriberListIds(lists, selection) {
   const o = listOptions(lists, selection, null);
-  return [...o.ordinary, ...o.system].map((l) => l.id);
+  return [...o.ordinary, ...o.byBrand.flatMap((g) => g.lists), ...o.system].map((l) => l.id);
 }
 
 // D8/I4 -- the one replace of a bare entry to the stored URL-held fields, or null: never when the

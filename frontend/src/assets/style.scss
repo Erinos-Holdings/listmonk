@@ -20,7 +20,9 @@
 }
 
 $body-family: "Inter", "Helvetica Neue", sans-serif;
-$body-size: 15px;
+// Page model 2 (the user 2026-12-02): 90% of the former 15px -- the size the user ran every laptop at
+// through browser zoom. Everything set in rem (controls, headings, spacing) scales with it.
+$body-size: 13.5px;
 $background: $white-bis;
 $body-background-color: $white-bis;
 $primary: #0055d4;
@@ -74,7 +76,9 @@ $navbar-height: 4.5rem;
 $filter-caption-height: 2.5rem;
 
 $sidebar-box-shadow: none;
-$sidebar-width: 240px;
+// Page model 2 (the user 2026-12-02): as wide as the longest top-level item ("Documentation") plus
+// the same margin on its right as the icons have on their left (25px each side, at the 13.5px base).
+$sidebar-width: 12.8rem;
 $menu-item-active-background-color: $white-bis;
 $menu-item-active-color: $primary;
 
@@ -358,7 +362,10 @@ $trigger-label-indent: calc(2rem - 1px);
   .wrapper {
     display: flex;
     flex-direction: row;
-    min-height: 100vh;
+    // Page model 2 (the user 2026-12-02): the window less the navbar above it -- a full 100vh made
+    // every page one navbar taller than the window, so it always scrolled and took the page header
+    // and filters with it.
+    min-height: calc(100vh - #{$navbar-height});
     margin-top: 0px;
   }
 
@@ -402,8 +409,12 @@ $trigger-label-indent: calc(2rem - 1px);
 // scrollbar-width / scrollbar-color on these boxes: Chromium then ignores every rule below.
 .table-container,
 .b-table .table-wrapper {
+  // The fallback cap; matrixFit.mjs fitTables fits each box to the window (page model 2).
   max-height: calc(100vh - #{$navbar-height} - 3rem);
   overflow: auto;
+  // Page model 2 (the user 2026-12-02): a scroll that reaches the box's end stops there, never
+  // carrying on into the page (which would scroll the header and filters off the screen).
+  overscroll-behavior: contain;
   &::-webkit-scrollbar {
     height: 10px;
   }
@@ -509,9 +520,11 @@ $trigger-label-indent: calc(2rem - 1px);
   .favicon {
     display: none;
   }
+  // Page model 2 (the user 2026-12-02): scaled with the narrower sidebar (was 215x57), so the lockup
+  // ends before the brand selector, which sits on the main column's content edge.
   .full {
-    width: 215px;
-    height: 57px;
+    width: 175px;
+    height: 46px;
     max-height: none;
     margin-top: 7px;
   }
@@ -523,7 +536,7 @@ $trigger-label-indent: calc(2rem - 1px);
 
 .b-sidebar {
   position: sticky;
-  top: 95px; // $navbar-height (72px) + the 23px the upstream 75px allowed over 52px
+  top: calc(#{$navbar-height} + 1.5rem); // below the navbar, with the upstream breathing room
 
   .sidebar-content {
     background: transparent;
@@ -971,6 +984,23 @@ centre. Never align a column header in a page's own rules. */
   .switch {
     font-size: $control-font;
   }
+
+  // A disabled input or select reads like a disabled page action: white, a light frame, grey text
+  // (Bulma's grey fill read as broken -- the user, 2026-12-02).
+  .input[disabled],
+  .select select[disabled] {
+    background-color: $white;
+    border-color: $grey-lighter;
+    color: $grey-light;
+    box-shadow: none;
+  }
+
+  // Page model 2 (the user 2026-12-02): table text (header and body cells) is the control size too,
+  // so the wide matrices fit the window without a horizontal scroll and every page reads at one size.
+  .table th,
+  .table td {
+    font-size: $control-font;
+  }
 }
 
 // .segmented: a b-field of b-radio-buttons drawn as ONE control -- one frame, segments split by
@@ -1172,6 +1202,13 @@ centre. Never align a column header in a page's own rules. */
   }
 }
 
+// A form right under the page header (Analytics' Campaign pane): its on-border labels rise above the
+// field, so it starts a little lower than a toolbar.
+.page-head + .analytics-form,
+.page-head ~ .analytics-form {
+  margin-top: 1.25rem;
+}
+
 // THE page toolbar: a page's (or a pane's) own filters, left-aligned in one wrapping row.
 .page-toolbar {
   display: flex;
@@ -1308,6 +1345,12 @@ centre. Never align a column header in a page's own rules. */
 // exactly under it -- the caption is part of the frozen block. One line, never wrapped; the matrices'
 // inner flex row (text + the export glyph) fills it.
 table.table > caption {
+  // Border included in the fixed height, so the frozen header (top: $filter-caption-height) meets
+  // it exactly; and a 2px white edge below it (the caption paints above the header), because a box
+  // at a fractional position still lets one anti-aliased pixel of the scrolling rows through the
+  // seam (page model 2).
+  box-sizing: border-box;
+  box-shadow: 0 2px 0 $white;
   caption-side: top;
   text-align: left;
   background: #e8f0fd;
@@ -1773,7 +1816,7 @@ section.dashboard (which reopens after them). */
   Campaigns page's search has. */
   .campaign-matrix {
     td.cm-name {
-      font-size: 0.875rem;
+      font-size: $control-font;
     }
     // Page model (2026-12-02): on the tab strip's right, beside the toggles.
     .cm-name-filter {

@@ -59,8 +59,9 @@ export default new Vuex.Store({
     // Fork (global brand, S7) -- the user's stored choice; brandScope (below) resolves it.
     brandStored: prefs.getPref('brand.global') || ALL,
     // Fork (launch filter, integrations LAUNCH-FILTER-SPEC D1) -- the navbar launch filter's stored
-    // value; the launch getter resolves an unknown one to 'all'.
-    launchStored: prefs.getPref('brand.launch') || 'all',
+    // value; the launch getter resolves an unknown one to 'all'. Unset (a fresh browser, or after Reset
+    // filters) is Launched (the user, 2026-12-02; was All) -- resetFilters.mjs states the same default.
+    launchStored: prefs.getPref('brand.launch') || 'launched',
     // Fork (naming standard, NAMING-STANDARD-SPEC D2) -- the language toggle's stored value
     // (pref `brand.lang`); the langSelection getter resolves an unknown one to 'all'.
     langStored: prefs.getPref(LANG_PREF) || 'all',

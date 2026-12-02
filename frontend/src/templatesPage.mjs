@@ -17,11 +17,12 @@ import { PARENT_BRAND, filterTemplates, matchesLaunch } from './brandScope.mjs';
 import { langMatches } from './naming.mjs'; // eslint-disable-line import/extensions
 import { isOfficialName, parseOfficialName } from './officialSweep.mjs'; // eslint-disable-line import/extensions
 
-export const TEMPLATE_KINDS = Object.freeze(['other', 'footer']);
+export const TEMPLATE_KINDS = Object.freeze(['footer', 'other']);
 export const TEMPLATE_KIND_PREF = 'templates.kind';
 
+// Unset is Footer (the user, 2026-12-02; was Other) -- the toggle's first segment.
 export function normalizeTemplateKind(v) {
-  return TEMPLATE_KINDS.includes(v) ? v : 'other';
+  return TEMPLATE_KINDS.includes(v) ? v : 'footer';
 }
 
 export function templateRows(templates, {

@@ -34,12 +34,12 @@ test('a fresh session has nothing to reset', () => {
 test('defaults written back after a toggle do not light the button', () => {
   const p = prefsOf({
     'brand.global': { kind: 'all' },
-    'brand.launch': 'all',
+    'brand.launch': 'launched',
     'brand.lang': 'all',
     'brand.tag': '',
     'campaigns.mode': 'off',
     'campaigns.scopeKind': 'broadcasts',
-    'templates.kind': 'other',
+    'templates.kind': 'footer',
     'lists.showSystem': false,
     'analytics.shopLinksView': 'counts',
     'analytics.shopLinksHideNone': 'false',

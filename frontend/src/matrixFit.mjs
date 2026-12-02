@@ -1,8 +1,9 @@
-// Fork (page model 2, the user 2026-12-02) -- v-matrix-fit, on a matrix's scroll box (.table-container
-// of the Campaign Matrix and the Brand Matrix). Three things, so the matrix behaves like one
-// spreadsheet window on the screen:
-//   1. the box ends at the bottom of the browser window (max-height from its own top), so the page
-//      itself never scrolls and the box's frozen rows stay on screen;
+// Fork (page model 2, the user 2026-12-02) -- the table window fit (fitTables, every table box on
+// every page: App.vue) and v-matrix-fit, on a matrix's scroll box (.table-container of the Campaign
+// Matrix and the Brand Matrix). Three things, so a table behaves like one spreadsheet window:
+//   1. the box ends at the bottom of the browser window (fitTarget), so the page itself never
+//      scrolls and the header, toolbar and frozen rows stay on screen (style.scss also stops a
+//      scroll at the box's end from carrying on into the page: overscroll-behavior contain);
 //   2. the Total row (tr.bm-totals, the table's last row) is pinned to the box's bottom while the
 //      table is longer than the box (style.scss: position sticky, bottom 0);
 //   3. a fade over the three rows above the Total row while rows remain below, and over the three
@@ -14,11 +15,48 @@
 // The rows a fade covers (the user: "the bottom three rows").
 export const FADE_ROWS = 3;
 
-// The box's height: from its top to the window's bottom, less a small margin; never under the floor
-// (a short window still shows a usable box).
-export function fitHeight(boxTop, windowHeight, margin = 12, floor = 240) {
-  const h = Math.floor(windowHeight - boxTop - margin);
-  return Math.max(floor, h);
+// The most page content allowed below a box for it to be fitted: the bottom page numbers and the
+// page's own padding. A box with more below it (the Brands Usage guide, the Dashboard) is left to
+// its stylesheet cap -- fitting it would squeeze it to the floor.
+export const MAX_BELOW = 160;
+export const FIT_FLOOR = 240;
+
+// Every table's scroll box (the user, 2026-12-02: "honor the freeze even with bottom scroll; on all
+// pages"): the box ends where the window ends, less what the page shows below it, so the page itself
+// never scrolls and the header, toolbar and frozen rows stay on screen. All values are document px:
+// boxTop / boxBottom the box's edges, docHeight the page's full height, windowHeight the viewport's.
+// Returns the max-height, or null to leave the box as the stylesheet has it.
+export function fitTarget({
+  boxTop, boxBottom, docHeight, windowHeight,
+}) {
+  const below = Math.max(0, docHeight - boxBottom);
+  if (below > MAX_BELOW) {
+    return null;
+  }
+  return Math.max(FIT_FLOOR, Math.floor(windowHeight - boxTop - below));
+}
+
+// Measures and fits one scroll box (fitTarget); true when it was fitted.
+export function fitBox(el) {
+  const r = el.getBoundingClientRect();
+  const doc = document.documentElement;
+  const h = fitTarget({
+    boxTop: r.top + window.scrollY,
+    boxBottom: r.bottom + window.scrollY,
+    docHeight: doc.scrollHeight,
+    windowHeight: window.innerHeight,
+  });
+  el.style.maxHeight = h === null ? '' : `${h}px`; // eslint-disable-line no-param-reassign
+  return h !== null;
+}
+
+// The scroll boxes fitTables fits: every frozen-header table box (style.scss), except the matrices,
+// which v-matrix-fit fits together with their fades.
+export const TABLE_BOXES = '.main .table-container:not([data-matrix-fit]), .main .b-table .table-wrapper';
+
+// Fits every table box on the page; App.vue runs it after each route change, resize and DOM update.
+export function fitTables(root = document) {
+  root.querySelectorAll(TABLE_BOXES).forEach((el) => fitBox(el));
 }
 
 // Which fades show: top once scrolled down, bottom while rows remain below the visible part. A
@@ -61,8 +99,7 @@ function measure(el) {
   if (!st) {
     return;
   }
-  const top = el.getBoundingClientRect().top + window.scrollY;
-  el.style.maxHeight = px(fitHeight(top, window.innerHeight)); // eslint-disable-line no-param-reassign
+  fitBox(el);
 
   const table = el.querySelector('table');
   const caption = table ? table.querySelector(':scope > caption') : null;
@@ -93,6 +130,7 @@ export const matrixFit = {
       return d;
     };
     const run = () => measure(el);
+    el.setAttribute('data-matrix-fit', ''); // fitTables skips it (TABLE_BOXES)
     // eslint-disable-next-line no-param-reassign
     el.matrixFit = {
       top: fade('matrix-fade-top'), bottom: fade('matrix-fade-bottom'), run,
