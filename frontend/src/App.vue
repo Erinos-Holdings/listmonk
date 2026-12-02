@@ -44,6 +44,8 @@
 
         <!-- Fork (hourly health, integrations HOURLY-HEALTH-SPEC D4) -- the brand-health sync
              indicator, left of Refresh, for a user who can read brand health. -->
+        <!-- Fork (page model, 2026-12-02) -- Reset filters, left of the sync indicator. -->
+        <reset-filters />
         <health-sync v-if="$can('brands:get')" />
 
         <b-navbar-item tag="a" href="#" @click.prevent="emitPageRefresh" data-cy="btn-refresh"
@@ -160,6 +162,7 @@ import LanguageToggle from './components/LanguageToggle.vue';
 import TagSelector from './components/TagSelector.vue';
 import CampaignModeToggle from './components/CampaignModeToggle.vue';
 import HealthSync from './components/HealthSync.vue';
+import ResetFilters from './components/ResetFilters.vue';
 
 export default Vue.extend({
   name: 'App',
@@ -172,6 +175,7 @@ export default Vue.extend({
     TagSelector,
     CampaignModeToggle,
     HealthSync,
+    ResetFilters,
   },
 
   data() {

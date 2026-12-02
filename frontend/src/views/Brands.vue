@@ -4,9 +4,8 @@
   (GET /api/brands/health, /api/brands/health/:brand) and computes nothing: every status, note,
   action and threshold is the document's. The only arithmetic is display formatting. -->
   <section class="brands">
-    <header class="columns page-header">
-      <div class="column">
-        <h1 class="title is-4 mb-2">
+    <header class="page-title-row">
+        <h1 class="title is-4">
           <router-link v-if="brandParam" :to="{ name: 'brands' }">{{ $t('brands.title') }}</router-link>
           <template v-else>{{ $t('brands.title') }}</template>
           <!-- Fork (launch filter, integrations LAUNCH-FILTER-SPEC D8) -- the count is the rows shown;
@@ -14,30 +13,25 @@
           <span v-if="!brandParam && pane === 'health' && visibleRows.length">({{ visibleRows.length }})</span>
           <span v-if="current"> / {{ nameOf(current) }}</span>
         </h1>
-        <!-- Fork (campaign matrix, integrations CAMPAIGN-MATRIX-SPEC D1) -- the Dashboard pill's pattern,
-             directly under the title; the list view only (the detail route shows none). The Matrix and
-             Usage panes are the former Dashboard panes, unchanged; each carries its own scope and fetch.
-             Fork (matrix polish, MATRIX-POLISH-SPEC D1) -- Matrix | Usage | Health (Health is the former
-             List, the brand health table); Matrix by default, kept per browser session
-             (sessionStorage brands.pane). -->
-        <b-field v-if="!brandParam && $can('brands:get')" class="is-inline-flex mb-2">
-          <b-radio-button v-for="p in panes" :key="p" v-model="pane" :native-value="p" type="is-primary"
-            :data-cy="`brands-pane-${p}`" @input="onPaneChange">
-            {{ $t(`brands.panes.${p}`) }}
-          </b-radio-button>
-        </b-field>
         <!-- The Gmail note qualifies the Postmaster data on Matrix, Health and the brand detail; the
-             Usage pane shows none, so it carries no note (2026-10-30). -->
-        <p v-if="brandParam || pane !== 'usage'" class="is-size-7 has-text-grey" data-cy="brands-gmail-note">
+             Usage pane shows none, so it carries no note (2026-10-30). Page model (2026-12-02): at the
+             title row's right end, so it costs no row. -->
+        <p v-if="brandParam || pane !== 'usage'" class="page-title-end is-size-7 has-text-grey"
+          data-cy="brands-gmail-note">
           {{ $t('brands.gmailNote') }}
         </p>
-      </div>
     </header>
+
+    <!-- Fork (page model, the user 2026-12-02) -- Matrix | Usage | Health as the page tabs (was the
+         pill: CAMPAIGN-MATRIX-SPEC D1, MATRIX-POLISH-SPEC D1 -- the list view only, Matrix by default,
+         kept per browser session in sessionStorage brands.pane). The Matrix pane draws the strip
+         itself, its toolbar on the strip's right. -->
+    <page-tabs v-if="showTabs && pane !== 'matrix'" :value="pane" :tabs="paneTabs" @input="selectPane" />
 
     <p v-if="!$can('brands:get')" class="has-text-grey">{{ $t('brands.noPermission') }}</p>
 
     <!-- Fork (campaign matrix, CAMPAIGN-MATRIX-SPEC D1) -- the Matrix and Usage panes. -->
-    <brand-matrix v-else-if="!brandParam && pane === 'matrix'" />
+    <brand-matrix v-else-if="!brandParam && pane === 'matrix'" :pane-tabs="paneTabs" @pane="selectPane" />
     <brand-usage v-else-if="!brandParam && pane === 'usage'" />
 
     <!-- Table -->
@@ -546,6 +540,17 @@ export default Vue.extend({
 
   computed: {
     ...mapState(['loading']),
+
+    // Fork (page model) -- the page tabs: the list view only, for a user who can read brand health.
+    showTabs() {
+      return !this.brandParam && this.$can('brands:get');
+    },
+    paneTabs() {
+      const icons = { matrix: 'table-large', usage: 'chart-bar', health: 'heart-outline' };
+      return this.panes.map((p) => ({
+        value: p, label: this.$t(`brands.panes.${p}`), icon: icons[p], cy: `brands-pane-${p}`,
+      }));
+    },
     // Fork (global brand, GLOBAL-BRAND-PHASE2-SPEC D6). Not brandScopeMixin: this view's own
     // `brandRows` data (the brands rows by slug) would collide with the mixin's store mapping.
     // Fork (launch filter, LAUNCH-FILTER-SPEC D3/D8) -- the health documents are the store's
@@ -651,6 +656,12 @@ export default Vue.extend({
   methods: {
     onPaneChange() {
       writePane(sessionStore(window), BRANDS_PANE_PREF, this.pane);
+    },
+
+    // Fork (page model) -- a tab click.
+    selectPane(v) {
+      this.pane = v;
+      this.onPaneChange();
     },
 
     brandRowOf(row) {

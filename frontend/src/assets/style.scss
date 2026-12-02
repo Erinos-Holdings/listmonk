@@ -29,8 +29,28 @@ $turquoise: $green;
 $red: #FF5722;
 
 $link: $primary;
+
+// Fork (page model, the user 2026-12-02) -- the greys a shade darker than Bulma's, so borders,
+// dividers, muted text and quiet buttons are easier to see (Bulma: #4a4a4a / #7a7a7a / #b5b5b5 /
+// #dbdbdb). The derived variables were computed by the utilities import above, so they are re-set
+// here too; everything Bulma and Buefy build below reads these.
+$grey-dark: #3f3f3f;
+$grey: #666666;
+$grey-light: #9c9c9c;
+$grey-lighter: #c8c8c8;
+$border: $grey-lighter;
+$border-hover: $grey-light;
+$text: $grey-dark;
+$text-light: $grey;
+
 $input-placeholder-color: $grey-light;
 $grey-lightest: #f3f3f3;
+
+// Fork (page model) -- the page controls' shared fill and text size: page filters, page tabs' action
+// buttons, page numbers, Reset filters. A shade darker than the old #edf4ff (the user: "still good
+// contrast with the blue font" -- $primary on it is about 5:1).
+$page-control-bg: lighten($primary, 51%);
+$page-control-font: 0.75rem;
 
 $colors: map-merge($colors, (
     "turquoise": ($green, $green-invert),
@@ -752,7 +772,7 @@ body.is-noscroll {
 .modal-content, .modal.dialog .modal-card {
   background: $white;
   box-shadow: 0 0 10px #ddd;
-  border: 1px solid #ddd;
+  border: 1px solid $grey-lighter;
   padding: 0;
   border-radius: 5px;
 }
@@ -933,6 +953,204 @@ centre. Never align a column header in a page's own rules. */
   border-color: $primary;
 }
 
+// Fork (page model, the user 2026-12-02) -- the navbar's global controls share ONE text size: the
+// language toggle, the launch filter and the Campaign mode switch's label.
+.navbar .field.segmented.is-global .b-radio.radio.button,
+.navbar .campaign-mode-toggle .switch {
+  font-size: $page-control-font;
+}
+
+// Fork (page model, the user 2026-12-02) -- THE page filter: a b-field.segmented WITHOUT is-global
+// (a filter, toggle or mode that belongs to one page: Active | Inactive | All, Broadcasts |
+// Journeys, % | #, Health | Attribution ...). Small and muted, so it reads apart from the navbar's
+// global filters: a thin neutral frame, segments split by hairlines, the selected segment the
+// page-control blue with blue text. All first, always (the default is shown by the selection,
+// never by position). Every page filter uses this class and adds placement only (margins).
+.field.segmented:not(.is-global) > .field-body > .field.has-addons {
+  background: $white;
+  border: 1px solid $grey-lighter;
+  border-radius: 4px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+
+  .b-radio.radio.button,
+  .b-radio.radio.button:not(.is-small) {
+    font-size: $page-control-font;
+    line-height: 1.5;
+    padding: 3px 10px;
+    border-radius: 0;
+    color: $grey-dark;
+
+    &:hover {
+      background: $white-ter;
+      color: $grey-darker;
+    }
+
+    &.is-selected {
+      background: $page-control-bg;
+      color: $primary;
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px $primary;
+    }
+
+    &[disabled] {
+      opacity: 0.5;
+    }
+  }
+
+  .control + .control .b-radio.radio.button {
+    border-left: 1px solid $grey-lighter;
+  }
+}
+
+// Fork (page model) -- THE page action button (+ New link, ...): compact, outlined in the page
+// blue, the page-control fill. The navbar's Reset filters wears it too; `.is-idle` is its grey
+// at-defaults state.
+.button.page-action {
+  font-size: $page-control-font;
+  height: auto;
+  padding: 3px 10px;
+  border: 1px solid $primary;
+  background: $page-control-bg;
+  color: $primary;
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    background: darken($page-control-bg, 4%);
+    border-color: $primary;
+    color: $primary;
+  }
+
+  &.is-idle,
+  &.is-idle[disabled] {
+    border-color: $grey-lighter;
+    background: $white;
+    color: $grey-light;
+    font-weight: 400;
+    opacity: 1;
+  }
+
+  .icon:first-child:not(:last-child) {
+    margin-left: -2px;
+    margin-right: 4px;
+  }
+}
+
+// Fork (page model) -- THE page tab strip (components/PageTabs.vue): boxed tabs left, the pane's
+// filters and actions right on the same row, one rule under both, the content directly beneath.
+.page-tabs {
+  display: flex;
+  flex-wrap: wrap; // a narrow window puts the pane's controls on their own line, right-aligned
+  align-items: flex-end;
+  border-bottom: 1px solid $grey-lighter;
+  margin-bottom: 0.75rem;
+
+  > .tabs {
+    margin-bottom: -1px;
+    overflow: visible;
+
+    ul {
+      border-bottom: 0;
+      margin-left: 0;
+      margin-top: 0;
+    }
+
+    li {
+      margin-top: 0;
+    }
+
+    a {
+      font-size: 0.875rem;
+      padding: 0.4em 1em;
+      color: $grey-dark;
+      border-color: transparent;
+    }
+
+    li.is-active a {
+      color: $primary;
+      background: $white;
+      border-color: $grey-lighter;
+      border-bottom-color: $white !important;
+    }
+
+    li:not(.is-active) a:hover {
+      background: $white-ter;
+      border-bottom-color: $grey-lighter;
+    }
+  }
+
+  > .page-tabs-end {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0 6px 1rem;
+
+    .field {
+      margin-bottom: 0;
+    }
+  }
+}
+
+// Fork (page model) -- the page title row: the title left, the page's documentation link right
+// (on the same line, so it costs no row of its own).
+.page-title-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.5rem;
+
+  .title {
+    margin-bottom: 0 !important;
+  }
+
+  .page-title-end {
+    margin-left: auto;
+  }
+}
+
+// Fork (page model) -- every table's page numbers: the page-filter look (small, thin frame, the
+// current page in the page-control blue).
+.pagination {
+  font-size: $page-control-font;
+
+  .pagination-link,
+  .pagination-previous,
+  .pagination-next {
+    min-width: 2em;
+    height: 2em;
+    padding: 0 0.5em;
+    border-color: $grey-lighter;
+    color: $grey-dark;
+    background: $white;
+
+    &:hover {
+      background: $white-ter;
+      border-color: $grey-light;
+      color: $grey-darker;
+    }
+
+    &.is-current {
+      background: $page-control-bg;
+      border-color: $primary;
+      color: $primary;
+      font-weight: 600;
+    }
+
+    &[disabled] {
+      background: $white-ter;
+      opacity: 0.6;
+    }
+  }
+
+  .pagination-ellipsis {
+    color: $grey;
+  }
+}
+
 // Fork (global language, integrations GLOBAL-LANG-SPEC D2, I12) -- the language toggle's selected
 // segment wears the view's applicability: blue (the primary, above) applies here, ORANGE partly
 // applies, grey not applicable. The orange is defined ONCE, here, and is deliberately NOT Bulma's
@@ -980,6 +1198,18 @@ table.table > caption {
     height: calc(#{$filter-caption-height} - 1px);
     line-height: normal;
   }
+  // Fork (page model, 2026-12-02) -- a b-table caption's tools (captionTools.mjs), at the right end
+  // like the matrices' Export glyph.
+  > .caption-tools {
+    display: inline-flex;
+    float: right;
+    align-items: center;
+    height: calc(#{$filter-caption-height} - 1px);
+  }
+}
+// Not yet moved into a caption (or no caption): hidden, never a stray control above the table.
+.caption-tools {
+  display: none;
 }
 
 // Polish 2026-11-14 -- the Lists page's "View system lists" switch: the default switch size at the
@@ -1115,7 +1345,7 @@ table.table > caption {
   .tab-content {
     padding: 30px 20px;
 
-    border: 1px solid #ddd;
+    border: 1px solid $grey-lighter;
     border-width: 0 1px 1px 1px;
     border-radius: 5px;
 
@@ -1393,8 +1623,9 @@ section.dashboard (which reopens after them). */
     td.cm-name {
       font-size: 0.875rem;
     }
+    // Page model (2026-12-02): on the tab strip's right, beside the toggles.
     .cm-name-filter {
-      width: 20rem;
+      width: 14rem;
     }
   }
 

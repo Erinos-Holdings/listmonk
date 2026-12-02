@@ -109,7 +109,16 @@
     <br />
     <!-- Polish 2026-11-14: the filter caption -- the brand and the ROUTE's language (review R4: the
          route's lang is this page's filter, so the global selection could misstate it). -->
-    <b-table :data="subscribers.results ?? []" :caption="$filterCaption({ langText: captionLang })" :loading="loading.subscribers" @check-all="onTableCheck"
+    <!-- Fork (page model, the user 2026-12-02) -- the caption always renders ("All brands" stands in
+         for a missing brand part, as on the matrices), with the Export glyph at its right end
+         (captionTools.mjs moves the span below into it). -->
+    <span ref="captionTools" class="caption-tools">
+      <b-button size="is-small" type="is-white" icon-left="cloud-download-outline" :disabled="byQueryBusy"
+        :title="$t('subscribers.export')" :aria-label="$t('subscribers.export')" data-cy="btn-export-subscribers"
+        @click="exportSubscribers" />
+    </span>
+    <b-table ref="subscribersTable" :data="subscribers.results ?? []"
+      :caption="$filterCaption({ langText: captionLang, allBrands: true })" :loading="loading.subscribers" @check-all="onTableCheck"
       @check="onTableCheck" :checked-rows.sync="bulk.checked" paginated backend-pagination pagination-position="both"
       @page-change="onPageChange" :current-page="queryParams.page" :per-page="subscribers.perPage"
       :total="subscribers.total" hoverable checkable backend-sorting :default-sort="defaultSort" @sort="onSort">
@@ -118,11 +127,6 @@
              action are disabled while the rows are loading (byQueryBusy), so the rows, the total in
              a confirmation and the by-query request always describe the same filter. -->
         <div class="actions" :class="{ 'is-busy': byQueryBusy }">
-          <a class="a" href="#" @click.prevent="exportSubscribers" data-cy="btn-export-subscribers"
-            :aria-disabled="byQueryBusy ? 'true' : null">
-            <b-icon icon="cloud-download-outline" size="is-small" />
-            {{ $t('subscribers.export') }}
-          </a>
           <template v-if="bulk.checked.length > 0">
             <a class="a" href="#" @click.prevent="showBulkListForm" data-cy="btn-manage-lists">
               <b-icon icon="format-list-bulleted-square" size="is-small" /> Manage lists
@@ -281,6 +285,7 @@ import {
   answeredFilter, bulkTarget, byQueryLangNote, langParam, routeLangLabel, subscriberResponseCurrent,
 } from '../langScope.mjs'; // eslint-disable-line import/extensions
 import { subscriberCaptionLang } from '../filterBar.mjs'; // eslint-disable-line import/extensions
+import { placeInCaption } from '../captionTools.mjs'; // eslint-disable-line import/extensions
 import {
   SEGMENTS, langCell, langColumnShown, listOptions, listRoute, routeListIdOf, statusEnabled, statusQuery,
   SUBSCRIBERS_PAGE, offeredSubscriberListIds, restoreSubscribersPage, saveSubscribersPage, subscribersRestoreRoute,
@@ -959,7 +964,13 @@ export default Vue.extend({
     this.$root.$off('page.refresh', this.querySubscribers);
   },
 
+  // Fork (page model) -- the Export glyph into the caption's right end (captionTools.mjs).
+  updated() {
+    placeInCaption(this.$refs.subscribersTable && this.$refs.subscribersTable.$el, this.$refs.captionTools);
+  },
+
   mounted() {
+    placeInCaption(this.$refs.subscribersTable && this.$refs.subscribersTable.$el, this.$refs.captionTools);
     // Non-reactive on purpose: read only by the stale-response check.
     this.pageMounted = true;
     // SUBSCRIBERS-FILTERS Stage 4 S4-1 -- the guard's own parser: a malformed id is no list on both

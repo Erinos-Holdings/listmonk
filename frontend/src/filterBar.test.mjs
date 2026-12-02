@@ -78,7 +78,8 @@ test("Subscribers' caption language names the route language", () => {
   assert.equal(filterCaption({ selection: BNKD, lang: 'none', brands: BRANDS }), 'BNKD Wellness');
   // Subscribers passes it as its langText.
   const subs = readFileSync(new URL('./views/Subscribers.vue', import.meta.url), 'utf8');
-  assert.match(subs, /\$filterCaption\(\{ langText: captionLang \}\)/);
+  // Page model (2026-12-02): allBrands too -- the bar always renders and carries the Export glyph.
+  assert.match(subs, /\$filterCaption\(\{ langText: captionLang, allBrands: true \}\)/);
   assert.match(subs, /captionLang\(\) \{[\s\S]*?return subscriberCaptionLang\(this\.queryParams\.lang, \{/);
   // Other views read the folded selection.
   assert.match(readFileSync(new URL('./main.js', import.meta.url), 'utf8'), /lang: this\.\$store\.getters\.langEffective,/);

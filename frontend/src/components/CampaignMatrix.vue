@@ -13,11 +13,12 @@
        brand chip in the Campaign cell (campaignMatrix.mjs). -->
   <section class="campaign-matrix relative" data-cy="campaign-matrix">
     <b-loading v-if="loading" active :is-full-page="false" />
-    <div class="cm-toolbar is-flex is-align-items-center mb-3">
-      <!-- D4: the Campaigns page's kinds and labels; own session state, All by default. The pills are
-           the Campaigns page's .segmented toggle at its normal size, so the name filter's input
-           (the Campaigns page's search height) sits level with them. -->
-      <b-field class="segmented mb-0 mr-4">
+    <!-- Fork (page model, the user 2026-12-02) -- the page tabs (Analytics' Matrix | Campaign, passed
+         in) with this pane's toolbar on the strip's right, so the table starts right under the tabs. -->
+    <page-tabs value="matrix" :tabs="paneTabs" data-cy="cm-toolbar" @input="(v) => $emit('pane', v)">
+      <!-- D4: the Campaigns page's kinds and labels; own session state, All by default (the page
+           filter look, style.scss .segmented). -->
+      <b-field class="segmented">
         <b-radio-button v-model="state.kind" native-value="all" type="is-primary"
           data-cy="cm-kind-all" @input="onKind">
           {{ $t('globals.terms.all') }}
@@ -31,7 +32,7 @@
           {{ $t('campaigns.typeAutomations') }}
         </b-radio-button>
       </b-field>
-      <b-field class="segmented mb-0 mr-4">
+      <b-field class="segmented">
         <b-radio-button v-model="state.mode" native-value="pct" type="is-primary"
           data-cy="cm-mode-pct" @input="saveState">
           {{ $t('dashboard.matrix.pctUsd') }}
@@ -44,13 +45,13 @@
       <!-- The name filter: a client-side substring of the stored name, or of the brand's slug or display
            name (NAMING-STANDARD-SPEC D9; campaignMatrix.mjs::filterByName), applied as you type; not
            sticky, like the Campaigns page's search. -->
-      <b-field class="mb-0 cm-name-filter">
-        <b-input v-model="nameQuery" name="name" icon="magnify" :placeholder="$t('analytics.matrix.nameFilter')"
+      <b-field class="cm-name-filter">
+        <b-input v-model="nameQuery" name="name" icon="magnify" size="is-small" :placeholder="$t('analytics.matrix.nameFilter')"
           data-cy="cm-name-filter" :class="{ 'filter-active': !!nameQuery }" />
       </b-field>
       <!-- MATRIX-VIEWS-SPEC D2: the view toggle, right of the name filter; part of the session state.
            A sort on a column the new view hides falls back to Date desc (campaignMatrix.mjs::sortForView). -->
-      <b-field class="segmented mb-0 ml-4">
+      <b-field class="segmented">
         <b-radio-button v-model="state.view" native-value="health" type="is-primary"
           data-cy="cm-view-health" @input="onView">
           {{ $t('analytics.matrix.viewHealth') }}
@@ -60,7 +61,7 @@
           {{ $t('analytics.matrix.viewAttribution') }}
         </b-radio-button>
       </b-field>
-    </div>
+    </page-tabs>
     <div class="table-container">
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="cm-table">
         <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs);
@@ -250,6 +251,12 @@ export default Vue.extend({
   // D6: the brand selector reaches the server as list_id (scopeListIds); the first fetch waits for
   // the scope to resolve and a selection change refetches.
   mixins: [brandScopeMixin],
+
+  // Fork (page model) -- the page's tabs, drawn here with the toolbar on their right; a tab click
+  // emits `pane`.
+  props: {
+    paneTabs: { type: Array, default: () => [] },
+  },
 
   data() {
     return {

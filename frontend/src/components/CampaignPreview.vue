@@ -7,7 +7,7 @@
             <h4>{{ title }}</h4>
             <!-- Fork (dark-mode readiness) -- DARK-MODE-SPEC D2. -->
             <div v-if="canSimulate" class="preview-scheme">
-              <b-field>
+              <b-field class="segmented">
                 <b-radio-button v-model="scheme" native-value="light" size="is-small" data-cy="scheme-light">
                   {{ $t('campaigns.previewSchemeLight') }}
                 </b-radio-button>

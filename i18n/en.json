@@ -1099,6 +1099,8 @@
     "globals.buttons.saveChanges": "Save changes",
     "globals.buttons.toggleSelect": "Toggle selection",
     "globals.buttons.refresh": "Refresh",
+    "globals.resetFilters.label": "Reset filters",
+    "globals.resetFilters.help": "Put every filter back to its default: brand, language, tag, launch, Campaign mode, and every page's filters, search boxes, toggles and sort. Tabs are kept.",
     "globals.buttons.view": "View",
     "globals.days.0": "Sun",
     "globals.days.1": "Sun",

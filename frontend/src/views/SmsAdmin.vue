@@ -4,38 +4,35 @@
   report over the purchase feed. The page reads counts, never computes them; its pure logic is
   smsAdmin.mjs. Disposable at upstream v7 (the API half in cmd/sms.go survives). -->
   <section class="sms-admin">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4">{{ $t('sms.title') }}</h1>
-        <!-- User 2026-11-29 (the documentation library): how the page works. -->
-        <p><doc-link slug="sms-admin" /></p>
-      </div>
+    <!-- Fork (page model, the user 2026-12-02) -- the title row: the documentation link at its right
+         end (user 2026-11-29, the documentation library: how the page works). -->
+    <header class="page-title-row">
+      <h1 class="title is-4">{{ $t('sms.title') }}</h1>
+      <div class="page-title-end"><doc-link slug="sms-admin" /></div>
     </header>
 
-    <b-tabs type="is-boxed" :animated="false" v-model="tab">
+    <!-- The page tabs; the Short links filter and New link sit on the strip's right. -->
+    <page-tabs v-model="tab" :tabs="smsTabs" data-cy="sms-tabs">
+      <template v-if="tab === 'links'">
+        <b-field class="segmented">
+          <b-radio-button v-for="f in filters" :key="f" v-model="filter" :native-value="f" type="is-primary"
+            :data-cy="`links-filter-${f}`">
+            {{ $t(filterLabels[f]) }}
+          </b-radio-button>
+        </b-field>
+        <b-button class="page-action" size="is-small" icon-left="plus" :disabled="linksErrorStatus === 503"
+          @click="showNewLink" data-cy="btn-new-link">
+          {{ $t('sms.newLink') }}
+        </b-button>
+      </template>
+    </page-tabs>
+
       <!-- Short links -->
-      <b-tab-item :label="$t('sms.tabLinks')" value="links" icon="link-variant">
+      <div v-show="tab === 'links'" data-cy="sms-links">
         <b-notification v-if="linksError" :type="linksErrorStatus === 503 ? 'is-warning' : 'is-danger'" :closable="false"
           data-cy="links-error">
           {{ linksError }}
         </b-notification>
-
-        <div class="columns is-vcentered mb-2">
-          <div class="column">
-            <b-field>
-              <b-radio-button v-for="f in filters" :key="f" v-model="filter" :native-value="f" size="is-small"
-                type="is-light is-outlined">
-                {{ $t(filterLabels[f]) }}
-              </b-radio-button>
-            </b-field>
-          </div>
-          <div class="column has-text-right">
-            <b-button type="is-primary" icon-left="plus" :disabled="linksErrorStatus === 503" @click="showNewLink"
-              data-cy="btn-new-link">
-              {{ $t('sms.newLink') }}
-            </b-button>
-          </div>
-        </div>
 
         <b-table :data="shownLinks" :loading="loadingLinks" hoverable default-sort="slug">
           <b-table-column v-slot="props" field="slug" :label="$t('sms.shortUrl')" sortable>
@@ -95,10 +92,10 @@
             <empty-placeholder />
           </template>
         </b-table>
-      </b-tab-item>
+      </div>
 
       <!-- Promo codes -->
-      <b-tab-item :label="$t('sms.tabPromo')" value="promo" icon="tag-outline">
+      <div v-show="tab === 'promo'" data-cy="sms-promo">
         <b-notification v-if="report.feed.stale" type="is-warning" :closable="false" data-cy="feed-stale">
           {{ $t('sms.feedStale', { date: time(report.feed.last_received_at) }) }}
         </b-notification>
@@ -174,8 +171,7 @@
             <p class="has-text-grey has-text-centered p-4">{{ $t('sms.emptyCodes') }}</p>
           </template>
         </b-table>
-      </b-tab-item>
-    </b-tabs>
+      </div>
 
     <!-- New / edit link modal -->
     <b-modal scroll="keep" :aria-modal="true" :active.sync="isLinkFormVisible" :width="640">
@@ -283,6 +279,18 @@ export default Vue.extend({
   computed: {
     shownLinks() {
       return filterLinks(this.links, this.filter);
+    },
+
+    // Fork (page model) -- the page tabs.
+    smsTabs() {
+      return [
+        {
+          value: 'links', label: this.$t('sms.tabLinks'), icon: 'link-variant', cy: 'sms-tab-links',
+        },
+        {
+          value: 'promo', label: this.$t('sms.tabPromo'), icon: 'tag-outline', cy: 'sms-tab-promo',
+        },
+      ];
     },
   },
 

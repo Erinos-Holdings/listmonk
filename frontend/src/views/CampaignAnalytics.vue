@@ -3,20 +3,6 @@
     <h1 class="title is-4 mb-2">
       {{ $t('analytics.title') }}
     </h1>
-    <!-- Fork (campaign matrix, integrations CAMPAIGN-MATRIX-SPEC D3) -- the pill at the top; a URL
-         carrying ?id= always opens Campaign. No new nav item. Fork (matrix polish, MATRIX-POLISH-SPEC
-         D2) -- Matrix | Campaign, Matrix by default, kept per browser session (sessionStorage
-         analytics.pane). -->
-    <b-field class="is-inline-flex">
-      <b-radio-button v-model="pane" native-value="matrix" type="is-primary" data-cy="analytics-pane-matrix"
-        @input="onPaneChange">
-        {{ $t('analytics.panes.matrix') }}
-      </b-radio-button>
-      <b-radio-button v-model="pane" native-value="campaign" type="is-primary" data-cy="analytics-pane-campaign"
-        @input="onPaneChange">
-        {{ $t('analytics.panes.campaign') }}
-      </b-radio-button>
-    </b-field>
     <div v-if="serverConfig.privacy.disable_tracking || !serverConfig.privacy.individual_tracking"
       class="notification is-info">
       <template v-if="serverConfig.privacy.disable_tracking">
@@ -26,11 +12,15 @@
         {{ $t('analytics.nonIndividualTracking') }}
       </template>
     </div>
-    <hr />
 
-    <campaign-matrix v-if="pane === 'matrix'" />
+    <!-- Fork (page model, the user 2026-12-02) -- Matrix | Campaign as the page tabs (was the pill;
+         CAMPAIGN-MATRIX-SPEC D3, MATRIX-POLISH-SPEC D2: a URL carrying ?id= always opens Campaign;
+         Matrix by default, kept per browser session). The Matrix pane draws the strip itself, its
+         toolbar on the strip's right. -->
+    <campaign-matrix v-if="pane === 'matrix'" :pane-tabs="paneTabs" @pane="selectPane" />
 
     <template v-else>
+    <page-tabs :value="pane" :tabs="paneTabs" @input="selectPane" />
     <!-- Fork (global brand, integrations GLOBAL-BRAND-SPEC D9/D11, S4) -- a prefilled campaign
          outside the selected brand stays selected, with the notice (one line per such brand). -->
     <brand-context-notice v-for="b in noticeBrands" :key="`notice-${b}`" :record-brand="b"
@@ -606,6 +596,12 @@ export default Vue.extend({
       writePane(sessionStore(window), ANALYTICS_PANE_PREF, this.pane);
     },
 
+    // Fork (page model) -- a tab click.
+    selectPane(v) {
+      this.pane = v;
+      this.onPaneChange();
+    },
+
     onFromDateChange() {
       if (this.form.from > this.form.to) {
         this.form.to = dayjs(this.form.from).add(7, 'day').toDate();
@@ -1041,6 +1037,18 @@ export default Vue.extend({
   computed: {
     ...mapState(['serverConfig']),
     ...mapState({ storeLists: 'lists' }),
+
+    // Fork (page model) -- the page tabs.
+    paneTabs() {
+      return [
+        {
+          value: 'matrix', label: this.$t('analytics.panes.matrix'), icon: 'table-large', cy: 'analytics-pane-matrix',
+        },
+        {
+          value: 'campaign', label: this.$t('analytics.panes.campaign'), icon: 'chart-bar', cy: 'analytics-pane-campaign',
+        },
+      ];
+    },
     // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D6) -- the navbar toggle.
     ...mapGetters(['campaignMode', 'tagSelection']),
 

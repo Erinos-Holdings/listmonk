@@ -11,7 +11,8 @@ export const SHORT_DOMAIN = 'yq.link';
 export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 const OPTIONAL_KEYS = [...UTM_KEYS, 'brand', 'campaign', 'notes'];
 
-export const LINK_FILTERS = ['active', 'inactive', 'all'];
+// The page model (2026-12-02): All first on every page filter; Active stays the default.
+export const LINK_FILTERS = ['all', 'active', 'inactive'];
 export const DEFAULT_LINK_FILTER = 'active';
 
 // shortUrl('tg-nov') -> 'https://yq.link/tg-nov'.

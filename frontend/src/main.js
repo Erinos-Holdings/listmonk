@@ -5,6 +5,7 @@ import 'emoji-picker-element';
 
 import App from './App.vue';
 import DocLink from './components/DocLink.vue';
+import PageTabs from './components/PageTabs.vue';
 import { filterCaption } from './filterBar.mjs'; // eslint-disable-line import/extensions
 import router from './router';
 import store from './store';
@@ -46,6 +47,8 @@ Vue.prototype.$filterCaption = function filterCaptionOf(opts = {}) {
 };
 // Fork (the documentation library; user 2026-11-29) -- <doc-link slug="..."> on any page.
 Vue.component('DocLink', DocLink);
+// Fork (page model, 2026-12-02) -- <page-tabs> on every paned page.
+Vue.component('PageTabs', PageTabs);
 
 Vue.config.productionTip = false;
 

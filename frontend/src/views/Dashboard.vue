@@ -2,27 +2,15 @@
   <section class="dashboard content">
     <header class="columns">
       <div class="column is-two-thirds">
-        <h1 :class="['title', 'is-5', { 'mb-0': canSes }]">
+        <h1 class="title is-5 mb-2">
           {{ $utils.niceDate(new Date()) }}
         </h1>
-        <!-- Fork (system health, integrations SES-HEALTH-SPEC D7) -- Overview | SES pill, the
-             Campaigns Broadcasts | Automations pattern. Sticky via the shared pref helper; the SES
-             option exists only for users who may read Brands (brands:get). Directly beneath the
-             date, left-aligned (BRANDS-UX-SPEC D2). -->
-        <b-field v-if="canSes" class="is-inline-flex mt-2">
-          <b-radio-button v-model="pane" native-value="overview" type="is-primary"
-            data-cy="pane-overview" @input="onPaneChange">
-            {{ $t('dashboard.panes.overview') }}
-          </b-radio-button>
-          <!-- Fork (campaign matrix, integrations CAMPAIGN-MATRIX-SPEC D1/D2) -- the Brand Matrix and
-               Brand Usage panes moved to the Brands page (List | Matrix | Usage). -->
-          <b-radio-button v-model="pane" native-value="ses" type="is-primary"
-            data-cy="pane-ses" @input="onPaneChange">
-            {{ $t('dashboard.panes.ses') }}
-          </b-radio-button>
-        </b-field>
       </div>
     </header>
+    <!-- Fork (page model, the user 2026-12-02) -- Overview | SES as the page tabs (was the pill:
+         SES-HEALTH-SPEC D7 -- sticky via the shared pref helper; the SES option exists only for users
+         who may read Brands, brands:get; without it there are no tabs). -->
+    <page-tabs v-if="canSes" :value="pane" :tabs="paneTabs" @input="selectPane" />
 
     <dashboard-ses v-if="pane === 'ses'" />
 
@@ -90,7 +78,7 @@
                       <!-- Fork (BRAND-USAGE-V2-SPEC D7) -- the matrix's %|# toggle, per session; it
                            governs only the rate-bearing cells (dashboardSubs.mjs::subsCellText). -->
                       <th class="subs-mode">
-                        <b-field class="mb-0">
+                        <b-field class="segmented mb-0">
                           <b-radio-button v-model="overview.mode" native-value="pct" size="is-small" type="is-primary"
                             data-cy="subs-mode-pct" @input="onOverviewMode">
                             {{ $t('dashboard.matrix.pct') }}
@@ -267,7 +255,7 @@
                   {{ $t('dashboard.conversionsChart.title') }}
                 </h3>
                 <div class="is-flex is-align-items-center">
-                  <b-field class="mb-0 mr-4">
+                  <b-field class="segmented mb-0 mr-4">
                     <b-radio-button v-model="conv.unit" native-value="usd" size="is-small" type="is-primary"
                       data-cy="conversions-unit-usd" @input="onConvToggle">
                       $
@@ -489,6 +477,12 @@ export default Vue.extend({
       this.$utils.setPref('dashboard.pane', this.pane);
     },
 
+    // Fork (page model) -- a tab click.
+    selectPane(v) {
+      this.pane = v;
+      this.onPaneChange();
+    },
+
     // V2 D7 -- the expanded Subscribers table's %|# mode, per session.
     onOverviewMode() {
       saveOverviewState(sessionStore(window), { mode: this.overview.mode });
@@ -674,6 +668,18 @@ export default Vue.extend({
 
   computed: {
     ...mapState(['settings', 'serverConfig']),
+
+    // Fork (page model) -- the page tabs.
+    paneTabs() {
+      return [
+        {
+          value: 'overview', label: this.$t('dashboard.panes.overview'), icon: 'view-dashboard-outline', cy: 'pane-overview',
+        },
+        {
+          value: 'ses', label: this.$t('dashboard.panes.ses'), icon: 'email-outline', cy: 'pane-ses',
+        },
+      ];
+    },
     // GLOBAL-LANG-SPEC D5 -- the effective language selection (All with app.lang_enable off).
     ...mapGetters(['langEffective', 'tagSelection']),
 

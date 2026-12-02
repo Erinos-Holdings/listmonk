@@ -5,19 +5,21 @@
        rate, sort and missing-value rule is brandMatrix.mjs. -->
   <section class="brand-matrix relative" data-cy="brand-matrix">
     <b-loading v-if="loading" active :is-full-page="false" />
-    <div class="is-flex is-align-items-center mb-3">
-      <span class="has-text-grey mr-2">{{ $t('dashboard.matrix.engagement') }}</span>
-      <b-field class="mb-0">
-        <b-radio-button v-model="state.mode" native-value="pct" size="is-small" type="is-primary"
+    <!-- Fork (page model, the user 2026-12-02) -- the page tabs (Brands' Matrix | Usage | Health,
+         passed in) with this pane's toolbar on the strip's right. -->
+    <page-tabs value="matrix" :tabs="paneTabs" data-cy="matrix-toolbar" @input="(v) => $emit('pane', v)">
+      <span class="is-size-7 has-text-grey">{{ $t('dashboard.matrix.engagement') }}</span>
+      <b-field class="segmented">
+        <b-radio-button v-model="state.mode" native-value="pct" type="is-primary"
           data-cy="matrix-mode-pct" @input="saveMatrixState">
           {{ $t('dashboard.matrix.pctUsd') }}
         </b-radio-button>
-        <b-radio-button v-model="state.mode" native-value="num" size="is-small" type="is-primary"
+        <b-radio-button v-model="state.mode" native-value="num" type="is-primary"
           data-cy="matrix-mode-num" @input="saveMatrixState">
           {{ $t('dashboard.matrix.num') }}
         </b-radio-button>
       </b-field>
-    </div>
+    </page-tabs>
     <!-- 2026-10-24 layout pass (user ask): a hand-rolled table so the spreadsheet-style group
          headers exist (Buefy's b-table has no grouped header row) -- Health far left, then
          Brand and Sent, the Engagement section (incl. GP S%), Conversions, then Subscribers,
@@ -151,6 +153,12 @@ export default Vue.extend({
   // its own brandRows would collide) and owns its fetch, the brandKey watch, the first fetch after the
   // lists load and the page.refresh hook.
   mixins: [brandScopeMixin],
+
+  // Fork (page model) -- the page's tabs, drawn here with the toolbar on their right; a tab click
+  // emits `pane`.
+  props: {
+    paneTabs: { type: Array, default: () => [] },
+  },
 
   data() {
     return {
