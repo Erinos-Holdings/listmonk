@@ -205,11 +205,11 @@ test('Subscribers.vue controls', () => {
   assert.doesNotMatch(tpl, /chip-segment|chip-lang/);
   assert.doesNotMatch(tpl, /queryParams\.lang/);
   assert.doesNotMatch(subs, /clearGridFilter|showLangPicker|extraLang|PICKER_LANGS/);
-  // Exactly the two dropdowns, Lists first, then the search in a column is-6.
+  // Exactly the two dropdowns, Lists first, then the search (page model 2: the toolbar's search).
   const selects = [...tpl.matchAll(/<b-select[^>]*data-cy="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(selects, ['select-list', 'select-status']);
-  assert.ok(tpl.indexOf('select-status') < tpl.indexOf('<div class="column is-6">'));
-  assert.ok(tpl.indexOf('<div class="column is-6">') < tpl.indexOf('data-cy="search"'));
+  assert.ok(tpl.indexOf('select-status') < tpl.indexOf('<div class="toolbar-search">'));
+  assert.ok(tpl.indexOf('<div class="toolbar-search">') < tpl.indexOf('data-cy="search"'));
   assert.match(tpl, /<optgroup v-if="listOpts\.system\.length"/);
   // Both write the route only.
   assert.doesNotMatch(tpl, /<b-select[^>]*v-model/);

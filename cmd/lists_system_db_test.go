@@ -1,8 +1,9 @@
 package main
 
 // Fork (campaign lists) -- integrations listmonk/CAMPAIGN-LISTS-SPEC I5 and the DB half of I2: the
-// query-lists hide_system predicate (the SQL statement of D6) agrees with cmd isHiddenSystemList
-// over every I1 case (systemListCases, lists_system_test.go), total and pagination follow the
+// query-lists hide_system predicate agrees with cmd isListsPageSystemList (page model 2, 2026-12-02:
+// the Lists toggle hides every system list, SKU journeys included; it was isHiddenSystemList) over
+// every I1 case (systemListCases, lists_system_test.go), total and pagination follow the
 // filter, a hidden list is still readable by id, and system_hidden rides on the listing and on GET
 // /api/lists/:id. Through the real router (bpFixture). LISTMONK_TEST_PG opt-in (newLinkHarness
 // skips without it).
@@ -45,7 +46,7 @@ func TestQueryListsHideSystemAgreesWithGo(t *testing.T) {
 		if c, ok := ids[l.ID]; ok && isHiddenSystemList(l) != c.hidden {
 			t.Fatalf("%s: the stored row reads hidden=%v, the case says %v", c.name, isHiddenSystemList(l), c.hidden)
 		}
-		if !isHiddenSystemList(l) {
+		if !isListsPageSystemList(l) {
 			want = append(want, l.ID)
 		}
 	}

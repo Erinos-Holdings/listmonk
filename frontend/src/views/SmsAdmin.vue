@@ -4,28 +4,24 @@
   report over the purchase feed. The page reads counts, never computes them; its pure logic is
   smsAdmin.mjs. Disposable at upstream v7 (the API half in cmd/sms.go survives). -->
   <section class="sms-admin">
-    <!-- Fork (page model, the user 2026-12-02) -- the title row: the documentation link at its right
-         end (user 2026-11-29, the documentation library: how the page works). -->
-    <header class="page-title-row">
-      <h1 class="title is-4">{{ $t('sms.title') }}</h1>
-      <div class="page-title-end"><doc-link slug="sms-admin" /></div>
-    </header>
-
-    <!-- The page tabs; the Short links filter and New link sit on the strip's right. -->
-    <page-tabs v-model="tab" :tabs="smsTabs" data-cy="sms-tabs">
-      <template v-if="tab === 'links'">
-        <b-field class="segmented">
-          <b-radio-button v-for="f in filters" :key="f" v-model="filter" :native-value="f" type="is-primary"
-            :data-cy="`links-filter-${f}`">
-            {{ $t(filterLabels[f]) }}
-          </b-radio-button>
-        </b-field>
-        <b-button class="page-action" size="is-small" icon-left="plus" :disabled="linksErrorStatus === 503"
+    <!-- Fork (page model 2, the user 2026-12-02) -- the page header: the title, the tabs right of it,
+         New link and the documentation link (user 2026-11-29: how the page works) at the far right,
+         the Short links filter under it. -->
+    <page-head :title="$t('sms.title')" v-model="tab" :tabs="smsTabs" data-cy="sms-tabs">
+      <template #end>
+        <b-button v-if="tab === 'links'" class="page-action" icon-left="plus" :disabled="linksErrorStatus === 503"
           @click="showNewLink" data-cy="btn-new-link">
           {{ $t('sms.newLink') }}
         </b-button>
+        <doc-link slug="sms-admin" />
       </template>
-    </page-tabs>
+      <b-field v-if="tab === 'links'" class="segmented">
+        <b-radio-button v-for="f in filters" :key="f" v-model="filter" :native-value="f" type="is-primary"
+          :data-cy="`links-filter-${f}`">
+          {{ $t(filterLabels[f]) }}
+        </b-radio-button>
+      </b-field>
+    </page-head>
 
       <!-- Short links -->
       <div v-show="tab === 'links'" data-cy="sms-links">

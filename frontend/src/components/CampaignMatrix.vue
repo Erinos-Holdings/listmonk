@@ -13,9 +13,9 @@
        brand chip in the Campaign cell (campaignMatrix.mjs). -->
   <section class="campaign-matrix relative" data-cy="campaign-matrix">
     <b-loading v-if="loading" active :is-full-page="false" />
-    <!-- Fork (page model, the user 2026-12-02) -- the page tabs (Analytics' Matrix | Campaign, passed
-         in) with this pane's toolbar on the strip's right, so the table starts right under the tabs. -->
-    <page-tabs value="matrix" :tabs="paneTabs" data-cy="cm-toolbar" @input="(v) => $emit('pane', v)">
+    <!-- Fork (page model 2, the user 2026-12-02) -- this pane's filters, left-aligned under the page
+         header (Analytics draws the title and the Matrix | Campaign tabs). -->
+    <div class="page-toolbar" data-cy="cm-toolbar">
       <!-- D4: the Campaigns page's kinds and labels; own session state, All by default (the page
            filter look, style.scss .segmented). -->
       <b-field class="segmented">
@@ -46,7 +46,7 @@
            name (NAMING-STANDARD-SPEC D9; campaignMatrix.mjs::filterByName), applied as you type; not
            sticky, like the Campaigns page's search. -->
       <b-field class="cm-name-filter">
-        <b-input v-model="nameQuery" name="name" icon="magnify" size="is-small" :placeholder="$t('analytics.matrix.nameFilter')"
+        <b-input v-model="nameQuery" name="name" icon="magnify" :placeholder="$t('analytics.matrix.nameFilter')"
           data-cy="cm-name-filter" :class="{ 'filter-active': !!nameQuery }" />
       </b-field>
       <!-- MATRIX-VIEWS-SPEC D2: the view toggle, right of the name filter; part of the session state.
@@ -61,8 +61,8 @@
           {{ $t('analytics.matrix.viewAttribution') }}
         </b-radio-button>
       </b-field>
-    </page-tabs>
-    <div class="table-container">
+    </div>
+    <div v-matrix-fit class="table-container">
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="cm-table">
         <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs);
              CAMPAIGN-TAG-FILTER-SPEC D6, and the tag. -->
@@ -221,9 +221,6 @@
         </tbody>
       </table>
     </div>
-    <p class="is-size-7 has-text-grey mt-2" data-cy="cm-note">
-      {{ $t('analytics.matrix.note', { from: period.from || '—', to: period.to || '—' }) }}
-    </p>
   </section>
 </template>
 
@@ -251,12 +248,6 @@ export default Vue.extend({
   // D6: the brand selector reaches the server as list_id (scopeListIds); the first fetch waits for
   // the scope to resolve and a selection change refetches.
   mixins: [brandScopeMixin],
-
-  // Fork (page model) -- the page's tabs, drawn here with the toolbar on their right; a tab click
-  // emits `pane`.
-  props: {
-    paneTabs: { type: Array, default: () => [] },
-  },
 
   data() {
     return {

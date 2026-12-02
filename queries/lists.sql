@@ -50,13 +50,16 @@ WITH ls AS (
     -- one array) keeps only the lists whose brand equals one of them; an empty array is no filter.
     -- ANDed with the permission predicate above, so it narrows and never widens. GetList binds {}.
     AND (CARDINALITY($14::TEXT[]) = 0 OR list_brand_tag(lists.tags) = ANY($14::TEXT[]))
-    -- Fork (campaign lists, CAMPAIGN-LISTS-SPEC D6/D7) -- hide_system=true drops the HIDDEN system
-    -- lists. This predicate is the SQL statement of cmd isHiddenSystemList (a standard trigger
-    -- kind, or a reengage tag that is not a 180d or 270d win-back queue), pinned by
-    -- TestQueryListsHideSystemAgreesWithGo. Change both together. GetList always binds false.
+    -- Fork (campaign lists, CAMPAIGN-LISTS-SPEC D7; page model 2, the user 2026-12-02) --
+    -- hide_system=true (the Lists page with "View system lists" off) drops EVERY system list: the
+    -- SQL statement of cmd isListsPageSystemList -- any join trigger (the standard journeys, the SKU
+    -- journeys and the SKU purchase lists: every list the platform fills) or any reengage tag (the
+    -- four sunset queues, the 180d/270d win-back queues included). Pinned by
+    -- TestQueryListsHideSystemAgreesWithGo. Change both together. (Until 2026-12-02 it dropped only
+    -- isHiddenSystemList, the campaign dropdown's narrower set.) GetList always binds false.
     AND (NOT $13::BOOLEAN OR NOT (
-        COALESCE(lists.join_trigger->>'kind', '') IN ('first_order', 'no_purchase', 'post_purchase')
-        OR EXISTS (SELECT 1 FROM UNNEST(lists.tags) t WHERE BTRIM(t, E' \t\n\r\f\x0B') LIKE 'reengage:%' AND BTRIM(t, E' \t\n\r\f\x0B') !~ '^reengage:\d+:[12]$')
+        COALESCE(lists.join_trigger->>'kind', '') <> ''
+        OR EXISTS (SELECT 1 FROM UNNEST(lists.tags) t WHERE BTRIM(t, E' \t\n\r\f\x0B') LIKE 'reengage:%')
     ))
 ),
 -- Fork (list grid, LIST-GRID-SPEC D4) -- the view is grouped (list_id, status, segment, lang)

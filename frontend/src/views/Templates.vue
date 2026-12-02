@@ -1,37 +1,35 @@
 <template>
   <section class="templates">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4">
-          {{ $t('globals.terms.templates') }}
-          <span v-if="shownTemplates.length > 0">({{ shownTemplates.length }})</span>
-        </h1>
-      </div>
-      <div class="column has-text-right">
-        <b-field v-if="$can('templates:manage')" expanded>
-          <b-button expanded type="is-primary" icon-left="plus" class="btn-new" @click="showNewForm">
-            {{ $t('globals.buttons.new') }}
-          </b-button>
-        </b-field>
-      </div>
-    </header>
-
-    <!-- Polish 2026-11-14 (the user): the Footer | Other toggle (the official footer templates, or
-         everything else; templatesPage.mjs), the Campaigns page's page-local .segmented style. -->
-    <b-field class="segmented mb-3" data-cy="template-kind">
-      <b-radio-button :value="kind" native-value="footer" type="is-primary" data-cy="template-kind-footer" @input="onKind">
-        {{ $t('templates.kindFooter') }}
-      </b-radio-button>
-      <b-radio-button :value="kind" native-value="other" type="is-primary" data-cy="template-kind-other" @input="onKind">
-        {{ $t('templates.kindOther') }}
-      </b-radio-button>
-    </b-field>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('globals.terms.templates') }}
+        <span v-if="shownTemplates.length > 0">({{ shownTemplates.length }})</span>
+      </template>
+      <template #end>
+      <template v-if="$can('templates:manage')">
+        <b-button icon-left="plus" class="btn-new page-action" @click="showNewForm">
+          {{ $t('globals.buttons.new') }}
+        </b-button>
+      </template>
+      </template>
+      <!-- Polish 2026-11-14 (the user): the Footer | Other toggle (the official footer templates, or
+           everything else; templatesPage.mjs), the Campaigns page's page-local .segmented style. -->
+      <b-field class="segmented" data-cy="template-kind">
+        <b-radio-button :value="kind" native-value="footer" type="is-primary" data-cy="template-kind-footer" @input="onKind">
+          {{ $t('templates.kindFooter') }}
+        </b-radio-button>
+        <b-radio-button :value="kind" native-value="other" type="is-primary" data-cy="template-kind-other" @input="onKind">
+          {{ $t('templates.kindOther') }}
+        </b-radio-button>
+      </b-field>
+    </page-head>
 
     <!-- Fork (global brand, integrations GLOBAL-BRAND-SPEC D12) -- filtered client-side; the
          store stays every row (the campaign form's template picker is never filtered, S3).
          Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
     <b-table :data="shownTemplates" :hoverable="true" :loading="loading.templates" default-sort="createdAt"
-      :caption="$filterCaption()">
+      :caption="$filterCaption({ allBrands: true })">
       <!-- Polish 2026-11-16 (the user): ID is the first column. -->
       <b-table-column v-slot="props" field="id" :label="$t('globals.fields.id')" sortable>
         {{ props.row.id }}

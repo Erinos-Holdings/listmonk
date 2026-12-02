@@ -1,8 +1,14 @@
 <template>
   <section class="analytics content relative">
-    <h1 class="title is-4 mb-2">
-      {{ $t('analytics.title') }}
-    </h1>
+    <!-- Fork (page model 2, the user 2026-12-02) -- the page header: Analytics, then Matrix | Campaign
+         as tabs right of the title (CAMPAIGN-MATRIX-SPEC D3, MATRIX-POLISH-SPEC D2: a URL carrying ?id=
+         always opens Campaign; Matrix by default, kept per browser session). Each pane's filters sit
+         under it, left-aligned. -->
+    <page-head :title="$t('analytics.title')" :value="pane" :tabs="paneTabs" data-cy="analytics-head" @input="selectPane">
+      <template v-if="pane === 'matrix'" #end>
+        <doc-link slug="matrices" />
+      </template>
+    </page-head>
     <div v-if="serverConfig.privacy.disable_tracking || !serverConfig.privacy.individual_tracking"
       class="notification is-info">
       <template v-if="serverConfig.privacy.disable_tracking">
@@ -13,14 +19,9 @@
       </template>
     </div>
 
-    <!-- Fork (page model, the user 2026-12-02) -- Matrix | Campaign as the page tabs (was the pill;
-         CAMPAIGN-MATRIX-SPEC D3, MATRIX-POLISH-SPEC D2: a URL carrying ?id= always opens Campaign;
-         Matrix by default, kept per browser session). The Matrix pane draws the strip itself, its
-         toolbar on the strip's right. -->
-    <campaign-matrix v-if="pane === 'matrix'" :pane-tabs="paneTabs" @pane="selectPane" />
+    <campaign-matrix v-if="pane === 'matrix'" />
 
     <template v-else>
-    <page-tabs :value="pane" :tabs="paneTabs" @input="selectPane" />
     <!-- Fork (global brand, integrations GLOBAL-BRAND-SPEC D9/D11, S4) -- a prefilled campaign
          outside the selected brand stays selected, with the notice (one line per such brand). -->
     <brand-context-notice v-for="b in noticeBrands" :key="`notice-${b}`" :record-brand="b"

@@ -2,9 +2,8 @@
   <section class="user-profile section-mini">
     <b-loading v-if="loading.users" :active="loading.users" :is-full-page="false" />
 
-    <h1 class="title">
-      @{{ data.username }}
-    </h1>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head :title="`@${data.username}`" />
     <b-tag v-if="data.userRole">{{ data.userRole.name }}</b-tag>
 
     <br /><br /><br />

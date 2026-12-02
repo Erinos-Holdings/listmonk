@@ -55,6 +55,26 @@ func (c systemListCase) list() models.List {
 	return l
 }
 
+// Page model 2 (the user 2026-12-02) -- the Lists page's system list: every list with a join trigger
+// (SKU journeys and SKU purchase lists included) or any reengage tag; nothing else.
+func TestIsListsPageSystemList(t *testing.T) {
+	want := map[string]bool{
+		"queue 1": true, "padded queue 2": true, "tab-padded queue 1": true, "sku trigger": true,
+		"replenish trigger": true, "first_sku trigger": true, "first_order trigger": true,
+		"no trigger, no tags": false, "internal tag": false, "test tag": false,
+	}
+	for _, c := range systemListCases {
+		w, ok := want[c.name]
+		if !ok {
+			// Every other case is a standard trigger or a reengage tag: a system list.
+			w = true
+		}
+		if got := isListsPageSystemList(c.list()); got != w {
+			t.Errorf("%s: isListsPageSystemList = %v, want %v", c.name, got, w)
+		}
+	}
+}
+
 // I1 -- the hidden set.
 func TestIsHiddenSystemList(t *testing.T) {
 	for _, c := range systemListCases {

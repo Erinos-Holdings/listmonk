@@ -1,9 +1,11 @@
 <template>
   <section class="logs content relative">
-    <h1 class="title is-4">
-      {{ $t('logs.title') }}
-    </h1>
-    <hr />
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('logs.title') }}
+      </template>
+    </page-head>
     <log-view :loading="loading.logs" :lines="lines" />
   </section>
 </template>

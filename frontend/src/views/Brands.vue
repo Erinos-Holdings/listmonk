@@ -4,34 +4,32 @@
   (GET /api/brands/health, /api/brands/health/:brand) and computes nothing: every status, note,
   action and threshold is the document's. The only arithmetic is display formatting. -->
   <section class="brands">
-    <header class="page-title-row">
-        <h1 class="title is-4">
-          <router-link v-if="brandParam" :to="{ name: 'brands' }">{{ $t('brands.title') }}</router-link>
-          <template v-else>{{ $t('brands.title') }}</template>
-          <!-- Fork (launch filter, integrations LAUNCH-FILTER-SPEC D8) -- the count is the rows shown;
-          the navbar launch filter replaced this page's hide toggle. -->
-          <span v-if="!brandParam && pane === 'health' && visibleRows.length">({{ visibleRows.length }})</span>
-          <span v-if="current"> / {{ nameOf(current) }}</span>
-        </h1>
+    <!-- Fork (page model 2, the user 2026-12-02) -- the page header: the title, then Matrix | Usage |
+         Health as tabs right of it (was the pill: CAMPAIGN-MATRIX-SPEC D1, MATRIX-POLISH-SPEC D1 -- the
+         list view only, Matrix by default, kept per browser session in sessionStorage brands.pane). -->
+    <page-head :value="pane" :tabs="showTabs ? paneTabs : []" data-cy="brands-head" @input="selectPane">
+      <template #title>
+        <router-link v-if="brandParam" :to="{ name: 'brands' }">{{ $t('brands.title') }}</router-link>
+        <template v-else>{{ $t('brands.title') }}</template>
+        <!-- Fork (launch filter, integrations LAUNCH-FILTER-SPEC D8) -- the count is the rows shown;
+        the navbar launch filter replaced this page's hide toggle. -->
+        <span v-if="!brandParam && pane === 'health' && visibleRows.length">({{ visibleRows.length }})</span>
+        <span v-if="current"> / {{ nameOf(current) }}</span>
+      </template>
+      <template #end>
         <!-- The Gmail note qualifies the Postmaster data on Matrix, Health and the brand detail; the
-             Usage pane shows none, so it carries no note (2026-10-30). Page model (2026-12-02): at the
-             title row's right end, so it costs no row. -->
-        <p v-if="brandParam || pane !== 'usage'" class="page-title-end is-size-7 has-text-grey"
-          data-cy="brands-gmail-note">
+             Usage pane shows none, so it carries no note (2026-10-30). -->
+        <span v-if="brandParam || pane !== 'usage'" class="is-size-7 has-text-grey" data-cy="brands-gmail-note">
           {{ $t('brands.gmailNote') }}
-        </p>
-    </header>
-
-    <!-- Fork (page model, the user 2026-12-02) -- Matrix | Usage | Health as the page tabs (was the
-         pill: CAMPAIGN-MATRIX-SPEC D1, MATRIX-POLISH-SPEC D1 -- the list view only, Matrix by default,
-         kept per browser session in sessionStorage brands.pane). The Matrix pane draws the strip
-         itself, its toolbar on the strip's right. -->
-    <page-tabs v-if="showTabs && pane !== 'matrix'" :value="pane" :tabs="paneTabs" @input="selectPane" />
+        </span>
+        <doc-link v-if="!brandParam && pane === 'matrix'" slug="matrices" />
+      </template>
+    </page-head>
 
     <p v-if="!$can('brands:get')" class="has-text-grey">{{ $t('brands.noPermission') }}</p>
 
     <!-- Fork (campaign matrix, CAMPAIGN-MATRIX-SPEC D1) -- the Matrix and Usage panes. -->
-    <brand-matrix v-else-if="!brandParam && pane === 'matrix'" :pane-tabs="paneTabs" @pane="selectPane" />
+    <brand-matrix v-else-if="!brandParam && pane === 'matrix'" />
     <brand-usage v-else-if="!brandParam && pane === 'usage'" />
 
     <!-- Table -->
@@ -40,7 +38,7 @@
     is descending (worst / largest first); the tiebreak is always Brand A-Z. -->
     <!-- Polish 2026-11-14: the filter caption (the brand only -- health is never by language). -->
     <b-table v-else-if="!brandParam" ref="table" :data="visibleRows" :loading="loading.brands" hoverable
-      :caption="$filterCaption({ lang: false })"
+      :caption="$filterCaption({ lang: false, allBrands: true })"
       backend-sorting :default-sort="[sort.field, sort.order]" @sort="onSort">
       <b-table-column v-slot="props" field="name" :label="$t('brands.brand')" sortable
         header-class="cy-name">
@@ -546,10 +544,11 @@ export default Vue.extend({
       return !this.brandParam && this.$can('brands:get');
     },
     paneTabs() {
-      const icons = { matrix: 'table-large', usage: 'chart-bar', health: 'heart-outline' };
-      return this.panes.map((p) => ({
-        value: p, label: this.$t(`brands.panes.${p}`), icon: icons[p], cy: `brands-pane-${p}`,
-      }));
+      const tab = (p, icon) => ({
+        value: p, label: this.$t(`brands.panes.${p}`), icon, cy: `brands-pane-${p}`,
+      });
+      const all = [tab('matrix', 'table-large'), tab('usage', 'chart-bar'), tab('health', 'heart-outline')];
+      return all.filter((t) => this.panes.includes(t.value));
     },
     // Fork (global brand, GLOBAL-BRAND-PHASE2-SPEC D6). Not brandScopeMixin: this view's own
     // `brandRows` data (the brands rows by slug) would collide with the mixin's store mapping.

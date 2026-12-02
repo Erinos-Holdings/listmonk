@@ -1,48 +1,47 @@
 <template>
   <section class="lists">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4 mb-2">
-          {{ $t('globals.terms.lists') }}
-          <span v-if="queryParams.status === 'archived'" class="has-text-grey-light">/ {{ queryParams.status }} </span>
-          <span v-if="brandSelection.kind === 'none'" class="has-text-grey-light">/ {{ $t('lists.nobrand') }} </span>
-          <span v-if="!isNaN(lists.total)">({{ lists.total }})</span>
-        </h1>
-
-        <div class="is-size-7">
-          <router-link v-if="queryParams.status !== 'archived'" :to="{ name: 'lists', query: { status: 'archived' } }">
-            {{ $t('globals.buttons.view') }} {{ $t('lists.archived').toLowerCase() }} &rarr;
-          </router-link>
-          <router-link v-else :to="{ name: 'lists' }">
-            {{ $t('globals.buttons.view') }} {{ $t('menu.allLists').toLowerCase() }} &rarr;
-          </router-link>
-        </div>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('globals.terms.lists') }}
+        <span v-if="queryParams.status === 'archived'" class="has-text-grey-light">/ {{ queryParams.status }} </span>
+        <span v-if="brandSelection.kind === 'none'" class="has-text-grey-light">/ {{ $t('lists.nobrand') }} </span>
+        <span v-if="!isNaN(lists.total)">({{ lists.total }})</span>
+      </template>
+      <template #end>
+      <div class="is-size-7">
+      <router-link v-if="queryParams.status !== 'archived'" :to="{ name: 'lists', query: { status: 'archived' } }">
+      {{ $t('globals.buttons.view') }} {{ $t('lists.archived').toLowerCase() }} &rarr;
+      </router-link>
+      <router-link v-else :to="{ name: 'lists' }">
+      {{ $t('globals.buttons.view') }} {{ $t('menu.allLists').toLowerCase() }} &rarr;
+      </router-link>
       </div>
-      <div class="column has-text-right">
-        <!-- Fork (name guardrails, integrations NAME-GUARDRAILS-SPEC D7) -- New needs one brand in
-             the navbar selector, exactly as Campaigns' New (the one predicate, canCreateCampaign). -->
-        <b-field v-if="$can('lists:manage_all')" expanded>
-          <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark" style="width: 100%">
-            <b-button v-if="canNew" expanded type="is-primary" icon-left="plus" class="btn-new" @click="showNewForm" data-cy="btn-new">
-              {{ $t('globals.buttons.new') }}
-            </b-button>
-            <b-button v-else expanded disabled class="btn-new" type="is-primary" icon-left="plus"
-              data-cy="btn-new" :aria-label="$t('campaigns.needBrand')">
-              {{ $t('globals.buttons.new') }}
-            </b-button>
-          </b-tooltip>
-        </b-field>
-      </div>
-    </header>
+      <!-- Fork (name guardrails, integrations NAME-GUARDRAILS-SPEC D7) -- New needs one brand in
+           the navbar selector, exactly as Campaigns' New (the one predicate, canCreateCampaign). -->
+      <template v-if="$can('lists:manage_all')">
+        <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark">
+          <b-button v-if="canNew" icon-left="plus" class="btn-new page-action" @click="showNewForm" data-cy="btn-new">
+            {{ $t('globals.buttons.new') }}
+          </b-button>
+          <b-button v-else disabled class="btn-new page-action" icon-left="plus"
+            data-cy="btn-new" :aria-label="$t('campaigns.needBrand')">
+            {{ $t('globals.buttons.new') }}
+          </b-button>
+        </b-tooltip>
+      </template>
+      </template>
+    </page-head>
 
     <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
-    <b-table :data="lists.results" :caption="$filterCaption()" :loading="loading.listsFull" @check-all="onTableCheck" @check="onTableCheck"
+    <b-table :data="lists.results" :caption="$filterCaption({ allBrands: true })" :loading="loading.listsFull" @check-all="onTableCheck" @check="onTableCheck"
       :checked-rows.sync="bulk.checked" hoverable :default-sort="defaultSort" paginated backend-pagination
       pagination-position="both" @page-change="onPageChange" :current-page="queryParams.page" :per-page="lists.perPage"
       :total="lists.total" checkable backend-sorting @sort="onSort" ref="table">
       <template #top-left>
-        <div class="columns">
-          <div class="column is-6">
+        <!-- Page model 2 (2026-12-02): the page toolbar -- the search, then the system-lists switch. -->
+        <div class="page-toolbar">
+          <div class="toolbar-search">
             <form @submit.prevent="onSearch">
               <b-field>
                 <b-input v-model="queryParams.query" name="query" expanded icon="magnify" ref="query" data-cy="query"
@@ -53,10 +52,10 @@
               </b-field>
             </form>
           </div>
-          <!-- Fork (campaign lists, CAMPAIGN-LISTS-SPEC D7) -- off hides the system lists the
-          server marks system_hidden (hide_system=true); search is filtered too. -->
-          <!-- Polish 2026-11-14: the default (readable) size, centred on the search field's height. -->
-          <div class="column is-narrow system-lists-toggle">
+          <!-- Fork (campaign lists, CAMPAIGN-LISTS-SPEC D7; page model 2) -- off hides EVERY system list
+          (any join trigger, SKU journeys included, or a sunset queue; hide_system=true); search is
+          filtered too. -->
+          <div class="system-lists-toggle">
             <b-field>
               <b-switch :value="showSystem" @input="onShowSystemChange" data-cy="show-system-lists">
                 {{ $t('lists.showSystem') }}

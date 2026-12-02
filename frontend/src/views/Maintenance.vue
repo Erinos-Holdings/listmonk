@@ -1,9 +1,11 @@
 <template>
   <section class="maintenance wrap">
-    <h1 class="title is-4">
-      {{ $t('maintenance.title') }}
-    </h1>
-    <hr />
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('maintenance.title') }}
+      </template>
+    </page-head>
     <p class="has-text-grey">
       {{ $t('maintenance.help') }}
     </p>

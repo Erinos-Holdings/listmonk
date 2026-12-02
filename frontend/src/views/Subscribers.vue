@@ -1,42 +1,59 @@
 <template>
   <section class="subscribers">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4">
-          {{ $t('globals.terms.subscribers') }}
-          <!-- SUBSCRIBERS-FILTERS-SPEC D7 -- every displayed count with thousands separators. -->
-          <span v-if="!isNaN(subscribers.total)">
-            (<span data-cy="count">{{ $utils.formatNumber(subscribers.total) }}</span>)
-          </span>
-          <span v-if="currentList">
-            &raquo; {{ currentList.name }}
-            <span v-if="queryParams.subStatus" class="has-text-grey has-text-weight-normal is-capitalized">({{
-              queryParams.subStatus }})</span>
-          </span>
-        </h1>
-      </div>
-      <div class="column has-text-right">
-        <b-field v-if="$can('subscribers:manage')" expanded>
-          <b-button expanded type="is-primary" icon-left="plus" @click="showNewForm" data-cy="btn-new" class="btn-new">
-            {{ $t('globals.buttons.new') }}
-          </b-button>
-        </b-field>
-      </div>
-    </header>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('globals.terms.subscribers') }}
+        <!-- SUBSCRIBERS-FILTERS-SPEC D7 -- every displayed count with thousands separators. -->
+        <span v-if="!isNaN(subscribers.total)">
+        (<span data-cy="count">{{ $utils.formatNumber(subscribers.total) }}</span>)
+        </span>
+        <span v-if="currentList">
+        &raquo; {{ currentList.name }}
+        <span v-if="queryParams.subStatus" class="has-text-grey has-text-weight-normal is-capitalized">({{
+        queryParams.subStatus }})</span>
+        </span>
+      </template>
+      <template #end>
+      <template v-if="$can('subscribers:manage')">
+        <b-button icon-left="plus" @click="showNewForm" data-cy="btn-new" class="btn-new page-action">
+          {{ $t('globals.buttons.new') }}
+        </b-button>
+      </template>
+      </template>
+    </page-head>
 
     <!-- Fork (global brand, integrations GLOBAL-BRAND-SPEC D8/D11, S4) -- a list route outside the
          selected brand keeps its one list, with the notice. -->
     <brand-context-notice v-if="queryParams.listID" :record-brand="currentList ? currentList.brand : undefined"
       :kind="$tc('globals.terms.list', 1).toLowerCase()" />
 
+    <!-- Polish 2026-11-14: the filter caption -- the brand and the ROUTE's language (review R4: the
+         route's lang is this page's filter, so the global selection could misstate it). -->
+    <!-- Fork (page model, the user 2026-12-02) -- the caption always renders ("All brands" stands in
+         for a missing brand part, as on the matrices), with the Export glyph at its right end
+         (captionTools.mjs moves the span below into it). -->
+    <span ref="captionTools" class="caption-tools">
+      <b-button size="is-small" type="is-white" icon-left="cloud-download-outline" :disabled="byQueryBusy"
+        :title="$t('subscribers.export')" :aria-label="$t('subscribers.export')" data-cy="btn-export-subscribers"
+        @click="exportSubscribers" />
+    </span>
+    <b-table ref="subscribersTable" :data="subscribers.results ?? []"
+      :caption="$filterCaption({ langText: captionLang, allBrands: true })" :loading="loading.subscribers" @check-all="onTableCheck"
+      @check="onTableCheck" :checked-rows.sync="bulk.checked" paginated backend-pagination pagination-position="both"
+      @page-change="onPageChange" :current-page="queryParams.page" :per-page="subscribers.perPage"
+      :total="subscribers.total" hoverable checkable backend-sorting :default-sort="defaultSort" @sort="onSort">
+      <template #top-left>
+    <!-- Page model 2 (2026-12-02): the filters share the page numbers' row, as on Campaigns. -->
     <section class="subscribers-controls">
       <!-- Fork (Subscribers filters, integrations SUBSCRIBERS-FILTERS-SPEC D4-D6) -- Lists ▾ ·
            Status ▾ · search, the Campaigns page's controls layout. Both dropdowns WRITE THE ROUTE
            AND NOTHING ELSE (:value + @input, never v-model on queryParams): the route stays the
            page's single source of the filter, the router guard corrects it before the page mounts
            (subscriberFilters.mjs::subscribersRouteFix), and the language is the navbar toggle's. -->
-      <div class="columns">
-        <div class="column is-narrow">
+      <!-- Page model 2 (2026-12-02): the page toolbar (style.scss .page-toolbar). -->
+      <div class="page-toolbar">
+        <div>
           <b-field grouped>
             <!-- D4 -- the lists of the brand scope, system lists grouped last; disabled under All
                  brands unless the route already names a list (then All lists + that list). -->
@@ -58,7 +75,7 @@
             </b-select>
           </b-field>
         </div>
-        <div class="column is-6">
+        <div class="toolbar-search">
           <form @submit.prevent="onSubmit">
             <div>
               <b-field addons>
@@ -105,24 +122,6 @@
         </div><!-- search -->
       </div>
     </section><!-- control -->
-
-    <br />
-    <!-- Polish 2026-11-14: the filter caption -- the brand and the ROUTE's language (review R4: the
-         route's lang is this page's filter, so the global selection could misstate it). -->
-    <!-- Fork (page model, the user 2026-12-02) -- the caption always renders ("All brands" stands in
-         for a missing brand part, as on the matrices), with the Export glyph at its right end
-         (captionTools.mjs moves the span below into it). -->
-    <span ref="captionTools" class="caption-tools">
-      <b-button size="is-small" type="is-white" icon-left="cloud-download-outline" :disabled="byQueryBusy"
-        :title="$t('subscribers.export')" :aria-label="$t('subscribers.export')" data-cy="btn-export-subscribers"
-        @click="exportSubscribers" />
-    </span>
-    <b-table ref="subscribersTable" :data="subscribers.results ?? []"
-      :caption="$filterCaption({ langText: captionLang, allBrands: true })" :loading="loading.subscribers" @check-all="onTableCheck"
-      @check="onTableCheck" :checked-rows.sync="bulk.checked" paginated backend-pagination pagination-position="both"
-      @page-change="onPageChange" :current-page="queryParams.page" :per-page="subscribers.perPage"
-      :total="subscribers.total" hoverable checkable backend-sorting :default-sort="defaultSort" @sort="onSort">
-      <template #top-left>
         <!-- Fork (global language, GLOBAL-LANG-SPEC D4, S2-1) -- the export and every by-query
              action are disabled while the rows are loading (byQueryBusy), so the rows, the total in
              a confirmation and the by-query request always describe the same filter. -->

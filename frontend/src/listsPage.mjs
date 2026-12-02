@@ -1,7 +1,8 @@
 // Fork (campaign lists, integrations CAMPAIGN-LISTS-SPEC D7, I9). The Lists page's "View system
 // lists" toggle: default OFF, persisted per viewer through the prefs (key lists.showSystem). OFF
-// sends hide_system=true, which the server answers with the listing minus its system_hidden lists
-// (the query-lists predicate, the SQL twin of cmd isHiddenSystemList). Tested by listsPage.test.mjs.
+// sends hide_system=true, which the server answers with the listing minus EVERY system list (the
+// query-lists predicate, the SQL twin of cmd isListsPageSystemList -- page model 2, 2026-12-02: every
+// list with a join trigger, SKU journeys included, and every sunset queue). Tested by listsPage.test.mjs.
 import {
   SORT_ORDERS, enumOf, pageNumberOf, routeHasAny, textOf,
 } from './pageState.mjs'; // eslint-disable-line import/extensions

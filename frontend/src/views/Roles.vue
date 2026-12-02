@@ -1,21 +1,20 @@
 <template>
   <section class="roles">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4">
-          {{ $t(isUser ? 'users.userRoles' : 'users.listRoles') }}
-          <span v-if="!isNaN(roles.length)">({{ roles.length }})</span>
-        </h1>
-      </div>
-      <div class="column has-text-right">
-        <b-field v-if="$can('users:manage')" expanded>
-          <b-button expanded type="is-primary" icon-left="plus" class="btn-new" @click="showNewForm('user')"
-            data-cy="btn-new">
-            {{ $t('globals.buttons.new') }}
-          </b-button>
-        </b-field>
-      </div>
-    </header>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t(isUser ? 'users.userRoles' : 'users.listRoles') }}
+        <span v-if="!isNaN(roles.length)">({{ roles.length }})</span>
+      </template>
+      <template #end>
+      <template v-if="$can('users:manage')">
+        <b-button icon-left="plus" class="btn-new page-action" @click="showNewForm('user')"
+          data-cy="btn-new">
+          {{ $t('globals.buttons.new') }}
+        </b-button>
+      </template>
+      </template>
+    </page-head>
     <b-table :data="roles" :loading="isLoading()" hoverable>
       <b-table-column v-slot="props" field="role" :label="$tc('users.role')" sortable>
         <a href="#" @click.prevent="showEditForm(props.row, 'user')">

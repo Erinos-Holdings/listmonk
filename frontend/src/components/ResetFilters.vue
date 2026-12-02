@@ -1,17 +1,15 @@
 <template>
   <!-- Fork (page model, the user 2026-12-02) -- the navbar's Reset filters button, left of the
        brand-health sync indicator. Grey while every filter, search, sort and mode is at its default;
-       blue (the page-control colour) when anything is not. A click puts all of them back to a fresh
-       session's defaults on every page (resetFilters.mjs is the one list and the one rule) and
-       reloads the current page without its link scope. Panes and layout prefs are kept. -->
+       the global controls' solid blue (style.scss .button.global-action) when anything is not. A click
+       puts all of them back to a fresh session's defaults on every page (resetFilters.mjs is the one
+       list and the one rule) and reloads the current page without its link scope. Panes and layout
+       prefs are kept. Page model 2: no glyph and no hover text (the label says it all). -->
   <b-navbar-item tag="div" class="reset-filters is-hidden-mobile">
-    <b-tooltip :label="$t('globals.resetFilters.help')" type="is-dark" position="is-bottom" multilined>
-      <button type="button" class="button is-small page-action" :class="{ 'is-idle': !active }"
-        :disabled="!active" data-cy="btn-reset-filters" @click="reset">
-        <b-icon icon="filter-remove-outline" size="is-small" />
-        <span>{{ $t('globals.resetFilters.label') }}</span>
-      </button>
-    </b-tooltip>
+    <button type="button" class="button global-action" :class="{ 'is-idle': !active }"
+      :disabled="!active" data-cy="btn-reset-filters" @click="reset">
+      {{ $t('globals.resetFilters.label') }}
+    </button>
   </b-navbar-item>
 </template>
 

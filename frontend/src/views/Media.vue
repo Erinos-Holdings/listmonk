@@ -1,16 +1,20 @@
 <template>
   <section class="media-files">
-    <h1 class="title is-4">
-      {{ $t('media.title') }}
-      <span v-if="media.total > 0">({{ media.total }})</span>
-      <span class="has-text-grey-light"> / {{ serverConfig.media_provider }}</span>
-    </h1>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('media.title') }}
+        <span v-if="media.total > 0">({{ media.total }})</span>
+        <span class="has-text-grey-light"> / {{ serverConfig.media_provider }}</span>
+      </template>
+    </page-head>
 
     <b-loading :active="isProcessing || loading.media" />
 
-    <section class="wrap gallery mt-6">
-      <div class="columns mb-4">
-        <div class="column">
+    <section class="wrap gallery">
+      <!-- Page model 2 (2026-12-02): the page toolbar (style.scss .page-toolbar). -->
+      <div class="page-toolbar">
+        <div class="toolbar-search">
           <form @submit.prevent="onQueryMedia" class="search">
             <div>
               <b-field>
@@ -23,8 +27,8 @@
             </div>
           </form>
         </div>
-        <div v-if="$can('media:manage')" class="column is-narrow">
-          <b-button @click="onToggleForm" icon-left="file-upload-outline" data-cy="btn-toggle-upload">
+        <div v-if="$can('media:manage')">
+          <b-button class="page-action" @click="onToggleForm" icon-left="file-upload-outline" data-cy="btn-toggle-upload">
             {{ $t('media.upload') }}
           </b-button>
         </div>
@@ -34,21 +38,22 @@
            (ON when the picker opens) and per tag added below (removable), Untagged, All. AND
            semantics server-side (MEDIA-TAGS-SPEC D4). The modal starts from context; the page
            starts from the brand selection and keeps its filter per browser session
-           (integrations PAGE-STATE-SPEC). -->
-      <div class="media-tag-filter mb-4" data-cy="media-tag-filter">
+           (integrations PAGE-STATE-SPEC). Page model 2 (the user 2026-12-02): the page-filter look
+           (style.scss .media-tag-filter), All first. -->
+      <div class="media-tag-filter" data-cy="media-tag-filter">
         <b-taglist>
-          <b-tag v-for="c in chips" :key="c.tag" size="is-medium" class="is-clickable"
+          <b-tag class="is-clickable" :type="isAll ? 'is-primary' : ''" @click.native="onToggleAll">
+            {{ $t('media.all') }}
+          </b-tag>
+          <b-tag v-for="c in chips" :key="c.tag" class="is-clickable"
             :type="c.on && !allOn ? 'is-primary' : ''" :class="{ 'is-disabled': allOn }"
             :closable="!c.context" @click.native="onToggleChip(c)" @close="onRemoveChip(c, $event)">
             <b-icon v-if="c.on && !allOn" icon="check" size="is-small" />
             {{ c.tag }}
           </b-tag>
-          <b-tag size="is-medium" class="is-clickable" :type="untaggedOn && !allOn ? 'is-primary' : ''"
+          <b-tag class="is-clickable" :type="untaggedOn && !allOn ? 'is-primary' : ''"
             :class="{ 'is-disabled': allOn }" @click.native="onToggleUntagged">
             {{ $t('media.untagged') }}
-          </b-tag>
-          <b-tag size="is-medium" class="is-clickable" :type="isAll ? 'is-dark' : ''" @click.native="onToggleAll">
-            {{ $t('media.all') }}
           </b-tag>
         </b-taglist>
         <b-autocomplete v-model="filterQuery" :data="filterSuggestions" :placeholder="$t('media.filterByTag')"
@@ -620,6 +625,7 @@ export default Vue.extend({
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 .media-tag-filter .tags {
   margin-bottom: 0;

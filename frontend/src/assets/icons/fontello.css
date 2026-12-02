@@ -123,3 +123,13 @@
 .mdi-wrench-outline:before { content: '󰯠'; } /* '\f0be0' */
 .mdi-creation:before { content: '\f0674'; } /* '\f0674' */
 .mdi-emoticon-outline:before { content: '\f01f2'; } /* '\f01f2' */
+/* Fork (page model 2, 2026-12-02): added from fontello/config.json by fontTools (same transform as
+   the subset), because these names were used and rendered as blank boxes. iconFont.test.mjs fails
+   on any icon name the frontend uses that is not defined here. */
+.mdi-table-large:before { content: '\f04f1'; }
+.mdi-heart-outline:before { content: '\f02d5'; }
+.mdi-view-dashboard-outline:before { content: '\f0a1d'; }
+.mdi-lock-outline:before { content: '\f0341'; }
+.mdi-check:before { content: '\f012c'; }
+.mdi-download:before { content: '\f01da'; }
+.mdi-clock-alert-outline:before { content: '\f05ce'; }

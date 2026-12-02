@@ -1,44 +1,44 @@
 <template>
   <section class="campaigns">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4">
-          {{ $t('globals.terms.campaigns') }}
-          <span v-if="!isNaN(campaigns.total)">({{ campaigns.total }})</span>
-        </h1>
-      </div>
-      <div class="column has-text-right">
-        <!-- Fork (integrations EDITOR-DEFAULTS-SPEC D1) -- New needs one brand in the navbar
-             selector (canCreateCampaign); disabled, it is a plain button with the hover. -->
-        <b-field v-if="$can('campaigns:manage')" expanded>
-          <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark" style="width: 100%">
-            <b-button v-if="canNew" expanded :to="newCampaignRoute" tag="router-link" class="btn-new"
-              type="is-primary" icon-left="plus" data-cy="btn-new">
-              {{ $t('globals.buttons.new') }}
-            </b-button>
-            <b-button v-else expanded disabled class="btn-new" type="is-primary" icon-left="plus"
-              data-cy="btn-new" :aria-label="$t('campaigns.needBrand')">
-              {{ $t('globals.buttons.new') }}
-            </b-button>
-          </b-tooltip>
-        </b-field>
-      </div>
-    </header>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('globals.terms.campaigns') }}
+        <span v-if="!isNaN(campaigns.total)">({{ campaigns.total }})</span>
+      </template>
+      <template #end>
+      <!-- Fork (integrations EDITOR-DEFAULTS-SPEC D1) -- New needs one brand in the navbar
+           selector (canCreateCampaign); disabled, it is a plain button with the hover. -->
+      <template v-if="$can('campaigns:manage')">
+        <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark">
+          <b-button v-if="canNew" :to="newCampaignRoute" tag="router-link" class="btn-new page-action"
+            icon-left="plus" data-cy="btn-new">
+            {{ $t('globals.buttons.new') }}
+          </b-button>
+          <b-button v-else disabled class="btn-new page-action" icon-left="plus"
+            data-cy="btn-new" :aria-label="$t('campaigns.needBrand')">
+            {{ $t('globals.buttons.new') }}
+          </b-button>
+        </b-tooltip>
+      </template>
+      </template>
+    </page-head>
 
     <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
     <!-- Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D9) -- in Campaign mode the data is the
          grouped response flattened (campaignGroups.mjs::flattenGroups): group rows, each followed by
          its member rows -- the unmodified server rows, through the same column templates -- when
          expanded. Not checkable then, and no bulk bar (bulk actions are Phase 2/3). -->
-    <b-table :data="tableData" :caption="$filterCaption({ tag: true })" :loading="loading.campaigns" :row-class="highlightedRow"
+    <b-table :data="tableData" :caption="$filterCaption({ tag: true, allBrands: true })" :loading="loading.campaigns" :row-class="highlightedRow"
       @check-all="onTableCheck" @check="onTableCheck" :checked-rows.sync="bulk.checked" paginated backend-pagination
       pagination-position="both" @page-change="onPageChange" :current-page="queryParams.page"
       :per-page="campaigns.perPage" :total="campaigns.total" hoverable :checkable="!groupMode" backend-sorting @sort="onSort">
       <template #top-left>
         <!-- Fork (integrations JOURNEY-UX-SPEC A1.15) -- the scope toggle far left, then the list
              filter, then the search. -->
-        <div class="columns">
-          <div class="column is-narrow">
+        <!-- Page model 2 (2026-12-02): the page toolbar (style.scss .page-toolbar). -->
+        <div class="page-toolbar">
+          <div>
             <!-- Fork (evergreen) -- Broadcasts | Automations scope pill. Server-side filter;
                  switching resets the page and the bulk selection (bulk delete is scoped too).
                  Disabled while a fetch is in flight so two quick clicks cannot leave the table
@@ -70,7 +70,7 @@
                status=finished, or a Status header pick): only its dismissal (or the header's "All
                statuses") clears it; a list pick, a brand change and the scope pill keep it
                (CAMPAIGN-STATUS-FILTER-SPEC D6 amendment; campaignsRouteQuery.mjs::routeStatusAfter). -->
-          <div v-if="queryParams.routeStatus" class="column is-narrow">
+          <div v-if="queryParams.routeStatus">
             <b-tag type="is-primary" size="is-medium" closable
               :title="$t('campaigns.statusScopeHelp')" data-cy="route-status"
               @close="onDismissStatus">
@@ -79,14 +79,14 @@
           </div>
           <!-- MATRIX-POLISH-SPEC D10.2 -- the route id scope's chip (the Brand Usage "Last broadcast"
                link's ?id=...): cleared exactly as the status chip (campaignsRouteQuery.mjs::routeIdsAfter). -->
-          <div v-if="queryParams.routeIDs" class="column is-narrow">
+          <div v-if="queryParams.routeIDs">
             <b-tag type="is-primary" size="is-medium" closable
               :title="$t('campaigns.idScopeHelp')" data-cy="route-ids"
               @close="onDismissStatus">
               {{ $tc('campaigns.idScope', queryParams.routeIDs.length, { num: queryParams.routeIDs.length }) }}
             </b-tag>
           </div>
-          <div class="column is-narrow">
+          <div>
             <!-- Fork (list filter) -- server-side list_id filter on GET /api/campaigns.
                  Single-select (the API param is repeatable); "All lists" sends no param.
                  Deliberately NOT sticky, unlike the scope pill. Its options are the global brand's
@@ -109,7 +109,7 @@
               </b-select>
             </b-field>
           </div>
-          <div class="column is-6">
+          <div class="toolbar-search">
             <form @submit.prevent="onSearch">
               <div>
                 <b-field>

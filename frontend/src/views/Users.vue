@@ -1,20 +1,19 @@
 <template>
   <section class="users">
-    <header class="columns page-header">
-      <div class="column is-10">
-        <h1 class="title is-4">
-          {{ $t('globals.terms.users') }}
-          <span v-if="!isNaN(users.length)">({{ users.length }})</span>
-        </h1>
-      </div>
-      <div class="column has-text-right">
-        <b-field v-if="$can('users:manage')" expanded>
-          <b-button expanded type="is-primary" icon-left="plus" class="btn-new" @click="showNewForm" data-cy="btn-new">
-            {{ $t('globals.buttons.new') }}
-          </b-button>
-        </b-field>
-      </div>
-    </header>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('globals.terms.users') }}
+        <span v-if="!isNaN(users.length)">({{ users.length }})</span>
+      </template>
+      <template #end>
+      <template v-if="$can('users:manage')">
+        <b-button icon-left="plus" class="btn-new page-action" @click="showNewForm" data-cy="btn-new">
+          {{ $t('globals.buttons.new') }}
+        </b-button>
+      </template>
+      </template>
+    </page-head>
 
     <b-table :data="users" :loading="loading.users" hoverable checkable :checked-rows.sync="checked"
       :default-sort="defaultSort" backend-sorting @sort="onSort" @check-all="onTableCheck" @check="onTableCheck">

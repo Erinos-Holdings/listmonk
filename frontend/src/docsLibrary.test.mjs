@@ -13,7 +13,7 @@ test('the roster: the names the user gave, alphabetical (user 2026-12-01), the u
   const labels = DOC_PAGES.map((d) => en[d.label]);
   assert.deepEqual(labels, [
     '_Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
-    'Shop Link Attribution', 'SMS Admin', 'Sunset Policy',
+    'Matrices', 'Shop Link Attribution', 'SMS Admin', 'Sunset Policy',
   ]);
   assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
   assert.equal(en[EXTERNAL_DOCS.label], 'Listmonk docs');
@@ -61,16 +61,20 @@ test('the navigation group lists the roster then the manual, and never routes th
   assert.ok(group.indexOf('v-for="d in docPages"') < group.indexOf('data-cy="docs-listmonk"'), 'the manual is last');
 });
 
-test('doc links are placed sparingly: three pages, each a page on the roster', () => {
+test('doc links are placed sparingly, each a page on the roster', () => {
   // User 2026-11-30: the campaign page's skip rows lost their Sunset Policy link.
   assert.doesNotMatch(read('./views/Campaign.vue'), /<doc-link /);
+  // Page model 2 (the user 2026-12-02): the matrices' notes moved to the Matrices page, linked from
+  // both matrix panes' page headers.
   const uses = {
     './views/CampaignReview.vue': 'ai-inspect',
     './views/SmsAdmin.vue': 'sms-admin',
+    './views/CampaignAnalytics.vue': 'matrices',
+    './views/Brands.vue': 'matrices',
   };
   Object.entries(uses).forEach(([file, slug]) => {
-    const m = read(file).match(/<doc-link slug="([a-z0-9-]+)"/g) || [];
-    assert.deepEqual(m, [`<doc-link slug="${slug}"`], file);
+    const m = read(file).match(/<doc-link (?:v-if="[^"]*" )?slug="([a-z0-9-]+)"/g) || [];
+    assert.deepEqual(m.map((x) => x.replace(/v-if="[^"]*" /, '')), [`<doc-link slug="${slug}"`], file);
     assert.ok(docPage(slug));
   });
   // The Usage guide keeps its three links and adds the Sunset Policy.

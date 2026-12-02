@@ -5,9 +5,9 @@
        rate, sort and missing-value rule is brandMatrix.mjs. -->
   <section class="brand-matrix relative" data-cy="brand-matrix">
     <b-loading v-if="loading" active :is-full-page="false" />
-    <!-- Fork (page model, the user 2026-12-02) -- the page tabs (Brands' Matrix | Usage | Health,
-         passed in) with this pane's toolbar on the strip's right. -->
-    <page-tabs value="matrix" :tabs="paneTabs" data-cy="matrix-toolbar" @input="(v) => $emit('pane', v)">
+    <!-- Fork (page model 2, the user 2026-12-02) -- this pane's filters, left-aligned under the page
+         header (Brands draws the title and the Matrix | Usage | Health tabs). -->
+    <div class="page-toolbar" data-cy="matrix-toolbar">
       <span class="is-size-7 has-text-grey">{{ $t('dashboard.matrix.engagement') }}</span>
       <b-field class="segmented">
         <b-radio-button v-model="state.mode" native-value="pct" type="is-primary"
@@ -19,13 +19,13 @@
           {{ $t('dashboard.matrix.num') }}
         </b-radio-button>
       </b-field>
-    </page-tabs>
+    </div>
     <!-- 2026-10-24 layout pass (user ask): a hand-rolled table so the spreadsheet-style group
          headers exist (Buefy's b-table has no grouped header row) -- Health far left, then
          Brand and Sent, the Engagement section (incl. GP S%), Conversions, then Subscribers,
          each section tinted, the sorted column emphasized. Sorting is clickSort; the spam
          cell's class/style/tooltip stay brandMatrix.mjs::spamCell (GP-SPAM-VISIBILITY D3). -->
-    <div class="table-container">
+    <div v-matrix-fit class="table-container">
       <table class="table is-fullwidth is-hoverable is-narrow bm-table" data-cy="matrix-table">
         <!-- Polish 2026-11-14: the filter caption -- the selected brand and language (filterBar.mjs). -->
         <!-- MATRIX-EXPORT-UNSUB-SPEC D10/D11: the caption row always renders here ("All brands" stands
@@ -33,6 +33,10 @@
         <caption class="filter-caption" data-cy="filter-caption">
           <div class="is-flex is-align-items-center">
             <span>{{ $filterCaption({ tag: true, allBrands: true }) }}</span>
+            <!-- GLOBAL-LANG D6 -- the response names the denominator's source: under a language or a
+                 tag, Sent is listmonk's own count (the full sentence on hover; was a note below). -->
+            <span v-if="sendsSource === 'listmonk'" class="caption-note" :title="$t('dashboard.matrix.noteListmonk')"
+              data-cy="matrix-note-listmonk">· {{ $t('dashboard.matrix.noteListmonkShort') }}</span>
             <b-button class="ml-auto bm-export" size="is-small" type="is-white" icon-left="cloud-download-outline"
               :title="$t('analytics.matrix.export')" :aria-label="$t('analytics.matrix.export')"
               :disabled="loading || exporting" data-cy="matrix-export" @click="exportXlsx" />
@@ -124,11 +128,6 @@
         </tbody>
       </table>
     </div>
-    <p class="is-size-7 has-text-grey mt-2" data-cy="matrix-note">{{ $t('dashboard.matrix.note') }}</p>
-    <!-- GLOBAL-LANG D6 -- the response names the denominator's source. -->
-    <p v-if="sendsSource === 'listmonk'" class="is-size-7 has-text-grey mt-1" data-cy="matrix-note-listmonk">
-      {{ $t('dashboard.matrix.noteListmonk') }}
-    </p>
   </section>
 </template>
 
@@ -153,12 +152,6 @@ export default Vue.extend({
   // its own brandRows would collide) and owns its fetch, the brandKey watch, the first fetch after the
   // lists load and the page.refresh hook.
   mixins: [brandScopeMixin],
-
-  // Fork (page model) -- the page's tabs, drawn here with the toolbar on their right; a tab click
-  // emits `pane`.
-  props: {
-    paneTabs: { type: Array, default: () => [] },
-  },
 
   data() {
     return {

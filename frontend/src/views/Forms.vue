@@ -1,9 +1,11 @@
 <template>
   <section class="forms content relative">
-    <h1 class="title is-4">
-      {{ $t('forms.title') }}
-    </h1>
-    <hr />
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('forms.title') }}
+      </template>
+    </page-head>
 
     <b-loading v-if="loading.lists" :active="loading.lists" :is-full-page="false" />
     <p v-else-if="publicLists.length === 0">

@@ -10,27 +10,24 @@
        by id; the grouping, the status filter and the language pick are journeyPreview.mjs.
        Read-only: no server change; the reads apply the user's list permissions as everywhere else. -->
   <section class="journey-preview" data-cy="journey-preview">
-    <header class="columns page-header">
-      <div class="column">
-        <h1 class="title is-4 mb-2">
-          <router-link :to="{ name: 'brands' }">{{ $t('brands.title') }}</router-link>
-          /
-          <!-- Under a glyph's brand, the title is the way back to the global selection. -->
-          <router-link v-if="$route.query.brand" :to="{ name: 'journeyPreview' }" data-cy="journey-all">
-            {{ $t('journeyPreview.title') }}
-          </router-link>
-          <template v-else>{{ $t('journeyPreview.title') }}</template>
-          <span v-if="sections.length === 1"> / {{ sections[0].label }}</span>
-        </h1>
-      </div>
-      <div v-if="sections.length" class="column is-narrow">
-        <b-field :label="$t('journeyPreview.status')" label-position="on-border">
-          <b-select v-model="status" data-cy="journey-status">
-            <option v-for="f in statusFilters" :key="f.value" :value="f.value">{{ $t(f.label) }}</option>
-          </b-select>
-        </b-field>
-      </div>
-    </header>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        <router-link :to="{ name: 'brands' }">{{ $t('brands.title') }}</router-link>
+        /
+        <!-- Under a glyph's brand, the title is the way back to the global selection. -->
+        <router-link v-if="$route.query.brand" :to="{ name: 'journeyPreview' }" data-cy="journey-all">
+          {{ $t('journeyPreview.title') }}
+        </router-link>
+        <template v-else>{{ $t('journeyPreview.title') }}</template>
+        <span v-if="sections.length === 1"> / {{ sections[0].label }}</span>
+      </template>
+      <b-field v-if="sections.length" :label="$t('journeyPreview.status')" label-position="on-border">
+        <b-select v-model="status" data-cy="journey-status">
+          <option v-for="f in statusFilters" :key="f.value" :value="f.value">{{ $t(f.label) }}</option>
+        </b-select>
+      </b-field>
+    </page-head>
 
     <b-loading v-if="loading" active :is-full-page="false" />
 

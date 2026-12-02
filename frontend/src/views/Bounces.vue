@@ -1,16 +1,15 @@
 <template>
   <section class="bounces">
-    <header class="page-header columns">
-      <div class="column is-two-thirds">
-        <h1 class="title is-4">
-          {{ $t('globals.terms.bounces') }}
-          <span v-if="bounces.total > 0">({{ bounces.total }})</span>
-        </h1>
-      </div>
-    </header>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('globals.terms.bounces') }}
+        <span v-if="bounces.total > 0">({{ bounces.total }})</span>
+      </template>
+    </page-head>
 
     <!-- Polish 2026-11-14: the filter caption (the brand only -- bounces are never by language). -->
-    <b-table :data="bounces.results" :caption="$filterCaption({ lang: false })" :hoverable="true" :loading="loading.bounces" :default-sort="defaultSort" checkable
+    <b-table :data="bounces.results" :caption="$filterCaption({ lang: false, allBrands: true })" :hoverable="true" :loading="loading.bounces" :default-sort="defaultSort" checkable
       @check-all="onTableCheck" @check="onTableCheck" :checked-rows.sync="bulk.checked" detailed show-detail-icon
       paginated backend-pagination pagination-position="both" @page-change="onPageChange"
       :current-page="queryParams.page" :per-page="bounces.perPage" :total="bounces.total" backend-sorting

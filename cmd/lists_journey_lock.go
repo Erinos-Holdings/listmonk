@@ -71,6 +71,24 @@ func isHiddenSystemList(l models.List) bool {
 	return false
 }
 
+// isListsPageSystemList is the Lists page's "system list" (page model 2, the user 2026-12-02: with
+// "View system lists" off, hide them ALL): any join trigger -- the standard journeys, the SKU journeys
+// (replenish, first_sku) and the SKU purchase lists -- or any reengage tag. Its SQL twin is the
+// hide_system predicate of query-lists, pinned by TestQueryListsHideSystemAgreesWithGo. The
+// journey lock (isJourneyLockedList) and the campaign dropdown (isHiddenSystemList) are narrower
+// on purpose and unchanged.
+func isListsPageSystemList(l models.List) bool {
+	if joinTriggerKind(l.JoinTrigger) != "" {
+		return true
+	}
+	for _, t := range l.Tags {
+		if strings.HasPrefix(strings.Trim(t, hiddenTagTrim), reengageTagPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // setListFlags is the ONE per-list setter of the computed system-list flags (CAMPAIGN-LISTS-SPEC
 // D6, I2): journey_locked and system_hidden are always set together, on every list response.
 func setListFlags(l *models.List) {

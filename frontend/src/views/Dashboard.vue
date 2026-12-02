@@ -1,16 +1,10 @@
 <template>
   <section class="dashboard content">
-    <header class="columns">
-      <div class="column is-two-thirds">
-        <h1 class="title is-5 mb-2">
-          {{ $utils.niceDate(new Date()) }}
-        </h1>
-      </div>
-    </header>
-    <!-- Fork (page model, the user 2026-12-02) -- Overview | SES as the page tabs (was the pill:
-         SES-HEALTH-SPEC D7 -- sticky via the shared pref helper; the SES option exists only for users
-         who may read Brands, brands:get; without it there are no tabs). -->
-    <page-tabs v-if="canSes" :value="pane" :tabs="paneTabs" @input="selectPane" />
+    <!-- Fork (page model 2, the user 2026-12-02) -- the page header: the date as the title, Overview |
+         SES as tabs right of it (was the pill: SES-HEALTH-SPEC D7 -- sticky via the shared pref helper;
+         the SES option exists only for users who may read Brands, brands:get; without it no tabs). -->
+    <page-head :title="$utils.niceDate(new Date())" :value="pane" :tabs="canSes ? paneTabs : []" data-cy="dashboard-head"
+      @input="selectPane" />
 
     <dashboard-ses v-if="pane === 'ses'" />
 

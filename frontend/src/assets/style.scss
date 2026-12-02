@@ -50,7 +50,14 @@ $grey-lightest: #f3f3f3;
 // buttons, page numbers, Reset filters. A shade darker than the old #edf4ff (the user: "still good
 // contrast with the blue font" -- $primary on it is about 5:1).
 $page-control-bg: lighten($primary, 51%);
-$page-control-font: 0.75rem;
+// Fork (page model 2, the user 2026-12-02) -- THE control size: every input, select, button, toggle
+// segment, search box and page number, on every page, the navbar included, is $control-h tall with
+// $control-font text, so their borders line up and their text matches. Set here once; the control
+// model block (search "Control model") applies it. A page never sets a control's own height or
+// font size (pageModel.test.mjs). Desktop-only by design (below the 44px touch size).
+$control-font: 0.8125rem;
+$control-h: 1.875rem;
+$page-control-font: $control-font;
 
 $colors: map-merge($colors, (
     "turquoise": ($green, $green-invert),
@@ -455,14 +462,10 @@ $trigger-label-indent: calc(2rem - 1px);
     align-items: center;
 
     // Fork (integrations JOURNEY-UX-SPEC A1.16/A1.17) -- the blue ring marks a GLOBAL selector
-    // (its state follows the user across pages; .segmented.is-global is the same rule), and the
-    // font matches the Campaigns page's Broadcasts | Journeys toggle (1rem). The vertical padding
-    // keeps the is-small box height (18px + 22px) beside the launch filter.
+    // (its state follows the user across pages; .segmented.is-global is the same rule). Size: the
+    // control model.
     .select select {
       border: 1px solid $primary;
-      font-size: 1rem;
-      padding-top: 7px;
-      padding-bottom: 7px;
     }
   }
   // Fork (launch filter, LAUNCH-FILTER-SPEC D4/D10) -- the selector and the launch filter in one
@@ -494,9 +497,6 @@ $trigger-label-indent: calc(2rem - 1px);
       margin-left: 1.5rem;
       .select select {
         border: 1px solid $primary;
-        font-size: 1rem;
-        padding-top: 7px;
-        padding-bottom: 7px;
       }
       &.tag-app-partial .select select {
         border-color: var(--lang-partial);
@@ -536,11 +536,16 @@ $trigger-label-indent: calc(2rem - 1px);
     li ul {
       margin-right: 0;
     }
+    // Page model 2 (the user 2026-12-02): tighter, to match the compact page controls.
     > li {
-      margin-bottom: 10px;
+      margin-bottom: 4px;
       a {
         padding-left: 25px;
       }
+    }
+    a {
+      padding-top: 0.4em;
+      padding-bottom: 0.4em;
     }
     a {
       border-radius: 0;
@@ -884,89 +889,99 @@ centre. Never align a column header in a page's own rules. */
       font-weight: bold;
     }
   }
-
-  &:not(.is-small) {
-    height: auto;
-    padding: 10px 20px;
-  }
 }
 
-// Fork -- .segmented: a b-field of b-radio-buttons drawn as ONE control (the navbar's launch
-// filter, the Campaigns page's Broadcasts | Automations toggle): a $grey-lightest track inside a
-// 1px ring, the selected segment a raised primary pill. Replaces Buefy's has-addons
-// look, where each segment carries its own border and reads as three adjacent buttons.
-// Heights match the adjacent select/input, which the override above sets to height auto with
-// 10px vertical padding: a borderless segment at 8px + the track's 2px padding + 1px ring gives
-// the same 18px + 22px (is-small) / 22.5px + 22px box. The segment's line-height is pinned to
-// the button's 1.5 because Buefy's .b-radio.radio sets 1.25 (the Users form's b-radio-buttons
-// are not .segmented and keep Buefy's look). A b-field with addons renders its class on an OUTER
-// .field and has-addons on an inner .field-body > .field, so the rule must target the inner one.
-// Fork (integrations JOURNEY-UX-SPEC A1.16/A1.17) -- the 1px $primary ring is reserved for GLOBAL
-// selectors (state that follows the user across pages: the navbar's brand selector and launch
-// filter, .segmented.is-global); a page-local filter such as the Campaigns toggle takes the
-// neutral input border.
-.field.segmented > .field-body > .field.has-addons {
-  flex-grow: 0; // Bulma's .field-body > .field grows; the track hugs its segments
-  background: $grey-lightest;
-  border: 1px solid $grey-lighter;
-  border-radius: 5px;
-  padding: 2px;
-  gap: 2px;
-
-  .control:not(:last-child) {
-    margin-right: 0;
-  }
-
-  .b-radio.radio.button {
-    height: auto;
+// =================================================================================================
+// Fork (page model 2, the user 2026-12-02) -- the Control model. ONE height ($control-h) and ONE
+// text size ($control-font) for every control in the app: inputs, selects, buttons, toggle
+// segments, search boxes, page numbers -- page controls and the navbar's global controls alike, so
+// borders line up and text matches wherever two controls meet. Scoped to #app so it wins over
+// Bulma/Buefy's size modifiers (is-small, is-medium ...) and over any older page rule: a control's
+// size is never set anywhere else (pageModel.test.mjs). A textarea takes the font, not the height.
+// The two looks that tell controls apart are colour only:
+//   - a GLOBAL control (navbar; .is-global, .global-action): primary ring, solid primary selection;
+//   - a PAGE control (.segmented without is-global, .page-action, page numbers): neutral frame,
+//     the light page-control blue with blue text.
+// =================================================================================================
+#app {
+  .input,
+  .select select,
+  .button,
+  .file-cta,
+  .file-name,
+  .pagination-link,
+  .pagination-previous,
+  .pagination-next {
+    font-size: $control-font;
+    height: $control-h;
+    padding-top: 0;
+    padding-bottom: 0;
     line-height: 1.5;
-    padding: 8px 12px;
-    border: 0;
-    border-radius: 3px;
-    background: transparent;
-    color: $grey-dark;
-    box-shadow: none;
+  }
 
-    &:not(.is-small) {
-      padding-left: 20px;
-      padding-right: 20px;
-    }
+  .input {
+    padding-left: 0.75em;
+    padding-right: 0.75em;
+  }
 
-    &:hover {
-      color: $grey-darker;
-    }
+  .select select {
+    padding-left: 0.75em;
+  }
 
-    &:focus-visible {
-      box-shadow: 0 0 0 2px rgba($primary, 0.3);
-    }
+  .select:not(.is-multiple) {
+    height: $control-h;
+  }
 
-    &.is-selected {
-      background: $primary;
-      color: $white;
-      font-weight: 400;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  .button {
+    padding-left: 0.9em;
+    padding-right: 0.9em;
+  }
+
+  .textarea,
+  .taginput .taginput-container {
+    font-size: $control-font;
+  }
+
+  .taginput .taginput-container.is-focusable {
+    min-height: $control-h;
+    padding-top: 2px;
+    padding-bottom: 2px;
+
+    .input,
+    .autocomplete input {
+      height: calc(#{$control-h} - 6px);
     }
+  }
+
+  .control.has-icons-left .icon,
+  .control.has-icons-right .icon {
+    height: $control-h;
+    width: $control-h;
+  }
+
+  .control.has-icons-left .input,
+  .control.has-icons-left .select select {
+    padding-left: $control-h;
+  }
+
+  .control.has-icons-right .input {
+    padding-right: $control-h;
+  }
+
+  .switch {
+    font-size: $control-font;
   }
 }
 
-.field.segmented.is-global > .field-body > .field.has-addons {
-  border-color: $primary;
-}
-
-// Fork (page model, the user 2026-12-02) -- the navbar's global controls share ONE text size: the
-// language toggle, the launch filter and the Campaign mode switch's label.
-.navbar .field.segmented.is-global .b-radio.radio.button,
-.navbar .campaign-mode-toggle .switch {
-  font-size: $page-control-font;
-}
-
-// Fork (page model, the user 2026-12-02) -- THE page filter: a b-field.segmented WITHOUT is-global
-// (a filter, toggle or mode that belongs to one page: Active | Inactive | All, Broadcasts |
-// Journeys, % | #, Health | Attribution ...). Small and muted, so it reads apart from the navbar's
-// global filters: a thin neutral frame, segments split by hairlines, the selected segment the
-// page-control blue with blue text. All first, always (the default is shown by the selection,
-// never by position). Every page filter uses this class and adds placement only (margins).
-.field.segmented:not(.is-global) > .field-body > .field.has-addons {
+// .segmented: a b-field of b-radio-buttons drawn as ONE control -- one frame, segments split by
+// hairlines, All first, always (the default is shown by the selection, never by position). A
+// b-field with addons renders its class on an OUTER .field and has-addons on an inner .field-body >
+// .field, so the rule targets the inner one. Page filters are the plain class; the navbar's global
+// selectors add is-global (JOURNEY-UX-SPEC A1.16/A1.17: the primary ring marks state that follows
+// the user across pages).
+.field.segmented > .field-body > .field.has-addons {
+  flex-grow: 0; // Bulma's .field-body > .field grows; the frame hugs its segments
+  height: $control-h;
   background: $white;
   border: 1px solid $grey-lighter;
   border-radius: 4px;
@@ -974,29 +989,12 @@ centre. Never align a column header in a page's own rules. */
   gap: 0;
   overflow: hidden;
 
-  .b-radio.radio.button,
-  .b-radio.radio.button:not(.is-small) {
-    font-size: $page-control-font;
-    line-height: 1.5;
-    padding: 3px 10px;
-    border-radius: 0;
-    color: $grey-dark;
+  .control:not(:last-child) {
+    margin-right: 0;
+  }
 
-    &:hover {
-      background: $white-ter;
-      color: $grey-darker;
-    }
-
-    &.is-selected {
-      background: $page-control-bg;
-      color: $primary;
-      font-weight: 600;
-      box-shadow: inset 0 0 0 1px $primary;
-    }
-
-    &[disabled] {
-      opacity: 0.5;
-    }
+  .control:first-child .b-radio.radio.button {
+    border-left: 0;
   }
 
   .control + .control .b-radio.radio.button {
@@ -1004,13 +1002,55 @@ centre. Never align a column header in a page's own rules. */
   }
 }
 
-// Fork (page model) -- THE page action button (+ New link, ...): compact, outlined in the page
-// blue, the page-control fill. The navbar's Reset filters wears it too; `.is-idle` is its grey
-// at-defaults state.
+#app .field.segmented > .field-body > .field.has-addons .b-radio.radio.button {
+  height: calc(#{$control-h} - 2px);
+  line-height: 1;
+  padding: 0 10px;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  color: $grey-dark;
+  font-weight: 400;
+  box-shadow: none;
+
+  &:hover {
+    background: $white-ter;
+    color: $grey-darker;
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px rgba($primary, 0.3);
+  }
+
+  &[disabled] {
+    opacity: 0.5;
+  }
+
+  // A page filter's selection: the light page-control blue, blue text.
+  &.is-selected {
+    background: $page-control-bg;
+    color: $primary;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px $primary;
+  }
+}
+
+.field.segmented.is-global > .field-body > .field.has-addons {
+  border-color: $primary;
+}
+
+// A global selector's selection: solid primary.
+#app .field.segmented.is-global > .field-body > .field.has-addons .b-radio.radio.button.is-selected {
+  background: $primary;
+  color: $white;
+  box-shadow: none;
+}
+
+// THE page action button (+ New, + New link, Upload ...): outlined in the page blue on the
+// page-control fill. Disabled reads grey.
 .button.page-action {
-  font-size: $page-control-font;
-  height: auto;
-  padding: 3px 10px;
   border: 1px solid $primary;
   background: $page-control-bg;
   color: $primary;
@@ -1024,7 +1064,7 @@ centre. Never align a column header in a page's own rules. */
   }
 
   &.is-idle,
-  &.is-idle[disabled] {
+  &[disabled] {
     border-color: $grey-lighter;
     background: $white;
     color: $grey-light;
@@ -1038,91 +1078,176 @@ centre. Never align a column header in a page's own rules. */
   }
 }
 
-// Fork (page model) -- THE page tab strip (components/PageTabs.vue): boxed tabs left, the pane's
-// filters and actions right on the same row, one rule under both, the content directly beneath.
-.page-tabs {
-  display: flex;
-  flex-wrap: wrap; // a narrow window puts the pane's controls on their own line, right-aligned
-  align-items: flex-end;
-  border-bottom: 1px solid $grey-lighter;
-  margin-bottom: 0.75rem;
+// THE global action button (the navbar's Reset filters): the global selectors' solid primary while
+// it has something to do; grey (.is-idle) at defaults.
+.button.global-action {
+  border: 1px solid $primary;
+  background: $primary;
+  color: $white;
+  font-weight: 600;
 
-  > .tabs {
-    margin-bottom: -1px;
-    overflow: visible;
-
-    ul {
-      border-bottom: 0;
-      margin-left: 0;
-      margin-top: 0;
-    }
-
-    li {
-      margin-top: 0;
-    }
-
-    a {
-      font-size: 0.875rem;
-      padding: 0.4em 1em;
-      color: $grey-dark;
-      border-color: transparent;
-    }
-
-    li.is-active a {
-      color: $primary;
-      background: $white;
-      border-color: $grey-lighter;
-      border-bottom-color: $white !important;
-    }
-
-    li:not(.is-active) a:hover {
-      background: $white-ter;
-      border-bottom-color: $grey-lighter;
-    }
+  &:hover,
+  &:focus {
+    background: darken($primary, 8%);
+    border-color: darken($primary, 8%);
+    color: $white;
   }
 
-  > .page-tabs-end {
-    margin-left: auto;
+  &.is-idle,
+  &.is-idle[disabled] {
+    border-color: $grey-lighter;
+    background: $white;
+    color: $grey-light;
+    font-weight: 400;
+    opacity: 1;
+  }
+}
+
+// THE page header (components/PageHead.vue): the title, the page's tabs right of it (boxed, sitting
+// on the header's rule), the page's actions at the far right; under it the page toolbar.
+.page-head {
+  margin-bottom: 0.6rem;
+
+  > .page-head-row {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0 0 6px 1rem;
+    align-items: flex-end;
+    column-gap: 1.5rem;
+    border-bottom: 1px solid $grey-lighter;
 
-    .field {
-      margin-bottom: 0;
+    > .title {
+      margin: 0 !important;
+      padding-bottom: 0.4rem;
+      line-height: 1.25;
+    }
+
+    > .page-head-tabs {
+      margin-bottom: -1px;
+      overflow: visible;
+
+      ul {
+        border-bottom: 0;
+        margin: 0;
+      }
+
+      li {
+        margin-top: 0;
+      }
+
+      a {
+        font-size: $control-font;
+        padding: 0.35em 0.9em;
+        color: $grey-dark;
+        border-color: transparent;
+      }
+
+      li.is-active a {
+        color: $primary;
+        background: $white;
+        border-color: $grey-lighter;
+        border-bottom-color: $white !important;
+      }
+
+      li:not(.is-active) a:hover {
+        background: $white-ter;
+        border-bottom-color: $grey-lighter;
+      }
+    }
+
+    > .page-head-end {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding-bottom: 0.4rem;
+
+      .field {
+        margin-bottom: 0;
+      }
+    }
+  }
+
+  > .page-toolbar {
+    margin: 0.6rem 0 0;
+  }
+}
+
+// THE page toolbar: a page's (or a pane's) own filters, left-aligned in one wrapping row.
+.page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+
+  .field,
+  .field:not(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .toolbar-search {
+    flex: 0 1 30rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+
+    > form {
+      flex: 1 1 18rem;
     }
   }
 }
 
-// Fork (page model) -- the page title row: the title left, the page's documentation link right
-// (on the same line, so it costs no row of its own).
-.page-title-row {
-  display: flex;
-  align-items: center;
-  margin-bottom: 0.5rem;
+// A b-table's top row (its #top-left toolbar, the page numbers on the right).
+.b-table > .level {
+  margin-bottom: 0.6rem;
+  align-items: flex-start;
 
-  .title {
-    margin-bottom: 0 !important;
+  // The toolbar side takes the row's free width, so its search never wraps under its filters
+  // while there is room beside the page numbers.
+  > .level-left {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-right: 1rem;
   }
 
-  .page-title-end {
-    margin-left: auto;
+  > .level-right {
+    flex: 0 0 auto;
+  }
+
+  .page-toolbar {
+    margin-bottom: 0;
   }
 }
 
-// Fork (page model) -- every table's page numbers: the page-filter look (small, thin frame, the
-// current page in the page-control blue).
-.pagination {
-  font-size: $page-control-font;
+// Multi-select filter chips (the Media page's tag filter: All, each tag, Untagged): each chip is a
+// page-filter toggle -- the control height and text, a thin frame, the page-control blue when on.
+// (The global .tag rule below forces a pill radius and padding with !important, so these do too.)
+.media-tag-filter .tags .tag:not(body) {
+  height: $control-h;
+  margin-bottom: 0;
+  font-size: $control-font;
+  border: 1px solid $grey-lighter;
+  border-radius: 4px !important;
+  padding: 0 10px !important;
+  background: $white;
+  color: $grey-dark;
 
+  &.is-primary {
+    background: $page-control-bg;
+    border-color: $primary;
+    color: $primary;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px $primary;
+  }
+}
+
+// Every table's page numbers: the page-control look.
+.pagination {
   .pagination-link,
   .pagination-previous,
   .pagination-next {
-    min-width: 2em;
-    height: 2em;
-    padding: 0 0.5em;
+    min-width: $control-h;
     border-color: $grey-lighter;
     color: $grey-dark;
     background: $white;
@@ -1211,17 +1336,48 @@ table.table > caption {
 .caption-tools {
   display: none;
 }
+// The caption's glyph buttons (the Export glyph): grey, so the glyph reads at normal weight.
+table.table > caption .caption-tools .button {
+  background: transparent;
+  color: $grey;
+}
+// Page model 2 -- a qualifier in the caption (the Brand Matrix's "Sent: listmonk's own count"): the
+// caption's size, normal weight, grey; the full sentence on hover.
+table.table > caption .caption-note {
+  margin-left: 0.5em;
+  font-weight: 400;
+  color: $grey;
+  cursor: help;
+}
 
-// Polish 2026-11-14 -- the Lists page's "View system lists" switch: the default switch size at the
-// body font (1rem), vertically centred on the search field beside it.
+// Page model 2 (the user 2026-12-02) -- the matrices' fades (matrixFit.mjs): over the three rows
+// above the pinned Total row while rows remain below, and under the frozen header once scrolled.
+// Overlays beside the scroll box, never catching a click.
+.matrix-fade {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  &.is-on {
+    opacity: 1;
+  }
+}
+// Strongest at the edge (0.8, so the edge row stays legible), clear three rows in.
+.matrix-fade-bottom {
+  background: linear-gradient(to bottom, rgba($white, 0), rgba($white, 0.8));
+}
+.matrix-fade-top {
+  background: linear-gradient(to top, rgba($white, 0), rgba($white, 0.8));
+}
+
+// Polish 2026-11-14 -- the Lists page's "View system lists" switch, vertically centred on the search
+// field beside it (its size: the control model).
 .system-lists-toggle {
   display: flex;
   align-items: center;
   .field {
     margin-bottom: 0;
-  }
-  .switch {
-    font-size: 1rem;
   }
 }
 
@@ -1282,27 +1438,6 @@ table.table > caption {
   border: 1px solid $grey-lighter;
 }
 
-.select:not(.is-multiple) {
-  height: auto;
-}
-
-.input, .select select {
-  height: auto;
-  padding: 10px 12px;
-}
-  .control.has-icons-left .icon.is-left {
-    height: 3rem;
-  }
-
-.taginput .taginput-container .autocomplete {
-  input {
-    padding: 16px 32px 17px 32px;
-  }
-
-  .control.has-icons-left .icon.is-left {
-    height: 2rem;
-  }
-}
 
 /* Form fields */
 .field {
@@ -1601,13 +1736,30 @@ section.dashboard (which reopens after them). */
     th.bm-sorted, td.bm-sorted {
       background-image: linear-gradient(rgba(54, 54, 54, 0.07), rgba(54, 54, 54, 0.07));
     }
+    /* Page model 2 (the user 2026-12-02): the Total row is pinned to the scroll box's bottom while the
+    table is longer than the window (matrixFit.mjs sizes the box to the window). Pinned, it needs an
+    opaque base; the section tints compose over it as an inset shadow (the sorted column's overlay is
+    a background-image, so the two never collide). */
     tr.bm-totals td {
       font-weight: bold;
       border-top: 2px solid $grey-lighter;
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background-color: $white;
+      &.bm-eng {
+        box-shadow: inset 0 0 0 999px rgba(255, 184, 77, 0.09);
+      }
+      &.bm-subs {
+        box-shadow: inset 0 0 0 999px rgba(72, 95, 199, 0.06);
+      }
     }
-    /* MATRIX-EXPORT-UNSUB-SPEC D11 -- the Export to Excel glyph at the caption row's right end. */
+    /* MATRIX-EXPORT-UNSUB-SPEC D11 -- the Export to Excel glyph at the caption row's right end. Page
+    model 2 (the user 2026-12-02): the size kept, the weight read lighter (a grey glyph, not the
+    caption's near-black). */
     caption .bm-export {
       background: transparent;
+      color: $grey;
       /* Polish 2026-12-01 (the user): a 24px glyph, not the small button's 1rem one. */
       .icon, .icon .mdi::before {
         font-size: 24px;
@@ -2539,8 +2691,10 @@ section.lists {
     margin-top: 15px;
   }
 
-  .toggle-advanced {
-    margin-top: 10px;
+  // Page model 2: beside the search, at the control size.
+  .toggle-advanced,
+  .toggle-advanced a {
+    font-size: $control-font;
   }
 
   .blocklisted {

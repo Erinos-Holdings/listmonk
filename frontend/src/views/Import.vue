@@ -1,8 +1,11 @@
 <template>
   <section class="import">
-    <h1 class="title is-4">
-      {{ $t('import.title') }}
-    </h1>
+    <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). -->
+    <page-head>
+      <template #title>
+        {{ $t('import.title') }}
+      </template>
+    </page-head>
     <b-loading :active="isLoading" />
 
     <!-- Fork (import presets) -- disposable at v7 (SPA rewrite). One button per preset from

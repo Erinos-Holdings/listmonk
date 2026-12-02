@@ -2,22 +2,20 @@
   <form @submit.prevent="onSubmit">
     <section class="settings">
       <b-loading :is-full-page="true" v-if="loading.settings || isLoading" active />
-      <header class="columns page-header">
-        <div class="column is-half">
-          <h1 class="title is-4">
-            {{ $t('settings.title') }}
-            <span class="has-text-grey-light">({{ serverConfig.version }})</span>
-          </h1>
-        </div>
-        <div class="column has-text-right">
-          <b-field v-if="$can('settings:manage')" expanded>
-            <b-button expanded :disabled="!hasFormChanged" type="is-primary" icon-left="content-save-outline"
-              native-type="submit" class="isSaveEnabled" data-cy="btn-save">
-              {{ $t('globals.buttons.save') }}
-            </b-button>
-          </b-field>
-        </div>
-      </header>
+      <!-- Fork (page model 2, the user 2026-12-02) -- THE page header (components/PageHead.vue). Save
+           stays the solid primary: it commits the form, not a page action. -->
+      <page-head>
+        <template #title>
+          {{ $t('settings.title') }}
+          <span class="has-text-grey-light">({{ serverConfig.version }})</span>
+        </template>
+        <template v-if="$can('settings:manage')" #end>
+          <b-button :disabled="!hasFormChanged" type="is-primary" icon-left="content-save-outline"
+            native-type="submit" class="isSaveEnabled" data-cy="btn-save">
+            {{ $t('globals.buttons.save') }}
+          </b-button>
+        </template>
+      </page-head>
       <hr />
 
       <section class="wrap settings-wrap" v-if="form">
