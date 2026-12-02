@@ -42,6 +42,9 @@ $colors: map-merge($colors, (
 // Fork: the navbar carries the Curated lockup scaled to the sidebar's width (215x57), so it is taller than Bulma's 3.25rem default; the
 // sticky sidebar and the TinyMCE sticky toolbar below offset from this value.
 $navbar-height: 4.5rem;
+// Fork (polish 2026-12-01): the blue filter caption's fixed height -- the frozen table header sits
+// exactly this far below the frozen caption.
+$filter-caption-height: 2.5rem;
 
 $sidebar-box-shadow: none;
 $sidebar-width: 240px;
@@ -363,17 +366,61 @@ $trigger-label-indent: calc(2rem - 1px);
 // whole <thead> sticks to its top. The <thead> is opaque white so rows never show through the
 // translucent group tints. A menu opened inside a table must use append-to-body or the box clips it
 // (Campaigns' Status filter). At touch widths Buefy shows cards with no header; nothing changes there.
+// Polish 2026-12-01 (the user, second pass): the blue filter caption freezes too (sticky at the top,
+// the header rows right under it -- its height is fixed above); and the box's own VERTICAL scrollbar
+// is hidden (the wheel / trackpad still scroll it) so there are never two scrollbars side by side.
+// The horizontal one stays for the wide matrices. ::-webkit-scrollbar is Chromium/Safari; Firefox
+// cannot hide one axis and keeps both. Defining any ::-webkit-scrollbar style switches the box to
+// custom scrollbars, so the horizontal thumb is styled here or it would be invisible. Never also set
+// scrollbar-width / scrollbar-color on these boxes: Chromium then ignores every rule below.
 .table-container,
 .b-table .table-wrapper {
   max-height: calc(100vh - #{$navbar-height} - 3rem);
   overflow: auto;
+  &::-webkit-scrollbar {
+    height: 10px;
+  }
+  &::-webkit-scrollbar:vertical {
+    width: 0;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.25);
+    border-radius: 5px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(0, 0, 0, 0.4);
+  }
+}
+// Chromium paints scrolled rows through a sticky header in a border-collapse: collapse table (Bulma's
+// default); separate borders with no spacing look the same (Bulma's cells carry bottom borders only).
+.table-container > .table,
+.b-table .table-wrapper > .table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.table-container > .table > caption,
+.b-table .table-wrapper > .table > caption {
+  position: sticky;
+  top: 0;
+  z-index: 4;
 }
 .table-container > .table > thead,
 .b-table .table-wrapper > .table > thead {
   position: sticky;
   top: 0;
   z-index: 3;
-  background-color: $white;
+  // Chromium does not paint a sticky <thead>'s own background: the header CELLS carry the opaque
+  // white (the matrices paint their group tints over it -- #app .bm-table thead th).
+  > tr > th {
+    background-color: $white;
+  }
+}
+.table-container > .table:has(> caption) > thead,
+.b-table .table-wrapper > .table:has(> caption) > thead {
+  top: $filter-caption-height;
 }
 
 .navbar {
@@ -914,6 +961,9 @@ centre. Never align a column header in a page's own rules. */
 // language toggle narrows it ("BNKD Wellness · EN"; filterBar.mjs). Light blue, dark text -- a
 // quiet marker, not an alert. b-table renders its `caption` prop as the table's <caption>; the
 // hand-built matrices carry <caption class="filter-caption">. No other table in the app uses one.
+// Polish 2026-12-01 (the user): a FIXED height ($filter-caption-height), so the frozen header can sit
+// exactly under it -- the caption is part of the frozen block. One line, never wrapped; the matrices'
+// inner flex row (text + the export glyph) fills it.
 table.table > caption {
   caption-side: top;
   text-align: left;
@@ -921,8 +971,15 @@ table.table > caption {
   color: $grey-darker;
   font-weight: 600;
   font-size: 0.9rem;
-  padding: 0.4rem 0.75rem;
+  height: $filter-caption-height;
+  line-height: calc(#{$filter-caption-height} - 1px);
+  padding: 0 0.75rem;
+  white-space: nowrap;
   border-bottom: 1px solid #c9dcfa;
+  > .is-flex {
+    height: calc(#{$filter-caption-height} - 1px);
+    line-height: normal;
+  }
 }
 
 // Polish 2026-11-14 -- the Lists page's "View system lists" switch: the default switch size at the
@@ -1245,11 +1302,14 @@ section.dashboard (which reopens after them). */
     th.bm-subs, td.bm-subs {
       background-color: rgba(72, 95, 199, 0.06);
     }
+    /* Polish 2026-12-01 (frozen headers): a header cell's tint is a variable, painted over an opaque
+    white base by the `thead th` rule below -- a frozen header must never let rows show through.
+    (Chromium does not paint a sticky <thead>'s own background, so the cells carry it.) */
     thead th.bm-eng {
-      background-color: rgba(255, 184, 77, 0.16);
+      --th-tint: rgba(255, 184, 77, 0.16);
     }
     thead th.bm-subs {
-      background-color: rgba(72, 95, 199, 0.11);
+      --th-tint: rgba(72, 95, 199, 0.11);
     }
     /* Fork (matrix polish, integrations MATRIX-POLISH-SPEC D5) -- the Campaign Matrix's Shop Link
     Attribution group: the same translucent-tint pair, in the analytics charts' teal (#41AC9C). */
@@ -1257,7 +1317,7 @@ section.dashboard (which reopens after them). */
       background-color: rgba(65, 172, 156, 0.08);
     }
     thead th.bm-shop {
-      background-color: rgba(65, 172, 156, 0.15);
+      --th-tint: rgba(65, 172, 156, 0.15);
     }
     /* Fork (integrations GMAIL-GAP-SPEC D3) -- the Campaign Matrix's GMAIL GAP group: the same
     translucent-tint pair, in a neutral grey so the Gap cell's amber/red reads as the only colour. */
@@ -1265,7 +1325,7 @@ section.dashboard (which reopens after them). */
       background-color: rgba(122, 122, 122, 0.06);
     }
     thead th.bm-gap {
-      background-color: rgba(122, 122, 122, 0.12);
+      --th-tint: rgba(122, 122, 122, 0.12);
     }
     /* The user, 2026-11-21 -- the Campaign Matrix's SKIPPED group (Total and, expanded, the
     reasons): the same translucent-tint pair, in a light red. */
@@ -1273,7 +1333,7 @@ section.dashboard (which reopens after them). */
       background-color: rgba(241, 70, 104, 0.07);
     }
     thead th.bm-skip {
-      background-color: rgba(241, 70, 104, 0.14);
+      --th-tint: rgba(241, 70, 104, 0.14);
     }
     /* The group label stays centred; its expand/collapse box (the global .expand-btn) is pinned
     to the group's LEFT edge, open or closed. The equal side padding reserves the box's room
@@ -1284,7 +1344,16 @@ section.dashboard (which reopens after them). */
       background-color: rgba(155, 89, 182, 0.07);
     }
     thead th.bm-unsub {
-      background-color: rgba(155, 89, 182, 0.14);
+      --th-tint: rgba(155, 89, 182, 0.14);
+    }
+    // .bm-table raises it above the th.bm-* body tints (which also match header cells).
+    .bm-table thead th {
+      background-color: $white;
+      background-image: linear-gradient(var(--th-tint, transparent), var(--th-tint, transparent));
+    }
+    .bm-table thead th.bm-sorted {
+      background-image: linear-gradient(rgba(54, 54, 54, 0.07), rgba(54, 54, 54, 0.07)),
+        linear-gradient(var(--th-tint, transparent), var(--th-tint, transparent));
     }
     tr.bm-groups th.bm-group.bm-skip,
     tr.bm-groups th.bm-group.bm-unsub {
