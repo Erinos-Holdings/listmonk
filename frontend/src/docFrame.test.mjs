@@ -10,6 +10,15 @@ test('another roster page goes through the router', () => {
   assert.deepEqual(act('/admin/docs/shop-link-attribution'), { kind: 'route', to: { name: 'doc', params: { slug: 'shop-link-attribution' } } });
 });
 
+// User 2026-12-01: an analysis opened from the _Analysis hub shows in the frame while the route
+// stays on the hub; its "All analyses" link must load the hub in the frame, not push the same route.
+test('a link to the page the route already shows loads in the frame', () => {
+  const from = `${O}/admin/docs/analysis-joybelle-glue-replenish`;
+  assert.deepEqual(docLinkAction(new URL('/admin/docs/analysis', from).href, O, '/admin/docs/analysis', 'analysis'), { kind: 'frame' });
+  const other = docLinkAction(new URL('/admin/docs/audience', from).href, O, '/admin/docs/audience', 'analysis');
+  assert.deepEqual(other, { kind: 'route', to: { name: 'doc', params: { slug: 'audience' } } });
+});
+
 test('an unknown doc page and a static asset stay in the frame', () => {
   assert.deepEqual(act('/admin/docs/nope'), { kind: 'frame' });
   assert.deepEqual(act('/admin/static/x.png'), { kind: 'frame' });

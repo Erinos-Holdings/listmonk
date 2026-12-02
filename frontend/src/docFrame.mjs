@@ -3,6 +3,10 @@
 //   href    -- the anchor's resolved absolute URL (a.href)
 //   origin  -- the app's origin (window.location.origin)
 //   raw     -- the anchor's attribute as written (a.getAttribute('href'))
+//   current -- the roster slug the app's route shows (DocPage's page). A link to that same page
+//              loads in the frame: the frame may be showing a page off the roster (an analysis
+//              opened from the _Analysis hub, user 2026-12-01), and a router push to the route
+//              already shown does nothing.
 // Returns one of:
 //   { kind: 'route', to }   -- push `to` on the app's router: another roster page, or an admin screen
 //                              (a screen must never load the whole app inside the frame)
@@ -13,7 +17,7 @@ import { docPage } from './docsLibrary.mjs'; // eslint-disable-line import/exten
 const ADMIN = '/admin';
 
 // eslint-disable-next-line import/prefer-default-export
-export function docLinkAction(href, origin, raw) {
+export function docLinkAction(href, origin, raw, current) {
   if (typeof raw === 'string' && raw.startsWith('#')) {
     return { kind: 'frame' };
   }
@@ -29,7 +33,7 @@ export function docLinkAction(href, origin, raw) {
   const p = u.pathname;
   const m = p.match(/^\/admin\/docs\/([a-z0-9-]+)\/?$/);
   if (m) {
-    return docPage(m[1])
+    return docPage(m[1]) && m[1] !== current
       ? { kind: 'route', to: { name: 'doc', params: { slug: m[1] } } }
       : { kind: 'frame' };
   }

@@ -59,7 +59,7 @@ export default Vue.extend({
         if (!a) {
           return;
         }
-        const act = docLinkAction(a.href, window.location.origin, a.getAttribute('href'));
+        const act = docLinkAction(a.href, window.location.origin, a.getAttribute('href'), this.page && this.page.slug);
         if (act.kind === 'frame') {
           return;
         }
