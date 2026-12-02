@@ -357,6 +357,25 @@ $trigger-label-indent: calc(2rem - 1px);
   overflow-x: auto;
 }
 
+// Fork (polish 2026-12-01, the user): every table's header rows (both rows of a grouped header) stay
+// in view. A sticky header sticks to its nearest scroll container, and these tables already sit in a
+// horizontally scrolling box -- so the box also scrolls vertically, capped to the window, and the
+// whole <thead> sticks to its top. The <thead> is opaque white so rows never show through the
+// translucent group tints. A menu opened inside a table must use append-to-body or the box clips it
+// (Campaigns' Status filter). At touch widths Buefy shows cards with no header; nothing changes there.
+.table-container,
+.b-table .table-wrapper {
+  max-height: calc(100vh - #{$navbar-height} - 3rem);
+  overflow: auto;
+}
+.table-container > .table > thead,
+.b-table .table-wrapper > .table > thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background-color: $white;
+}
+
 .navbar {
   box-shadow: 0 0 3px $grey-lighter;
 }

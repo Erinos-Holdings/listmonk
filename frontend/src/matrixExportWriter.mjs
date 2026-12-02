@@ -30,7 +30,9 @@ export async function writeWorkbook(model) {
         if (c.numFmt) cell.numFmt = c.numFmt;
         if (c.bold) cell.font = { bold: true };
         if (c.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.fill } };
-        if (r === 1) cell.alignment = { horizontal: 'center' };
+        // Both header rows (sheet rows 2-3: groups, then the column headers) are centered; the
+        // merged ungrouped headers keep Excel's bottom alignment, level with row 3.
+        if (r === 1 || r === 2) cell.alignment = { horizontal: 'center', vertical: 'bottom' };
       });
       const p = s.rowProps[r] || {};
       if (p.outlineLevel) row.outlineLevel = p.outlineLevel;
