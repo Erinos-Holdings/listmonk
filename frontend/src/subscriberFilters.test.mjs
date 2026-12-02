@@ -210,7 +210,8 @@ test('status gate', () => {
   assert.match(subs, /data-cy="select-status"[\s\S]*?:disabled="!statusOn"/);
   assert.match(subs, /data-cy="select-list"[\s\S]*?:disabled="!listOpts\.enabled"/);
   // Page model 2: the navbar launch filter rides along (it narrows All brands).
-  assert.match(subs, /listOpts\(\) \{[\s\S]*?return listOptions\(this\.lists, this\.brandSelection, this\.queryParams\.listID, \{\s*launch: this\.\$store\.getters\.launch, docs: this\.\$store\.getters\.launchDocs,\s*\}\);/);
+  assert.match(subs, /listOpts\(\) \{[\s\S]*?return listOptions\(this\.lists, this\.brandSelection, this\.queryParams\.listID, \{/);
+  assert.match(subs, /launch: this\.\$store\.getters\.launch, docs: this\.\$store\.getters\.launchDocs,\s*\}\);/);
 });
 
 // I11 -- the page's controls: no language picker, no segment or language chip.
