@@ -379,7 +379,9 @@ $trigger-label-indent: calc(2rem - 1px);
   .main {
     background: $white;
     margin-left: 15px;
-    padding: 30px;
+    // Page model 2 (the user 2026-12-02): a slim bottom padding, so a table fitted to the window
+    // (matrixFit.mjs) ends -- its pinned Total row with it -- just above the window's edge.
+    padding: 30px 30px 0.5rem;
     flex-grow: 1;
     position: relative;
     // Fork (BRANDS-UX-SPEC D7): a flex item defaults to min-width: auto, so a wide table widened
@@ -416,6 +418,11 @@ $trigger-label-indent: calc(2rem - 1px);
   // Page model 2 (the user 2026-12-02): a scroll that reaches the box's end stops there, never
   // carrying on into the page (which would scroll the header and filters off the screen).
   overscroll-behavior: contain;
+  // The matrices' box: no bottom margin (Bulma gives a non-last .table-container 1.5rem, and the
+  // fades follow the box), so the fitted box and its pinned Total row end at the window's edge.
+  &.table-container:not(:last-child) {
+    margin-bottom: 0;
+  }
   &::-webkit-scrollbar {
     height: 10px;
   }
@@ -3665,7 +3672,26 @@ $input-adornment-hover: #4a4a4a;
 }
 
 /* Fork (campaign-page audience box; Campaign.vue, rule in audience-box.mjs). */
+// Page model 2 (the user 2026-12-02) -- THE send column's width: every send button (Start, Schedule,
+// Unschedule, Pause; .send-slot) is exactly this wide with its text centred, and the measured ghost
+// is too, so the audience box and its switch rows under the buttons are always this wide -- wide
+// enough that a switch row's label never runs into its switch.
+$send-col-width: 14rem;
+
 section.campaign {
+  .buttons .field.send-slot {
+    flex: 0 0 $send-col-width;
+    width: $send-col-width;
+    min-width: $send-col-width;
+    max-width: $send-col-width;
+
+    .button {
+      display: inline-flex; // over the .page-header button rule's inline-block
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
   /* Room under the buttons for the part of the box that rises above the tab strip. */
   .page-header .column.audience-room {
     min-height: 6.5rem;
@@ -3692,6 +3718,7 @@ section.campaign {
     pointer-events: none;
     left: -9999px;
     top: 0;
+    width: $send-col-width; // page model 2: the send column's width is the floor
   }
 
   /* Smart Sending switch (SMART-SENDING-SPEC D4; user 2026-11-07): a compact row right under the
@@ -3701,7 +3728,7 @@ section.campaign {
     position: absolute;
     right: 0;
     top: 2.6rem; /* the box's anchor; the box ends here, the stack starts 0.35rem below it */
-    width: 12rem;
+    width: $send-col-width; /* the CSS fallback until the first measurement */
     margin-top: 0.35rem;
     display: flex;
     flex-direction: column;
@@ -3769,7 +3796,7 @@ section.campaign {
     right: 0;
     top: 2.6rem; /* the tab strip's height; measured at runtime */
     transform: translateY(-100%);
-    width: 12rem; /* the right-most header button's width; measured at runtime */
+    width: $send-col-width; /* the right-most header button's width; measured at runtime */
     border-radius: $radius;
     overflow: hidden;
     text-align: center;

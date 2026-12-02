@@ -41,7 +41,7 @@
         <div v-if="canManage || canSend" class="buttons" ref="headerButtons">
           <!-- Fork (evergreen) -- a running evergreen is edited by pausing it first. -->
           <b-field grouped v-if="isEditing && data.evergreen && data.status === 'running' && canSend">
-            <b-field expanded>
+            <b-field expanded class="send-slot">
               <b-button expanded @click="$utils.confirm(null, pauseCampaign)" :loading="loading.campaigns"
                 type="is-primary" icon-left="pause-circle-outline" data-cy="btn-pause-evergreen">
                 {{ $t('campaigns.pauseCampaign') }}
@@ -71,13 +71,16 @@
                 {{ $t('campaigns.review.inspect') }}
               </b-button>
             </b-field>
-            <b-field expanded v-if="canSend && canStart" :style="startFieldStyle">
+            <!-- Page model 2 (the user 2026-12-02): every send button (Start, Schedule, Unschedule,
+                 Pause) is one fixed width -- the send column's, style.scss $send-col-width -- text
+                 centred, so the audience box under it and its switch rows are always that wide. -->
+            <b-field expanded v-if="canSend && canStart" class="send-slot" :style="startFieldStyle">
               <b-button expanded @click="startCampaign" :loading="loading.campaigns" type="is-primary"
                 :disabled="isBrandBlocked || reviewBlocksStart" icon-left="rocket-launch-outline" data-cy="btn-start">
                 {{ $t('campaigns.start') }}
               </b-button>
             </b-field>
-            <b-field expanded v-if="canSend && canSchedule" :style="startFieldStyle">
+            <b-field expanded v-if="canSend && canSchedule" class="send-slot" :style="startFieldStyle">
               <b-button expanded @click="startCampaign" :loading="loading.campaigns" type="is-primary"
                 :disabled="isBrandBlocked || reviewBlocksStart" icon-left="clock-start" data-cy="btn-schedule">
                 {{ $t('campaigns.schedule') }}
@@ -86,7 +89,8 @@
             <!-- Fork (campaign review, D13 phase 1) -- without campaigns:send, Start/Schedule (and a
                  paused automation's Resume, which is the same button) render DISABLED with the
                  notice, never hidden. Derived from $can, never a phase flag. -->
-            <b-field expanded v-if="reviewEnabled && !canSend && (canStart || canSchedule)" :style="startFieldStyle">
+            <b-field expanded v-if="reviewEnabled && !canSend && (canStart || canSchedule)" class="send-slot"
+              :style="startFieldStyle">
               <b-tooltip :label="$t('campaigns.review.finalReviewNotice')" type="is-dark" position="is-bottom"
                 multilined class="final-review-notice">
                 <b-button expanded disabled type="is-primary" data-cy="btn-start-disabled"
@@ -95,7 +99,7 @@
                 </b-button>
               </b-tooltip>
             </b-field>
-            <b-field expanded v-if="canSend && canUnSchedule">
+            <b-field expanded v-if="canSend && canUnSchedule" class="send-slot">
               <b-button expanded @click="$utils.confirm(null, unscheduleCampaign)" :loading="loading.campaigns"
                 type="is-primary" icon-left="clock-start" data-cy="btn-unschedule">
                 {{ $t('campaigns.unSchedule') }}
