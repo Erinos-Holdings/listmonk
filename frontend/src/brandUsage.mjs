@@ -1158,7 +1158,7 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
   if (leaf !== null) {
     const desc = t(seriesStepKey(leaf.family, leaf.days));
     const noneCell = (why) => ({
-      text: '', cls: '', tooltip: `${desc}\n${circleWords({ green: 0, amber: 0 }, t)}\n${t(why)}`, circles: circlesOf({ green: 0, amber: 0 }),
+      text: '', cls: '', tooltip: `${desc}\n${circleWords({ green: 0, amber: 0, grey: 0 }, t)}\n${t(why)}`, circles: circlesOf({ green: 0, amber: 0, grey: 0 }),
     });
     if (!seriesOf(u, leaf.family)) {
       return noneCell('dashboard.usage.seriesMissing');
@@ -1299,7 +1299,7 @@ export function clickSort(current, field) {
 const BADNESS = Object.freeze({ active: 0, idle: 1, none: 2 });
 
 //
-// LIFECYCLE-SERIES-SPEC S9: a series leaf by badness (green 0, any amber 1, absent red 2; '—' null). D5: a
+// LIFECYCLE-SERIES-SPEC S9: a series leaf by its stored state's rank (active 0, idle 1, none 2; '—' null). D5: a
 // Skipped leaf by its count (desc = most skipped first); ZMA '—' or a missing entry null -- it
 // does not need usage.
 //

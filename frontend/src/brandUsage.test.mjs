@@ -1256,6 +1256,19 @@ test('F2: Re-engagement cells render the stored counts, tooltip, link and sort; 
   assert.deepEqual(circleLink(idle0, 'reengagement:180', 'red'), { list_id: ['49'], evergreen: 'all' });
   assert.equal(circleLink(idle0, 'reengagement:180', 'amber'), null); // not shown
   assert.equal(circleLink(idle0, 'reengagement:270', 'red'), null); // red with no list
+  // A shown circle with no stored campaign id of its colour (only a malformed document: the lib
+  // derives the counts from the stored campaigns) opens the queue list's automations.
+  const [noIds] = shapeRows([{
+    brand: 'x',
+    usage: usage({
+      reengagement: {
+        steps: [{
+          days: 180, queue: 1, listId: 49, state: 'idle', counts: { green: 0, amber: 1, grey: 0 }, campaigns: [], waiting: null, byLang: {}, uncovered: [],
+        }],
+      },
+    }),
+  }]);
+  assert.deepEqual(circleLink(noIds, 'reengagement:180', 'amber'), { list_id: ['49'], evergreen: 'true' });
   const camps = [{ id: 91, status: 'paused', lang: null }, { id: 90, status: 'running', lang: 'en' }];
   const linkSteps = [
     step(180, 1, 49),
