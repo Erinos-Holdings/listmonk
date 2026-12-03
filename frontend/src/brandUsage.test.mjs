@@ -7,7 +7,7 @@ import {
   CIRCLE_FIELDS, DEFAULT_STATE, MISSING, SCORE_PARTS, SECTIONS, SORT_FIELDS, SERIES_DAYS, STORAGE_KEY,
   boolCell, broadcastTip, cell, cellBadges, cellLink, circlesOf, circleWords, clickSort, columnMeta, defaultOrder,
   computedAtText, headerLayout, loadState, WELCOME_FIELDS, POST_PURCHASE_FIELDS, seriesLeafOf, saveState, scoreTip, shapeRows,
-  skippedLangOf, sortRows, sortValue, storedCounts, triggerTip, linkTip, brandListIds,
+  skippedLangOf, sortRows, sortValue, triggerTip, linkTip, brandListIds,
   GUIDE_COLUMN_REM, GUIDE_MIN_COLUMN, GUIDE_SERIES, guideColumnsFit, linePad, pageWidth, parseStepText, seriesGuide, bodyColumns, circleLink, circleName,
   REENGAGEMENT_DAYS, REENGAGEMENT_FIELDS, reengagementLeafOf, reCircleName, approxClock, hoverText, splitStepTitle, stepDetail,
   narrowSkipped, LANG_NA_FIELDS, LANG_NA_SECTIONS, USAGE_LANGS, langLeaf, langNotApplicable, previewGlyph,
@@ -49,14 +49,54 @@ const parts = (b, w, p, a, s) => ({
 });
 const score = (total, p) => ({ total, parts: p });
 
-// A stored series family: one {days, state, rows} per standard leaf (rows by day), plus legacy.
-const series = (family, rowsByDay = {}, legacy = [], states = {}) => ({
+// Integrations USAGE-LEGACY-REMOVAL-SPEC I4 -- the fixtures are in the three-key shape
+// lib/brand-usage.ts writes (no welcome.counts, sku.counts or step circle). bubble3 is the lib's
+// bubbleCounts (BUBBLE_OF_STATUS: running green, paused amber, draft/scheduled grey, anything else
+// not counted; deduplicated by id) and state3 its bubbleState.
+const BUBBLE3 = {
+  running: 'green', paused: 'amber', draft: 'grey', scheduled: 'grey',
+};
+const bubble3 = (campaigns) => {
+  const c = { green: 0, amber: 0, grey: 0 };
+  const seen = new Set();
+  (campaigns || []).forEach((x) => {
+    if (seen.has(x.id)) return;
+    seen.add(x.id);
+    if (BUBBLE3[x.status]) c[BUBBLE3[x.status]] += 1;
+  });
+  return c;
+};
+const state3 = (c) => {
+  if (c.green > 0) return 'active';
+  return c.amber + c.grey > 0 ? 'idle' : 'none';
+};
+// A row as the lib stores it: `campaigns` the evergreens on its list -- a `running` row one running
+// automation, an `idle` row one paused, a `none` or list-less row none (unless the fixture gives them).
+const libRow = (r) => {
+  if (Array.isArray(r.campaigns)) return r;
+  let campaigns = [];
+  if (r.listId != null && r.evergreen === 'running') campaigns = [{ id: r.listId * 10, status: 'running' }];
+  if (r.listId != null && r.evergreen === 'idle') campaigns = [{ id: r.listId * 10, status: 'paused' }];
+  return { ...r, campaigns };
+};
+// A row-backed leaf's counts: its VALID rows' automations (an invalid row counts nothing).
+const rowsLeaf3 = (rows) => {
+  const counts = bubble3(rows.filter((r) => !r.error).flatMap((r) => r.campaigns));
+  return { state: state3(counts), counts };
+};
+// A stored series family: one {days, state, counts, rows} per standard leaf (rows by day), plus
+// legacy. The No-purchase Day 0 leaf counts the master list's automations (`day0`, the lib's
+// welcome.campaigns) and has no rows.
+const series = (family, rowsByDay = {}, legacy = [], day0 = []) => ({
   steps: SERIES_DAYS[family].map((days) => {
-    const rows = rowsByDay[days] || [];
-    const clean = (r) => !r.error && r.listId != null && r.evergreen === 'running';
-    let state = 'none';
-    if (rows.length) state = rows.every(clean) ? 'active' : 'idle';
-    return { days, state: states[days] || state, rows };
+    if (family === 'welcome' && days === 0) {
+      const counts = bubble3(day0);
+      return {
+        days, state: state3(counts), counts, rows: [],
+      };
+    }
+    const rows = (rowsByDay[days] || []).map(libRow);
+    return { days, ...rowsLeaf3(rows), rows };
   }),
   legacy,
 });
@@ -64,12 +104,13 @@ const ppRow = (days, listId, evergreen, error) => ({
   slug: `x-post-purchase-${listId}`, listId, evergreen, days, ...(error ? { error } : {}),
 });
 
+const WELCOME_CAMPS = [{ id: 3, status: 'running' }];
 const usage = (over = {}) => ({
   channel: 'listmonk',
   welcome: {
-    state: 'active', listId: 7, campaigns: [{ id: 3, status: 'running' }], counts: { green: 1, amber: 0 },
+    state: 'active', listId: 7, campaigns: WELCOME_CAMPS,
   },
-  series: { welcome: series('welcome', {}, [], { 0: 'active' }), postPurchase: series('postPurchase') },
+  series: { welcome: series('welcome', {}, [], WELCOME_CAMPS), postPurchase: series('postPurchase') },
   sunset: true,
   attribution: false,
   broadcasts: {
@@ -107,7 +148,7 @@ const api = [
     usage: usage({
       channel: 'zma',
       welcome: {
-        state: 'none', listId: 9, campaigns: [], counts: { green: 0, amber: 0 },
+        state: 'none', listId: 9, campaigns: [],
       },
       series: {
         welcome: series('welcome'),
@@ -352,20 +393,12 @@ test('V2 D3 / I3: circles -- one per state from the STORED numbers, green/amber 
   assert.deepEqual(circlesOf({ green: 0, amber: 2 }), [{ color: 'amber', n: 2 }]);
   assert.deepEqual(circlesOf({ green: 0, amber: 0 }), [{ color: 'red', n: 0 }]);
   assert.deepEqual(circlesOf(null), []);
-  // The numbers are the stored ones: Welcome Day 0 from the welcome family's counts.
-  const u = usage({
-    welcome: {
-      state: 'idle', listId: 7, campaigns: [], counts: { green: 4, amber: 5 },
-    },
-  });
-  assert.equal(storedCounts(u, 'journeys'), null); // the journeys column retired 2026-10-30
-  // The state is NOT consulted: idle with a stored green 4 renders 4 green (lib owns the predicate).
-  assert.deepEqual(storedCounts(u, 'welcome'), { green: 4, amber: 5 });
-  assert.deepEqual(cell(shapeRows([{ brand: 'u', usage: u }])[0], 'welcome:0', t).circles, [{ color: 'green', n: 4 }, { color: 'amber', n: 5 }]);
-  assert.equal(storedCounts(u, 'sunset'), null);
   // A doc written before V2 (no counts) renders the "none" circle (a journey cell is always a
-  // circle -- user 2026-11-02), with the countsMissing note; never a derived count.
-  const old = shapeRows([{ brand: 'o', usage: usage({ welcome: { state: 'active', listId: 7, campaigns: [] } }) }])[0];
+  // circle -- user 2026-11-02), with the countsMissing note; never a derived count. (USAGE-LEGACY-
+  // REMOVAL I4: the old doc is built explicitly -- its series steps carry no counts.)
+  const oldUsage = usage({ welcome: { state: 'active', listId: 7, campaigns: [] } });
+  oldUsage.series.welcome.steps = oldUsage.series.welcome.steps.map(({ counts, ...s }) => s);
+  const old = shapeRows([{ brand: 'o', usage: oldUsage }])[0];
   assert.deepEqual([cell(old, 'welcome:0', t).text, cell(old, 'welcome:0', t).circles], ['', [{ color: 'red', n: 0 }]]);
   assert.match(cell(old, 'welcome:0', t).tooltip, /\ndashboard\.usage\.countsMissing$/);
 });
@@ -463,9 +496,11 @@ test('V2 D4 / S9 / §10 A9: circle cells link per circle -- Day 0 its own campai
     brand: 'y',
     usage: usage({ series: { welcome: series('welcome'), postPurchase: series('postPurchase', { 0: [{ slug: 'a', listId: null, evergreen: 'none' }] }) } }),
   }])[0];
-  // A list-less (invalid) row is counted amber but cannot be linked (§10 A9).
-  assert.deepEqual(cell(noList, 'postPurchase:0', t).circles, [{ color: 'amber', n: 1 }]);
+  // A list-less row counts no automation (DOC-ALIGNMENT D9: a red 0) and nothing links -- its red
+  // has no valid row with a list to open (stage 4b W6).
+  assert.deepEqual(cell(noList, 'postPurchase:0', t).circles, [{ color: 'red', n: 0 }]);
   assert.equal(circleLink(noList, 'postPurchase:0', 'amber'), null);
+  assert.equal(circleLink(noList, 'postPurchase:0', 'red'), null);
   // A ZMA row's dimmed Welcome Day 0 does not link; no usage, no link.
   assert.equal(circleLink(shapeRows(api).find((r) => r.brand === 'oldzma'), 'welcome:0', 'green'), null);
   assert.equal(circleLink(shapeRows(api).find((r) => r.brand === 'nodoc'), 'welcome:0', 'green'), null);
@@ -532,7 +567,7 @@ test('I3: broadcast cells link the brand set in the Broadcasts scope', () => {
     brand: 'ruze',
     usage: usage({
       welcome: {
-        state: 'none', listId: null, campaigns: [], counts: { green: 0, amber: 0 },
+        state: 'none', listId: null, campaigns: [],
       },
     }),
   }], { lists })[0];
@@ -622,7 +657,8 @@ test('I6: a ZMA row never renders a red broadcast or welcome cell; registry fact
   // render their stored circles on a ZMA row too (dimmed with the row), never '—'.
   assert.equal(cell(zma, 'welcome:0', t).text, '');
   assert.ok(cell(zma, 'welcome:0', t).circles.length >= 1);
-  assert.deepEqual(cell(zma, 'postPurchase:0', t).circles, [{ color: 'amber', n: 1 }]);
+  // Its list-less first-order row counts no automation: the red 0 (DOC-ALIGNMENT D9).
+  assert.deepEqual(cell(zma, 'postPurchase:0', t).circles, [{ color: 'red', n: 0 }]);
   assert.equal(cell(zma, 'sunset', t).text, '✓');
 });
 
@@ -681,7 +717,7 @@ test('I7: the v1 comparators stand -- Last broadcast worst first; states and boo
   assert.deepEqual(sortRows(rows, { field: 'lastBroadcast', order: 'asc' }).map((r) => r.brand), ['ruze', 'lux', 'thirstygirl', 'nodoc', 'oldzma']);
   assert.deepEqual(sortRows(rows, { field: 'brand', order: 'asc' }).map((r) => r.brand), ['lux', 'nodoc', 'oldzma', 'ruze', 'thirstygirl']);
   assert.equal(sortValue(rows[0], 'welcome:0'), 0);
-  assert.equal(sortValue(rows[3], 'postPurchase:0'), 1);
+  assert.equal(sortValue(rows[3], 'postPurchase:0'), 2); // its list-less row counts nothing: state none
   assert.equal(sortValue(rows[3], 'welcome:0'), 2); // a ZMA row sorts by its stored state like any row (2026-11-02; was null while dimmed to '—')
   assert.equal(sortValue(rows[0], 'attribution'), 1);
   assert.equal(sortValue(rows[0], 'sunset'), 0);
@@ -756,7 +792,7 @@ const wsRow = (rows, legacy = [], brand = 'x') => {
   rows.forEach((r) => { byDay[r.days] = [...(byDay[r.days] || []), r]; });
   return shapeRows([{
     brand,
-    usage: usage({ series: { welcome: series('welcome', byDay, legacy, { 0: 'active' }), postPurchase: series('postPurchase') } }),
+    usage: usage({ series: { welcome: series('welcome', byDay, legacy, WELCOME_CAMPS), postPurchase: series('postPurchase') } }),
   }])[0];
 };
 
@@ -786,12 +822,13 @@ test('I15: each leaf maps the stored step at EXACTLY that day -- green running, 
   // USAGE-DAY10-SPEC D2: a stored day-10 step is a legacy chip, never a leaf.
   const ten = wsRow([], [npStep(10, 47, 'running')]);
   assert.deepEqual(cellBadges(ten, 'welcome:5', t).map((b) => [b.kind, b.glyph]), [['legacy', 'dashboard.usage.legacyChip{"n":10}']]);
-  // An invalid row WITH a standard day sits in its leaf as amber, its error in the tooltip.
+  // An invalid row WITH a standard day sits in its leaf, counting nothing (DOC-ALIGNMENT D9: a red
+  // 0, its ⚠ on the leaf -- stage 4b W3), its error in the tooltip.
   const bad = wsRow([npStep(2, 43, 'running', 'sinceAt "x" is not an ISO timestamp')]);
-  assert.deepEqual(cell(bad, 'welcome:2', t).circles, [{ color: 'amber', n: 1 }]);
+  assert.deepEqual(cell(bad, 'welcome:2', t).circles, [{ color: 'red', n: 0 }]);
   assert.match(cell(bad, 'welcome:2', t).tooltip, /sinceAt "x" is not an ISO timestamp/);
-  // A step without a list is amber.
-  assert.deepEqual(cell(wsRow([npStep(5, null, 'none')]), 'welcome:5', t).circles, [{ color: 'amber', n: 1 }]);
+  // A step without a list counts no automation: a red 0.
+  assert.deepEqual(cell(wsRow([npStep(5, null, 'none')]), 'welcome:5', t).circles, [{ color: 'red', n: 0 }]);
   // The Ruze shape (G7): welcome running, only the grandfathered 15d step -> Day 0 green, red 0 x2,
   // one legacy chip.
   const ruze = wsRow([], [npStep(15, 56, 'running')], 'ruze');
@@ -966,14 +1003,15 @@ test('SKU column: stored counts as circles, rows in the tooltip, per-circle link
       {
         slug: 'ruze-skus-42', listId: null, error: 'trigger.skus must be a non-empty array', evergreen: 'none', days: null,
       },
-    ],
-    counts: { green: 1, amber: 2 },
+    ].map(libRow),
   };
+  sku.leaf = rowsLeaf3(sku.rows);
   const [r] = shapeRows([{ brand: 'ruze', usage: usage({ sku }) }]);
   const c = cell(r, 'sku', t);
-  assert.deepEqual(c.circles, [{ color: 'green', n: 1 }, { color: 'amber', n: 2 }]);
+  // DOC-ALIGNMENT D9: the invalid row counts nothing -- one running, one paused.
+  assert.deepEqual(c.circles, [{ color: 'green', n: 1 }, { color: 'amber', n: 1 }]);
   assert.equal(c.tooltip, [
-    'dashboard.usage.circleRunning{"n":1}, dashboard.usage.circleIdle{"n":2}',
+    'dashboard.usage.circleRunning{"n":1}, dashboard.usage.circleIdle{"n":1}',
     'ruze-skus-41: dashboard.usage.listEvergreen{"list":41,"state":"running"}',
     'ruze-skus-40: dashboard.usage.listEvergreen{"list":40,"state":"idle"}',
     'ruze-skus-42: trigger.skus must be a non-empty array',
@@ -987,7 +1025,7 @@ test('SKU column: stored counts as circles, rows in the tooltip, per-circle link
   assert.equal(sortValue(r, 'sku'), 3);
   assert.deepEqual(columnMeta('sku'), { label: 'dashboard.usage.sku', help: 'dashboard.usage.skuHelp' });
   // None: '—' (optional, never a red 0 -- user 2026-10-30), no link, sort 0.
-  const [none] = shapeRows([{ brand: 'ruze', usage: usage({ sku: { rows: [], counts: { green: 0, amber: 0 } } }) }]);
+  const [none] = shapeRows([{ brand: 'ruze', usage: usage({ sku: { rows: [], leaf: rowsLeaf3([]) } }) }]);
   assert.deepEqual(cell(none, 'sku', t).circles, []);
   assert.equal(cell(none, 'sku', t).text, MISSING);
   assert.equal(cell(none, 'sku', t).tooltip, 'dashboard.usage.skuNone');
@@ -1019,34 +1057,36 @@ test('dividers: header and body carry the same in-section rules', () => {
 // 2026-10-30: each circle links only what it counts.
 test('circleLink: Day 0 green/amber open their own campaigns; step and SKU circles their own lists; red never', () => {
   const welcome = {
-    state: 'idle',
+    state: 'active',
     listId: 6,
     campaigns: [{ id: 67, status: 'running' }, { id: 70, status: 'paused' }, { id: 71, status: 'draft' }],
-    counts: { green: 1, amber: 2 },
   };
   const step = (listId, evergreen, extra = {}) => ({
     slug: `x-${listId}`, listId, evergreen, days: 5, ...extra,
   });
-  const postPurchase = series('postPurchase');
-  postPurchase.steps = postPurchase.steps.map((s) => (s.days === 5 ? { ...s, rows: [step(80, 'running'), step(81, 'idle'), step(82, 'none', { error: 'bad' })] } : s));
-  const sku = { rows: [step(90, 'running'), step(91, 'idle')], counts: { green: 1, amber: 1 } };
+  const postPurchase = series('postPurchase', { 5: [step(80, 'running'), step(81, 'idle'), step(82, 'none', { error: 'bad' })] });
+  const skuRowsLib = [step(90, 'running'), step(91, 'idle')].map(libRow);
+  const sku = { rows: skuRowsLib, leaf: rowsLeaf3(skuRowsLib) };
   const [r] = shapeRows([{
     brand: 'thirstygirl',
     usage: usage({
       welcome,
-      series: { welcome: series('welcome', {}, [], { 0: 'idle' }), postPurchase },
+      series: { welcome: series('welcome', {}, [], welcome.campaigns), postPurchase },
       sku,
     }),
   }]);
   assert.deepEqual(circleLink(r, 'welcome:0', 'green'), { id: ['67'], evergreen: 'all' });
-  assert.deepEqual(circleLink(r, 'welcome:0', 'amber'), { id: ['70', '71'], evergreen: 'all' });
+  // DOC-ALIGNMENT D9 (e): amber opens the paused automation, grey the draft.
+  assert.deepEqual(circleLink(r, 'welcome:0', 'amber'), { id: ['70'], evergreen: 'all' });
+  assert.deepEqual(circleLink(r, 'welcome:0', 'grey'), { id: ['71'], evergreen: 'all' });
   // Each circle's own accessible name (§10 review F1), never the whole cell's tooltip.
   assert.equal(circleName('green', 1, t), 'dashboard.usage.circleRunning{"n":1}');
   assert.equal(circleName('amber', 2, t), 'dashboard.usage.circleIdle{"n":2}');
   assert.equal(circleName('red', 0, t), 'dashboard.usage.circleNone');
   assert.equal(circleLink(r, 'welcome:0', 'red'), null);
   assert.deepEqual(circleLink(r, 'postPurchase:5', 'green'), { list_id: ['80'], evergreen: 'true' });
-  assert.deepEqual(circleLink(r, 'postPurchase:5', 'amber'), { list_id: ['81', '82'], evergreen: 'true' });
+  // The invalid row (82) counts nothing, so the amber opens only the paused row's list.
+  assert.deepEqual(circleLink(r, 'postPurchase:5', 'amber'), { list_id: ['81'], evergreen: 'true' });
   assert.equal(circleLink(r, 'postPurchase:14', 'green'), null); // no rows at that day
   assert.deepEqual(circleLink(r, 'sku', 'green'), { list_id: ['90'], evergreen: 'true' });
   assert.deepEqual(circleLink(r, 'sku', 'amber'), { list_id: ['91'], evergreen: 'true' });
@@ -1174,53 +1214,57 @@ test('table: linePad -- the per-side pad that widens the table to the guide, fro
   assert.equal(linePad(1536, undefined, 0, 5), 0);
 });
 
-// USAGE-REENGAGEMENT-SPEC F2 -- the Re-engagement leaves: the stored circle verbatim, the tooltip
-// lines, '—' without the field, the per-circle link, ZMA dimmed, sort by state, and never a series leaf.
-test('F2: Re-engagement cells render the stored circle, tooltip, link and sort; not series leaves', () => {
-  const step = (days, queue, listId, state, color, n, extra = {}) => ({
-    days, queue, listId, state, circle: { color, n }, campaigns: [], waiting: 0, byLang: {}, uncovered: [], ...extra,
-  });
+// USAGE-REENGAGEMENT-SPEC F2 -- the Re-engagement leaves: the stored counts' circles (DOC-ALIGNMENT
+// D9 (c)), the tooltip lines, the missing cell without the field, the per-circle link, ZMA dimmed,
+// sort by state, and never a series leaf. USAGE-LEGACY-REMOVAL I4: the steps are the lib's
+// three-key steps (no `circle`) -- counts and state from the queue list's evergreens; `uncovered`
+// the waiting languages no RUNNING one covers.
+test('F2: Re-engagement cells render the stored counts, tooltip, link and sort; not series leaves', () => {
+  const step = (days, queue, listId, campaigns = [], extra = {}) => {
+    const counts = bubble3(campaigns);
+    return {
+      days, queue, listId, state: state3(counts), counts, campaigns, waiting: 0, byLang: {}, uncovered: [], ...extra,
+    };
+  };
   const reengagement = {
     steps: [
-      step(180, 1, 49, 'idle', 'amber', 1, { waiting: 120, byLang: { en: 100, fr: 20 }, uncovered: ['fr', 'es'] }),
-      step(270, 2, 50, 'active', 'green', 2, { waiting: 3, byLang: { en: 3 } }),
+      step(180, 1, 49, [{ id: 490, status: 'paused', lang: null }], { waiting: 120, byLang: { en: 100, fr: 20 }, uncovered: ['en', 'fr'] }),
+      step(270, 2, 50, [{ id: 500, status: 'running', lang: null }, { id: 501, status: 'running', lang: null }], { waiting: 3, byLang: { en: 3 } }),
     ],
   };
   const [r] = shapeRows([{ brand: 'shala', usage: usage({ reengagement }) }]);
   const c180 = cell(r, 'reengagement:180', t);
-  assert.deepEqual(c180.circles, [{ color: 'amber', n: 1, name: 'dashboard.usage.reCircleAttention' }]);
+  assert.deepEqual(c180.circles, [{ color: 'amber', n: 1, name: 'dashboard.usage.circleIdle{"n":1}' }]);
   assert.equal(c180.tooltip, [
-    'series.reengagementDay180', 'dashboard.usage.reCircleAttention',
-    'dashboard.usage.reWaiting{"n":120}', 'dashboard.usage.reUncovered{"langs":"FR, ES"}',
+    'series.reengagementDay180', 'dashboard.usage.circleIdle{"n":1}',
+    'dashboard.usage.reWaiting{"n":120}', 'dashboard.usage.reUncovered{"langs":"EN, FR"}',
   ].join('\n'));
   const c270 = cell(r, 'reengagement:270', t);
-  assert.deepEqual(c270.circles, [{ color: 'green', n: 2, name: 'dashboard.usage.reCircleRunning{"n":2}' }]);
-  assert.equal(c270.tooltip, ['series.reengagementDay270', 'dashboard.usage.reCircleRunning{"n":2}', 'dashboard.usage.reWaiting{"n":3}'].join('\n'));
-  // An amber with n 0 (zero evergreens on an active list) renders verbatim -- never circlesOf's red.
-  const zeroSteps = [step(180, 1, 49, 'idle', 'amber', 0), step(270, 2, null, 'none', 'red', 0, { waiting: null })];
+  assert.deepEqual(c270.circles, [{ color: 'green', n: 2, name: 'dashboard.usage.circleRunning{"n":2}' }]);
+  assert.equal(c270.tooltip, ['series.reengagementDay270', 'dashboard.usage.circleRunning{"n":2}', 'dashboard.usage.reWaiting{"n":3}'].join('\n'));
+  // Zero evergreens on an active list, or no list: the red 0 named "no automation" (reCircleName).
+  const zeroSteps = [step(180, 1, 49), step(270, 2, null, [], { waiting: null })];
   const [idle0] = shapeRows([{ brand: 'x', usage: usage({ reengagement: { steps: zeroSteps } }) }]);
-  assert.deepEqual(cell(idle0, 'reengagement:180', t).circles, [{ color: 'amber', n: 0, name: 'dashboard.usage.reCircleAttention' }]);
+  assert.deepEqual(cell(idle0, 'reengagement:180', t).circles, [{ color: 'red', n: 0, name: 'dashboard.usage.reCircleNone' }]);
   assert.deepEqual(cell(idle0, 'reengagement:270', t).circles, [{ color: 'red', n: 0, name: 'dashboard.usage.reCircleNone' }]);
-  assert.equal(cell(idle0, 'reengagement:270', t).tooltip, 'series.reengagementDay270\ndashboard.usage.reCircleNone'); // waiting null: no line
-  // circleLink (2026-10-31 polish): every stored circle links to its campaigns -- green the running
-  // automations, amber every automation, red every campaign on the queue list; with no stored
-  // campaign ids, the list's automations. Another color than the stored one, or no list, never.
-  assert.deepEqual(circleLink(r, 'reengagement:180', 'amber'), { list_id: ['49'], evergreen: 'true' });
+  assert.equal(cell(idle0, 'reengagement:270', t).tooltip, 'series.reengagementDay270\ndashboard.usage.circleNone'); // waiting null: no line
+  // circleLink (DOC-ALIGNMENT D9 (e)): each circle opens the stored automations of its own colour;
+  // red every campaign on the queue list. A circle not shown, or no list, never links.
+  assert.deepEqual(circleLink(r, 'reengagement:180', 'amber'), { id: ['490'], evergreen: 'all' });
   assert.equal(circleLink(r, 'reengagement:180', 'green'), null);
-  assert.deepEqual(circleLink(r, 'reengagement:270', 'green'), { list_id: ['50'], evergreen: 'true' });
-  assert.deepEqual(circleLink(idle0, 'reengagement:180', 'amber'), { list_id: ['49'], evergreen: 'true' });
+  assert.deepEqual(circleLink(r, 'reengagement:270', 'green'), { id: ['500', '501'], evergreen: 'all' });
+  assert.deepEqual(circleLink(idle0, 'reengagement:180', 'red'), { list_id: ['49'], evergreen: 'all' });
+  assert.equal(circleLink(idle0, 'reengagement:180', 'amber'), null); // not shown
   assert.equal(circleLink(idle0, 'reengagement:270', 'red'), null); // red with no list
   const camps = [{ id: 91, status: 'paused', lang: null }, { id: 90, status: 'running', lang: 'en' }];
   const linkSteps = [
-    step(180, 1, 49, 'none', 'red', 0),
-    step(270, 2, 50, 'active', 'green', 1, { campaigns: camps }),
+    step(180, 1, 49),
+    step(270, 2, 50, camps),
   ];
   const [lk] = shapeRows([{ brand: 'y', usage: usage({ reengagement: { steps: linkSteps } }) }]);
   assert.deepEqual(circleLink(lk, 'reengagement:180', 'red'), { list_id: ['49'], evergreen: 'all' });
   assert.deepEqual(circleLink(lk, 'reengagement:270', 'green'), { id: ['90'], evergreen: 'all' });
-  const amberCamps = [step(180, 1, 49, 'idle', 'amber', 0, { campaigns: camps }), step(270, 2, 50, 'none', 'red', 0)];
-  const [am] = shapeRows([{ brand: 'z', usage: usage({ reengagement: { steps: amberCamps } }) }]);
-  assert.deepEqual(circleLink(am, 'reengagement:180', 'amber'), { id: ['90', '91'], evergreen: 'all' });
+  assert.deepEqual(circleLink(lk, 'reengagement:270', 'amber'), { id: ['91'], evergreen: 'all' });
   // sortValue by the stored state's rank (active 0, idle 1, none 2).
   assert.equal(sortValue(r, 'reengagement:270'), 0);
   assert.equal(sortValue(r, 'reengagement:180'), 1);
@@ -1267,8 +1311,9 @@ test('F2: Re-engagement cells render the stored circle, tooltip, link and sort; 
 
 // Integrations DOC-ALIGNMENT-SPEC D9 / I18: the three-key counts render verbatim on every leaf
 // family (green running, amber paused, grey draft/scheduled, red 0 when nothing counted); a grey
-// circle links like an amber one; an old-shape document renders through the pre-D9 path.
-test('D9 / I18: three-key counts on every leaf family; grey links; an old-shape doc falls back', () => {
+// circle links like an amber one. (USAGE-LEGACY-REMOVAL D3 retired the old-shape fallback: a leaf
+// without three-key counts is the I5 missing cell.)
+test('D9 / I18: three-key counts on every leaf family; grey links', () => {
   const C = (green, amber, grey) => ({ green, amber, grey });
   const row = (days, listId, campaigns, error) => ({
     slug: `x-${listId}`, listId, evergreen: 'idle', days, campaigns, ...(error ? { error } : {}),
@@ -1279,7 +1324,7 @@ test('D9 / I18: three-key counts on every leaf family; grey links; an old-shape 
   }));
   const u3 = usage({
     welcome: {
-      state: 'active', listId: 7, campaigns: [camp(70, 'running'), camp(71, 'paused'), camp(72, 'draft'), camp(73, 'finished')], counts: { green: 1, amber: 3 },
+      state: 'active', listId: 7, campaigns: [camp(70, 'running'), camp(71, 'paused'), camp(72, 'draft'), camp(73, 'finished')],
     },
     series: {
       welcome: {
@@ -1303,7 +1348,7 @@ test('D9 / I18: three-key counts on every leaf family; grey links; an old-shape 
       },
     },
     sku: {
-      rows: [row(null, 90, [camp(900, 'scheduled')])], counts: { green: 0, amber: 1 }, leaf: { state: 'idle', counts: C(0, 0, 1) },
+      rows: [row(null, 90, [camp(900, 'scheduled')])], leaf: { state: 'idle', counts: C(0, 0, 1) },
     },
     reengagement: {
       steps: [180, 270, 360, 365].map((days, i) => ({
@@ -1312,7 +1357,6 @@ test('D9 / I18: three-key counts on every leaf family; grey links; an old-shape 
         listId: 48 + i,
         state: i === 0 ? 'active' : 'none',
         counts: i === 0 ? C(1, 0, 1) : C(0, 0, 0),
-        circle: i === 0 ? { color: 'amber', n: 1 } : { color: 'red', n: 0 },
         campaigns: i === 0 ? [{ id: 480, status: 'running', lang: 'en' }, { id: 481, status: 'draft', lang: null }] : [],
         waiting: i === 0 ? 7 : null,
         byLang: i === 0 ? { en: 5, fr: 2 } : {},
@@ -1351,15 +1395,6 @@ test('D9 / I18: three-key counts on every leaf family; grey links; an old-shape 
   assert.equal(sortValue(r, 'welcome:5'), 1);
   assert.equal(sortValue(r, 'welcome:2'), 2);
   assert.equal(sortValue(r, 'welcome:0'), 0);
-  // The fallback: an old-shape doc (no three-key counts) renders exactly as before D9.
-  const [old] = shapeRows([{ brand: 'ruze', usage: usage() }]);
-  assert.deepEqual(cell(old, 'welcome:0', t).circles, [{ color: 'green', n: 1 }]);
-  assert.deepEqual(cell(old, 'welcome:2', t).circles, [{ color: 'red', n: 0 }]);
-  const oldStep = {
-    days: 180, queue: 1, listId: 48, state: 'idle', circle: { color: 'amber', n: 1 }, campaigns: [], waiting: null, byLang: {}, uncovered: ['fr'],
-  };
-  const oldRe = shapeRows([{ brand: 'ruze', usage: usage({ reengagement: { steps: [oldStep] } }) }])[0];
-  assert.deepEqual(cell(oldRe, 'reengagement:180', t).circles, [{ color: 'amber', n: 1, name: 'dashboard.usage.reCircleAttention' }]);
   // The new strings exist.
   const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
   assert.equal(en['dashboard.usage.circleIdle'], '{n} paused');
@@ -1378,7 +1413,7 @@ test('D9 / W3 / W6: the ⚠ for an invalid row on a leaf; a red 0 links its trig
   const r = (listId, campaigns, error) => ({
     slug: `x-${listId}`, listId, evergreen: 'running', days: 5, campaigns, ...(error ? { error } : {}),
   });
-  const shaped = (step5, sku = { rows: [], counts: { green: 0, amber: 0 }, leaf: { state: 'none', counts: C(0, 0, 0) } }) => shapeRows([{
+  const shaped = (step5, sku = { rows: [], leaf: { state: 'none', counts: C(0, 0, 0) } }) => shapeRows([{
     brand: 'ruze',
     usage: usage({
       series: {
@@ -1403,7 +1438,7 @@ test('D9 / W3 / W6: the ⚠ for an invalid row on a leaf; a red 0 links its trig
   assert.deepEqual(warns(pair, 'welcome:2'), []);
   // The SKU column: its invalid row shows the ⚠ too.
   const sku = shaped({ state: 'none', counts: C(0, 0, 0), rows: [] }, {
-    rows: [{ ...r(90, [camp(9, 'running')]), days: null }, { ...r(91, [], 'skus empty'), days: null }], counts: { green: 1, amber: 1 }, leaf: { state: 'active', counts: C(1, 0, 0) },
+    rows: [{ ...r(90, [camp(9, 'running')]), days: null }, { ...r(91, [], 'skus empty'), days: null }], leaf: { state: 'active', counts: C(1, 0, 0) },
   });
   assert.equal(warns(sku, 'sku').length, 1);
   // W6: a valid row with a list and no automation counted -> the red 0 opens that list (all kinds).
@@ -1498,7 +1533,7 @@ const langUsage = (strip = false) => {
   return {
     channel: 'listmonk',
     welcome: {
-      state: 'active', listId: 7, campaigns: [{ id: 1, status: 'running', lang: null }], counts: { green: 1, amber: 0 },
+      state: 'active', listId: 7, campaigns: [{ id: 1, status: 'running', lang: null }],
     },
     series: {
       welcome: {
@@ -1525,7 +1560,6 @@ const langUsage = (strip = false) => {
         queue: 1,
         listId: days === 180 ? 48 : null,
         campaigns: days === 180 ? [{ id: 8, status: 'running', lang: 'en' }] : [],
-        circle: { color: 'red', n: 0 },
         waiting: null,
         byLang: {},
         uncovered: [],
@@ -1533,7 +1567,7 @@ const langUsage = (strip = false) => {
       })),
     },
     sku: {
-      rows: [stepRow(31, [{ id: 9, status: 'running', lang: 'es' }])], counts: { green: 1, amber: 0 }, leaf: leafOf([cEnt(9, 'green', 'es')]),
+      rows: [stepRow(31, [{ id: 9, status: 'running', lang: 'es' }])], leaf: leafOf([cEnt(9, 'green', 'es')]),
     },
     sunset: true,
     attribution: true,
@@ -1690,4 +1724,82 @@ test('USAGE-PREVIEW-LANG I10: the Usage pane has no Preview button and no F9 han
   assert.doesNotMatch(src, /F9/);
   assert.doesNotMatch(src, /usage-preview/);
   assert.doesNotMatch(src, /keydown/);
+});
+
+// Integrations USAGE-LEGACY-REMOVAL-SPEC I3 / D2 -- the SKU column sorts on the stored rows' count:
+// no `sku.counts` is read; 0 for an empty array; null with no rows array.
+test('USAGE-LEGACY-REMOVAL I3: sortValue(sku) is usage.sku.rows.length; 0 for []; null with no rows array', () => {
+  const leaf = { state: 'idle', counts: { green: 0, amber: 1, grey: 0 } };
+  const skuRow = (listId) => ({
+    slug: `x-sku-${listId}`, listId, evergreen: 'idle', days: null, campaigns: [{ id: listId * 10, status: 'paused' }],
+  });
+  const rowOf = (sku) => shapeRows([{ brand: 'x', usage: usage({ sku }) }])[0];
+  const three = rowOf({ rows: [skuRow(1), skuRow(2), skuRow(3)], leaf });
+  assert.equal(Object.prototype.hasOwnProperty.call(three.usage.sku, 'counts'), false);
+  assert.equal(sortValue(three, 'sku'), 3);
+  assert.equal(sortValue(rowOf({ rows: [], leaf: { state: 'none', counts: { green: 0, amber: 0, grey: 0 } } }), 'sku'), 0);
+  assert.equal(sortValue(rowOf({ leaf }), 'sku'), null);
+  assert.equal(sortValue(rowOf({ rows: 'nope', leaf }), 'sku'), null);
+  // Most SKU journeys first under the descending sort.
+  const one = shapeRows([{ brand: 'y', usage: usage({ sku: { rows: [skuRow(4)], leaf } }) }])[0];
+  assert.deepEqual(sortRows([one, three], { field: 'sku', order: 'desc' }).map((r) => r.brand), ['x', 'y']);
+});
+
+// Integrations USAGE-LEGACY-REMOVAL-SPEC I5 / D3 -- a leaf with no three-key `counts` renders the
+// missing cell, sorts null, links nothing and never throws: a series leaf, the SKU column and a
+// Re-engagement leaf.
+test('USAGE-LEGACY-REMOVAL I5: a leaf without three-key counts renders the missing cell, sorts null, links nothing', () => {
+  const colors = ['green', 'amber', 'grey', 'red'];
+  const langs = ['all', 'fr'];
+  const stepRow = { slug: 'x-no-purchase-55', listId: 55, evergreen: 'running', days: 5, campaigns: [{ id: 550, status: 'running' }] };
+  const u = usage({
+    series: {
+      welcome: { steps: SERIES_DAYS.welcome.map((days) => ({ days, state: days === 5 ? 'active' : 'none', rows: days === 5 ? [stepRow] : [] })), legacy: [] },
+      postPurchase: { steps: SERIES_DAYS.postPurchase.map((days) => ({ days, state: 'none', rows: [] })), legacy: [] },
+    },
+    sku: { rows: [{ ...stepRow, slug: 'x-sku-56', listId: 56, days: null }], leaf: { state: 'active' } },
+    reengagement: {
+      steps: [180, 270, 360, 365].map((days, i) => ({
+        days, queue: i + 1, listId: 48 + i, state: 'active', campaigns: [{ id: 480 + i, status: 'running', lang: null }], waiting: 3, byLang: { en: 3 }, uncovered: [],
+      })),
+    },
+  });
+  const [row] = shapeRows([{ brand: 'ruze', usage: u }]);
+  // A series leaf: the none cell with countsMissing.
+  langs.forEach((lang) => {
+    const c = cell(row, 'welcome:5', t, lang);
+    assert.equal(c.text, '');
+    assert.deepEqual(c.circles, [{ color: 'red', n: 0 }]);
+    assert.equal(c.tooltip, `${seriesStepKey('welcome', 5)}\ndashboard.usage.circleNone\ndashboard.usage.countsMissing`);
+  });
+  // The SKU column: '—' with countsMissing.
+  langs.forEach((lang) => {
+    assert.deepEqual(cell(row, 'sku', t, lang), {
+      text: MISSING, cls: '', tooltip: 'dashboard.usage.countsMissing', circles: [],
+    });
+  });
+  // A Re-engagement leaf: the none cell with seriesMissing.
+  langs.forEach((lang) => {
+    const c = cell(row, 'reengagement:180', t, lang);
+    assert.deepEqual(c.circles, [{ color: 'red', n: 0, name: 'dashboard.usage.reCircleNone' }]);
+    assert.equal(c.tooltip, `${seriesStepKey('reengagement', 180)}\ndashboard.usage.reCircleNone\ndashboard.usage.seriesMissing`);
+  });
+  ['welcome:5', 'sku', 'reengagement:180'].forEach((f) => {
+    langs.forEach((lang) => {
+      assert.equal(sortValue(row, f, lang), null, `${f} ${lang}`);
+      colors.forEach((color) => assert.equal(circleLink(row, f, color, lang), null, `${f} ${color} ${lang}`));
+    });
+  });
+  // Malformed leaves never throw: counts present but not three-key, or not an object.
+  const odd = usage({
+    series: { welcome: { steps: [{ days: 5, state: 'idle', counts: { green: 1, amber: 0 }, rows: [stepRow] }], legacy: [] }, postPurchase: { steps: [], legacy: [] } },
+    sku: { rows: [stepRow], leaf: { state: 'idle', counts: 'x' } },
+    reengagement: { steps: [{ days: 180, queue: 1, listId: 48, state: 'idle', counts: null }] },
+  });
+  const [oddRow] = shapeRows([{ brand: 'odd', usage: odd }]);
+  ['welcome:5', 'sku', 'reengagement:180'].forEach((f) => {
+    assert.doesNotThrow(() => cell(oddRow, f, t));
+    assert.equal(sortValue(oddRow, f), null, f);
+    colors.forEach((color) => assert.equal(circleLink(oddRow, f, color), null, `${f} ${color}`));
+  });
 });

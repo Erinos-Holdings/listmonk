@@ -615,12 +615,8 @@ function stepAt(u, family, days) {
 
 const stepRows = (st) => (st && Array.isArray(st.rows) ? st.rows.filter(isObj) : []);
 
-// A step row is green when the lib's stored facts say clean -- no error, a list, its automation
-// running (the stored `evergreen` state, mapped, never re-derived); amber otherwise.
 // The SKU column's stored rows (the lib's `usage.sku.rows`); [] when the doc does not carry them.
 const skuRows = (u) => (isObj(u && u.sku) && Array.isArray(u.sku.rows) ? u.sku.rows.filter(isObj) : []);
-
-const rowClean = (r) => !(typeof r.error === 'string' && r.error) && r.listId !== null && r.listId !== undefined && r.evergreen === 'running';
 
 // D2: the Brand Matrix's rows exactly -- the API rows narrowed by the launch filter over the rows'
 // own health documents, then flattened. The server has already applied the brand scope. `lists`
@@ -658,15 +654,6 @@ function reStepAt(u, days) {
     return undefined;
   }
   return re.steps.find((s) => isObj(s) && s.days === days) || null;
-}
-
-const RE_COLORS = Object.freeze(['green', 'amber', 'red']);
-
-// The stored circle of a step ({ color, n }, rendered verbatim -- D3, never through circlesOf), or
-// null when malformed.
-function reCircle(st) {
-  const c = st && isObj(st.circle) ? st.circle : null;
-  return c && RE_COLORS.includes(c.color) && countOrNull(c.n) !== null ? { color: c.color, n: c.n } : null;
 }
 
 // D3: a Re-engagement circle's accessible name -- green "{n} running", amber "needs attention", red
@@ -788,29 +775,13 @@ export function scoreTip(score, t = (k) => k) {
     .join(' · ');
 }
 
-// V2 D3: the stored per-state numbers of a stoplight -- { green, amber } from the welcome family's
-// stored `counts` (the No-purchase series Day 0 leaf, `welcome`) or the SKU column's (`sku`); null when
-// the doc does not carry them (a doc written before them). The fork classifies nothing.
-export function storedCounts(usage, field) {
-  if (!isObj(usage)) {
-    return null;
-  }
-  let green = null;
-  let amber = null;
-  if (field === 'welcome' || field === 'sku') {
-    const c = isObj(usage[field]) && isObj(usage[field].counts) ? usage[field].counts : {};
-    green = countOrNull(c.green);
-    amber = countOrNull(c.amber);
-  }
-  return green === null || amber === null ? null : { green, amber };
-}
-
 // Integrations DOC-ALIGNMENT-SPEC D9: the three-key bubble counts a leaf stores -- { green, amber,
 // grey } (running / paused / draft or scheduled automations; cancelled and finished not counted, an
 // invalid trigger row none -- integrations lib/brand-usage.ts BUBBLE_OF_STATUS, the ONE rule). The
 // stored leaf object: a series leaf's step (Day 0 included), a Re-engagement step, the SKU column's
-// `sku.leaf`. null when the object does not carry the three-key shape (a doc written before D9 --
-// the cell then renders through the pre-D9 path).
+// `sku.leaf`. null when the object does not carry the three-key shape (a malformed or very old
+// doc -- integrations USAGE-LEGACY-REMOVAL-SPEC D3: the cell renders its missing cell, sorts null
+// and links nothing).
 export function bubbleCounts(leafObj) {
   const c = isObj(leafObj) && isObj(leafObj.counts) ? leafObj.counts : null;
   if (!c) {
@@ -831,8 +802,7 @@ const BUBBLE_OF_STATUS = Object.freeze({
 const bubbleOf = (status) => (Object.prototype.hasOwnProperty.call(BUBBLE_OF_STATUS, status) ? BUBBLE_OF_STATUS[status] : null);
 
 // V2 D3/I3: the circles of one stoplight cell -- ONE circle per state, the stored count inside:
-// green (running), amber (paused; on a pre-D9 doc "configured but not running") and grey (draft or
-// scheduled -- D9, three-key counts only), each omitted at 0; a single red circle showing 0 when
+// green (running), amber (paused) and grey (draft or scheduled -- D9), each omitted at 0; a single red circle showing 0 when
 // all are 0. Returns [{ color, n }].
 export function circlesOf(counts) {
   if (!counts) {
@@ -903,7 +873,7 @@ function leafObjOf(u, field) {
   return null;
 }
 
-// D9: the leaf's three-key counts when the stored doc carries them, else null (pre-D9 path).
+// D9: the leaf's three-key counts when the stored doc carries them, else null (the missing cell).
 const leafCounts = (u, field) => bubbleCounts(leafObjOf(u, field));
 
 // Integrations USAGE-PREVIEW-LANG-SPEC D4 -- a leaf's stored per-language entry under the effective
@@ -948,23 +918,17 @@ function lastIdsOf(u) {
 }
 
 // circleLink (2026-10-30) is ONE circle's link: the click filters to what THAT circle counts, never
-// the whole cell. Welcome Day 0 -- its stored campaigns (`welcome.campaigns`), green the running
-// ones, amber the rest (the lib's welcome counts split exactly so) -> { id, evergreen: 'all' }.
-// Every other series leaf and SKU -- the stored rows' lists, green the clean rows (rowClean, the
-// lib's isClean), amber the others -> { list_id, evergreen: 'true' }; the rows store no campaign
-// ids, so a list is the finest filter, and an invalid row with no list is counted but cannot be
-// linked (an amber circle of only such rows does not link). Red (none) never links, nor a
-// ZMA-dimmed or `—` cell. (circleLinkAll is that All-languages body; circleLink below adds
-// USAGE-PREVIEW-LANG D4's language pick.) `forceShown`: the circle is shown under the selected
-// language, so the All-counts shown check is skipped (D4's red).
+// the whole cell. A ZMA-dimmed or `—` cell never links. (circleLinkAll is that All-languages body;
+// circleLink below adds USAGE-PREVIEW-LANG D4's language pick.) `forceShown`: the circle is shown
+// under the selected language, so the All-counts shown check is skipped (D4's red).
 function circleLinkAll(u, field, color, forceShown) {
   // Integrations DOC-ALIGNMENT-SPEC D9 (e): on a three-key doc each circle opens the automations of
   // its own colour -- grey links like amber. Day 0 and Re-engagement by their stored campaign ids
   // ({ id, evergreen: 'all' }); a row-backed leaf (series step, SKU) by the lists of its VALID rows
   // holding such an automation ({ list_id, evergreen: 'true' }). Red: a Re-engagement step opens
   // every campaign on its queue list (as before), a row-backed leaf the lists of its valid rows
-  // ({ list_id, evergreen: 'all' }, stage 4b W6), No-purchase Day 0 never. A pre-D9 doc takes the
-  // older rules below.
+  // ({ list_id, evergreen: 'all' }, stage 4b W6), No-purchase Day 0 never. Integrations
+  // USAGE-LEGACY-REMOVAL-SPEC D3: a leaf without three-key counts links nothing.
   const counts = leafCounts(u, field);
   if (counts) {
     const lo = leafObjOf(u, field);
@@ -1007,48 +971,7 @@ function circleLinkAll(u, field, color, forceShown) {
       .map((r) => r.listId).filter(posInt))].sort((a, b) => a - b);
     return lists.length ? { list_id: lists.map(String), evergreen: 'true' } : null;
   }
-  // USAGE-REENGAGEMENT-SPEC D6, 2026-10-31 polish: EVERY Re-engagement circle links to its campaigns.
-  // Green -- the running automations on the queue list; amber -- every automation there (none
-  // running, or a language uncovered); red -- every campaign on the queue list (no automation yet,
-  // so the asks sent as broadcasts show), { list_id, evergreen: 'all' }. A circle of another color
-  // than the stored one, or a step with no list, never links.
-  const re = reengagementLeafOf(field);
-  if (re !== null) {
-    const st = reStepAt(u, re.days);
-    const c = reCircle(st);
-    if (!c || c.color !== color || !posInt(st.listId)) {
-      return null;
-    }
-    const camps = Array.isArray(st.campaigns) ? st.campaigns.filter(isObj) : [];
-    const ids = camps.filter((x) => color !== 'green' || x.status === 'running').map((x) => x.id).filter(posInt);
-    if (color !== 'red' && ids.length) {
-      return { id: [...new Set(ids)].sort((a, b) => a - b).map(String), evergreen: 'all' };
-    }
-    return { list_id: [String(st.listId)], evergreen: color === 'red' ? 'all' : 'true' };
-  }
-  if (color !== 'green' && color !== 'amber') {
-    return null;
-  }
-  const green = color === 'green';
-  const leaf = seriesLeafOf(field);
-  if (leaf !== null && leaf.family === SERIES_WELCOME && leaf.days === 0) {
-    const camps = isObj(u.welcome) && Array.isArray(u.welcome.campaigns) ? u.welcome.campaigns.filter(isObj) : [];
-    const ids = camps.filter((c) => (c.status === 'running') === green).map((c) => c.id).filter(posInt);
-    // evergreen 'all': an id scope forces All on the Campaigns page anyway (routeEvergreen), the
-    // Last broadcast link's shape.
-    return ids.length ? { id: [...new Set(ids)].sort((a, b) => a - b).map(String), evergreen: 'all' } : null;
-  }
-  let rows = null;
-  if (leaf !== null) {
-    rows = seriesOf(u, leaf.family) ? stepRows(stepAt(u, leaf.family, leaf.days)) : null;
-  } else if (field === 'sku') {
-    rows = storedCounts(u, 'sku') ? skuRows(u) : null;
-  }
-  if (!rows) {
-    return null;
-  }
-  const ids = [...new Set(rows.filter((r) => rowClean(r) === green).map((r) => r.listId).filter(posInt))].sort((a, b) => a - b);
-  return ids.length ? { list_id: ids.map(String), evergreen: 'true' } : null;
+  return null;
 }
 
 // circleLink -- ONE circle's link (circleLinkAll's rules). Integrations USAGE-PREVIEW-LANG-SPEC D4:
@@ -1186,11 +1109,11 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
       text: MISSING, cls: '', tooltip: t('dashboard.usage.zmaHelp'), circles: [],
     };
   }
-  // USAGE-REENGAGEMENT-SPEC D6: a Re-engagement leaf -- the stored circle verbatim (each circle
-  // carries its own accessible `name`, D3); the tooltip is the step text, the circle's name, "{n}
-  // waiting" when `waiting` is a number, and "Not covered: FR, ES" when `uncovered` is non-empty. A
-  // doc without the step (an older doc) renders the "none" circle with the seriesMissing note —
-  // a journey cell is always a circle (ZMA_DIMMED's rule).
+  // USAGE-REENGAGEMENT-SPEC D6: a Re-engagement leaf (each circle carries its own accessible `name`,
+  // D3); the tooltip is the step text, the circle words, "{n} waiting" when `waiting` is a number,
+  // and "Not covered: FR, ES" when `uncovered` is non-empty. A doc without the step's three-key
+  // counts (an older or malformed doc -- integrations USAGE-LEGACY-REMOVAL-SPEC D3) renders the
+  // "none" circle with the seriesMissing note — a journey cell is always a circle (ZMA_DIMMED's rule).
   const re = reengagementLeafOf(field);
   if (re !== null) {
     const desc = t(seriesStepKey(SERIES_REENGAGEMENT, re.days));
@@ -1221,32 +1144,16 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
         circles: circlesOf(c3).map((ci) => ({ ...ci, name: ci.color === 'red' ? reCircleName('red', 0, t) : circleName(ci.color, ci.n, t) })),
       };
     }
-    const c = reCircle(st);
-    if (!c) {
-      const none = reCircleName(NONE_CIRCLE.color, NONE_CIRCLE.n, t);
-      return {
-        text: '', cls: '', tooltip: `${desc}\n${none}\n${t('dashboard.usage.seriesMissing')}`, circles: [{ ...NONE_CIRCLE, name: none }],
-      };
-    }
-    const name = reCircleName(c.color, c.n, t);
-    const waiting = countOrNull(st.waiting);
-    const uncovered = Array.isArray(st.uncovered) ? st.uncovered.filter((l) => typeof l === 'string' && l !== '') : [];
-    const lines = [desc, name];
-    if (waiting !== null) {
-      lines.push(t('dashboard.usage.reWaiting', { n: waiting }));
-    }
-    if (uncovered.length) {
-      lines.push(t('dashboard.usage.reUncovered', { langs: uncovered.map((l) => l.toUpperCase()).join(', ') }));
-    }
+    const none = reCircleName(NONE_CIRCLE.color, NONE_CIRCLE.n, t);
     return {
-      text: '', cls: '', tooltip: lines.join('\n'), circles: [{ color: c.color, n: c.n, name }],
+      text: '', cls: '', tooltip: `${desc}\n${none}\n${t('dashboard.usage.seriesMissing')}`, circles: [{ ...NONE_CIRCLE, name: none }],
     };
   }
   // LIFECYCLE-SERIES-SPEC S9: a series leaf -- its D5 description first, then the circle words and
-  // the rows. Welcome Day 0 is the welcome family's stored counts and campaigns (today's welcome
-  // state); every other leaf the circle(s) of its stored rows (green clean, amber idle/invalid), a
-  // red 0 when none. A doc without `series` (or without the welcome counts) renders the "none"
-  // circle with the missing note — a journey cell is always a circle (ZMA_DIMMED's rule).
+  // the detail (Welcome Day 0 its stored campaigns, every other leaf its stored rows). A doc without
+  // `series` renders the "none" circle with the seriesMissing note; a leaf without three-key counts
+  // (integrations USAGE-LEGACY-REMOVAL-SPEC D3) with the countsMissing note — a journey cell is
+  // always a circle (ZMA_DIMMED's rule).
   const leaf = seriesLeafOf(field);
   if (leaf !== null) {
     const desc = t(seriesStepKey(leaf.family, leaf.days));
@@ -1256,8 +1163,6 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
     if (!seriesOf(u, leaf.family)) {
       return noneCell('dashboard.usage.seriesMissing');
     }
-    let counts;
-    let detail;
     // Integrations DOC-ALIGNMENT-SPEC D9: a three-key doc renders the leaf's stored counts verbatim
     // (green running, amber paused, grey draft/scheduled, red 0 when nothing counted).
     const all3 = leafCounts(u, field);
@@ -1265,7 +1170,7 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
     const ll3 = all3 ? langLeaf(leafObjOf(u, field), lang) : null;
     const c3 = ll3 ? ll3.counts : all3;
     if (c3) {
-      detail = leaf.family === SERIES_WELCOME && leaf.days === 0
+      const detail = leaf.family === SERIES_WELCOME && leaf.days === 0
         ? welcomeTip(isObj(u.welcome) ? u.welcome : {}, t)
         : triggerTip({ rows: stepRows(stepAt(u, leaf.family, leaf.days)) }, t);
       return {
@@ -1277,21 +1182,7 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
         circles: circlesOf(c3),
       };
     }
-    if (leaf.family === SERIES_WELCOME && leaf.days === 0) {
-      counts = storedCounts(u, 'welcome');
-      if (!counts) {
-        return noneCell('dashboard.usage.countsMissing');
-      }
-      detail = welcomeTip(isObj(u.welcome) ? u.welcome : {}, t);
-    } else {
-      const at = stepRows(stepAt(u, leaf.family, leaf.days));
-      counts = { green: at.filter(rowClean).length, amber: at.filter((r) => !rowClean(r)).length };
-      detail = triggerTip({ rows: at }, t);
-    }
-    const words = circleWords(counts, t);
-    return {
-      text: '', cls: '', tooltip: [desc, words, detail].filter(Boolean).join('\n'), circles: circlesOf(counts),
-    };
+    return noneCell('dashboard.usage.countsMissing');
   }
   switch (field) {
     case 'score': {
@@ -1306,11 +1197,12 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
       };
     }
     case 'sku': {
-      // The stored counts (green running, amber idle/invalid), then each row. A brand with NO SKU
-      // journey shows '—', never a red 0 (user, 2026-10-30): the journey is optional -- it may or
-      // may not apply to a brand -- so its absence is not a campaign gap like the series leaves'.
-      // Integrations DOC-ALIGNMENT-SPEC D9: with SKU rows, a three-key doc renders `sku.leaf`'s
-      // counts (red 0 when none of their automations is counted); no rows stays '—'.
+      // A brand with NO SKU journey shows '—', never a red 0 (user, 2026-10-30): the journey is
+      // optional -- it may or may not apply to a brand -- so its absence is not a campaign gap like
+      // the series leaves'. Integrations DOC-ALIGNMENT-SPEC D9: with SKU rows, `sku.leaf`'s counts
+      // (red 0 when none of their automations is counted), then each row; no rows stays '—'. A doc
+      // without `sku.leaf`'s three-key counts reads '—' with the countsMissing note
+      // (integrations USAGE-LEGACY-REMOVAL-SPEC D3).
       const all3 = leafCounts(u, field);
       // USAGE-PREVIEW-LANG D4: under a language, the stored langCounts[L]; no SKU rows stays '—'.
       const ll3 = all3 ? langLeaf(leafObjOf(u, field), lang) : null;
@@ -1329,19 +1221,8 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
           text: MISSING, cls: '', tooltip: t('dashboard.usage.skuNone'), circles: [],
         };
       }
-      const counts = storedCounts(u, field);
-      if (!counts) {
-        return {
-          text: MISSING, cls: '', tooltip: t('dashboard.usage.countsMissing'), circles: [],
-        };
-      }
-      if (counts.green + counts.amber === 0) {
-        return {
-          text: MISSING, cls: '', tooltip: t('dashboard.usage.skuNone'), circles: [],
-        };
-      }
       return {
-        text: '', cls: '', tooltip: [circleWords(counts, t), triggerTip({ rows: skuRows(u) }, t)].filter(Boolean).join('\n'), circles: circlesOf(counts),
+        text: MISSING, cls: '', tooltip: t('dashboard.usage.countsMissing'), circles: [],
       };
     }
     case 'sunset':
@@ -1444,43 +1325,28 @@ export function sortValue(row, field, selLang = 'all') {
       return Object.prototype.hasOwnProperty.call(BADNESS, ll.state) ? BADNESS[ll.state] : null;
     }
   }
-  // USAGE-REENGAGEMENT-SPEC D6: a Re-engagement leaf by its stored state's rank (active 0, idle 1,
-  // none 2, as a series leaf sorts); '—' (no reengagement object, or an unrecognized state) null.
-  const re = reengagementLeafOf(field);
-  if (re !== null) {
-    const st = reStepAt(u, re.days);
-    const s = st ? st.state : undefined;
-    return Object.prototype.hasOwnProperty.call(BADNESS, s) ? BADNESS[s] : null;
-  }
-  // S9: a series leaf by badness -- Welcome Day 0 by the stored welcome state; every other leaf
-  // green 0, any amber 1, absent red 2; '—' (no series) null.
-  const leaf = seriesLeafOf(field);
-  if (leaf !== null) {
-    if (!seriesOf(u, leaf.family)) {
+  // USAGE-REENGAGEMENT-SPEC D6 / LIFECYCLE-SERIES-SPEC S9: a Re-engagement or series leaf by its
+  // stored state's rank (active 0, idle 1, none 2; integrations DOC-ALIGNMENT-SPEC D9); a leaf
+  // without three-key counts (no reengagement object or series, an older or malformed doc --
+  // integrations USAGE-LEGACY-REMOVAL-SPEC D3) or an unrecognized state null.
+  if (reengagementLeafOf(field) !== null || seriesLeafOf(field) !== null) {
+    if (!leafCounts(u, field)) {
       return null;
     }
-    // Integrations DOC-ALIGNMENT-SPEC D9: a three-key doc sorts by the leaf's stored state.
-    if (leafCounts(u, field)) {
-      const s3 = leafObjOf(u, field).state;
-      return Object.prototype.hasOwnProperty.call(BADNESS, s3) ? BADNESS[s3] : null;
-    }
-    if (leaf.family === SERIES_WELCOME && leaf.days === 0) {
-      const s = isObj(u.welcome) ? u.welcome.state : undefined;
-      return Object.prototype.hasOwnProperty.call(BADNESS, s) ? BADNESS[s] : null;
-    }
-    const at = stepRows(stepAt(u, leaf.family, leaf.days));
-    if (!at.length) {
-      return 2;
-    }
-    return at.every(rowClean) ? 0 : 1;
+    const s3 = leafObjOf(u, field).state;
+    return Object.prototype.hasOwnProperty.call(BADNESS, s3) ? BADNESS[s3] : null;
   }
   switch (field) {
     case 'score':
       return numOrNull(isObj(u.score) ? u.score.total : null);
     case 'sku': {
-      // By how many SKU journeys the brand has (desc = most first); '—' (no stored counts) null.
-      const c = storedCounts(u, field);
-      return c ? c.green + c.amber : null;
+      // By how many SKU journeys the brand has (desc = most first): integrations
+      // USAGE-LEGACY-REMOVAL-SPEC D2 -- the stored rows' count (0 included); null with no rows array
+      // or (D3) without `sku.leaf`'s three-key counts.
+      if (!leafCounts(u, field)) {
+        return null;
+      }
+      return Array.isArray(u.sku.rows) ? u.sku.rows.length : null;
     }
     case 'sunset':
     case 'attribution':
