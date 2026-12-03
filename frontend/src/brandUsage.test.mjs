@@ -1764,13 +1764,20 @@ test('USAGE-LEGACY-REMOVAL I3: sortValue(sku) is usage.sku.rows.length; 0 for []
 test('USAGE-LEGACY-REMOVAL I5: a leaf without three-key counts renders the missing cell, sorts null, links nothing', () => {
   const colors = ['green', 'amber', 'grey', 'red'];
   const langs = ['all', 'fr'];
-  const stepRow = { slug: 'x-no-purchase-55', listId: 55, evergreen: 'running', days: 5, campaigns: [{ id: 550, status: 'running' }] };
+  const bareRow = {
+    slug: 'x-no-purchase-55', listId: 55, evergreen: 'running', days: 5, campaigns: [{ id: 550, status: 'running' }],
+  };
   const u = usage({
     series: {
-      welcome: { steps: SERIES_DAYS.welcome.map((days) => ({ days, state: days === 5 ? 'active' : 'none', rows: days === 5 ? [stepRow] : [] })), legacy: [] },
+      welcome: { steps: SERIES_DAYS.welcome.map((days) => ({ days, state: days === 5 ? 'active' : 'none', rows: days === 5 ? [bareRow] : [] })), legacy: [] },
       postPurchase: { steps: SERIES_DAYS.postPurchase.map((days) => ({ days, state: 'none', rows: [] })), legacy: [] },
     },
-    sku: { rows: [{ ...stepRow, slug: 'x-sku-56', listId: 56, days: null }], leaf: { state: 'active' } },
+    sku: {
+      rows: [{
+        ...bareRow, slug: 'x-sku-56', listId: 56, days: null,
+      }],
+      leaf: { state: 'active' },
+    },
     reengagement: {
       steps: [180, 270, 360, 365].map((days, i) => ({
         days, queue: i + 1, listId: 48 + i, state: 'active', campaigns: [{ id: 480 + i, status: 'running', lang: null }], waiting: 3, byLang: { en: 3 }, uncovered: [],
@@ -1805,9 +1812,21 @@ test('USAGE-LEGACY-REMOVAL I5: a leaf without three-key counts renders the missi
   });
   // Malformed leaves never throw: counts present but not three-key, or not an object.
   const odd = usage({
-    series: { welcome: { steps: [{ days: 5, state: 'idle', counts: { green: 1, amber: 0 }, rows: [stepRow] }], legacy: [] }, postPurchase: { steps: [], legacy: [] } },
-    sku: { rows: [stepRow], leaf: { state: 'idle', counts: 'x' } },
-    reengagement: { steps: [{ days: 180, queue: 1, listId: 48, state: 'idle', counts: null }] },
+    series: {
+      welcome: {
+        steps: [{
+          days: 5, state: 'idle', counts: { green: 1, amber: 0 }, rows: [bareRow],
+        }],
+        legacy: [],
+      },
+      postPurchase: { steps: [], legacy: [] },
+    },
+    sku: { rows: [bareRow], leaf: { state: 'idle', counts: 'x' } },
+    reengagement: {
+      steps: [{
+        days: 180, queue: 1, listId: 48, state: 'idle', counts: null,
+      }],
+    },
   });
   const [oddRow] = shapeRows([{ brand: 'odd', usage: odd }]);
   ['welcome:5', 'sku', 'reengagement:180'].forEach((f) => {
