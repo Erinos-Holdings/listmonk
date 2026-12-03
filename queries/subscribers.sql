@@ -22,6 +22,13 @@ FROM subscribers s WHERE s.id = ANY($1);
 -- Get subscribers by emails.
 SELECT * FROM subscribers WHERE email=ANY($1);
 
+-- name: lookup-subscribers-by-email
+-- Fork (integrations RECONCILE-LOOKUP-SPEC D1) -- POST /api/subscribers/lookup. Exact,
+-- case-insensitive match on email only ($1 already trimmed + lowercased by the handler), served by
+-- the unique index idx_subs_email ON subscribers(LOWER(email)). Never a regex, LIKE or name match.
+-- Every status is returned. id, email (as stored) and attribs only.
+SELECT id, email, attribs FROM subscribers WHERE LOWER(email) = ANY($1::TEXT[]) ORDER BY id;
+
 -- name: get-subscriber-lists
 WITH sub AS (
     SELECT id FROM subscribers WHERE CASE WHEN $1 > 0 THEN id = $1 ELSE uuid = $2 END

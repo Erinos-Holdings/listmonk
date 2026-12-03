@@ -138,6 +138,9 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 
 		g.GET("/api/subscribers", pm(a.QuerySubscribers, "subscribers:get_all", "subscribers:get"))
 		g.GET("/api/subscribers/:id", pm(hasID(a.GetSubscriber), "subscribers:get_all", "subscribers:get"))
+		// Fork (integrations RECONCILE-LOOKUP-SPEC D1, subscribers_lookup.go): 1-500 exact emails in one
+		// indexed read. subscribers:get_all ONLY -- never widen it to the list-scoped subscribers:get.
+		g.POST("/api/subscribers/lookup", pm(a.LookupSubscribers, "subscribers:get_all"))
 		g.GET("/api/subscribers/:id/activity", pm(hasID(a.GetSubscriberActivity), "subscribers:get_all", "subscribers:get"))
 		g.GET("/api/subscribers/:id/export", pm(hasID(a.ExportSubscriberData), "subscribers:get_all", "subscribers:get"))
 		g.GET("/api/subscribers/:id/bounces", pm(hasID(a.GetSubscriberBounces), "bounces:get"))
