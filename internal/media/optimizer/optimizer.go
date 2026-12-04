@@ -25,12 +25,13 @@ const (
 	JPEGQuality   = 80
 
 	// MaxAnimatedGIFBytes is the newsletter weight budget for an animation,
-	// agreed with marketing 2026-09-09. Animations are hotlinked, so this is
+	// agreed with marketing (500 KB on 2026-09-09, raised to 1.5 MB on
+	// 2026-12-04). Animations are hotlinked, so this is
 	// a recipient load-time budget, not a deliverability one. It is enforced
 	// by refusing the upload rather than by downsizing: re-encoding through
 	// Go's GIF encoder inflates ~1.9x on identical pixels, so any automatic
 	// repair here is worse than re-exporting the asset properly.
-	MaxAnimatedGIFBytes = 500 * 1024
+	MaxAnimatedGIFBytes = 1536 * 1024
 
 	// MaxImagePixels caps the decoded size of an upload. Pixels decode to
 	// ~4 bytes each, so 50 MP ≈ 200 MB — survivable once, but anything

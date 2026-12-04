@@ -111,8 +111,8 @@ func (a *App) UploadMedia(c echo.Context) error {
 		opt, err := optimizer.Optimize(raw, ext)
 		if errors.Is(err, optimizer.ErrAnimatedGIFTooLarge) {
 			return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("media.animatedGIFTooLarge",
-				"size", fmt.Sprintf("%d KB", len(raw)/1024),
-				"limit", fmt.Sprintf("%d KB", optimizer.MaxAnimatedGIFBytes/1024)))
+				"size", humanBytes(len(raw)),
+				"limit", humanBytes(optimizer.MaxAnimatedGIFBytes)))
 		}
 		if err != nil {
 			a.log.Printf("error optimizing image: %v", err)
@@ -388,4 +388,14 @@ func makeThumbnail(raw []byte, ext string) (*bytes.Reader, error) {
 		return nil, err
 	}
 	return bytes.NewReader(out.Bytes()), nil
+}
+
+// humanBytes renders a byte count for an upload message: whole KB under
+// 1 MB, otherwise MB to two decimals (trailing zeros trimmed).
+func humanBytes(n int) string {
+	if n < 1024*1024 {
+		return fmt.Sprintf("%d KB", n/1024)
+	}
+	s := strings.TrimRight(fmt.Sprintf("%.2f", float64(n)/(1024*1024)), "0")
+	return strings.TrimSuffix(s, ".") + " MB"
 }
