@@ -36,7 +36,7 @@ import Vue from 'vue';
 import { mapState } from 'vuex';
 import { rereadDelay, syncLines, syncStamps } from '../healthSync.mjs'; // eslint-disable-line import/extensions
 import {
-  advancedAll, canRefresh, createRefresh, isActive,
+  advanced, advancedAll, canRefresh, createRefresh, isActive,
 } from '../healthRefresh.mjs'; // eslint-disable-line import/extensions
 
 // mdi heart-pulse (Apache-2.0), in the 1000-unit box frontend/fontello/config.json stores it in.
@@ -117,12 +117,19 @@ export default Vue.extend({
     },
 
     // One setTimeout chain: REREAD_DELAY_MS after each top of the hour, re-read both stamps
-    // quietly (stage 4 F1: no loading flag, no toast).
+    // quietly (stage 4 F1: no loading flag, no toast). When the hourly run moved a stamp, the open
+    // page reloads as the navbar's Refresh would, so the new numbers show without a click; an hour
+    // whose run has not landed yet reloads nothing.
     schedule() {
       this.timer = setTimeout(() => {
         this.timer = null;
         this.now = Date.now();
-        this.readStamps();
+        const before = syncStamps(this.brandHealth, this.conversionsMeta);
+        this.readStamps().then((after) => {
+          if (this.jobs.some((j) => advanced(before[j], { computedAt: after[j] }))) {
+            this.$root.$emit('page.refresh');
+          }
+        }).catch(() => {});
         this.schedule();
       }, rereadDelay(Date.now()));
     },
@@ -157,6 +164,11 @@ export default Vue.extend({
       isDone: (baseline, stamps) => advancedAll(baseline, stamps, this.jobs),
       onState: (state) => {
         this.refreshState = state;
+        // A finished sync reloads the open page, exactly as the navbar's Refresh does: the new
+        // numbers show without a second click (the hourly re-read does the same, in schedule()).
+        if (state === 'done') {
+          this.$root.$emit('page.refresh');
+        }
       },
     });
     this.loadConversionsMeta();

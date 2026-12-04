@@ -853,7 +853,7 @@
     "dashboard.ses.title": "Amazon SES",
     "health.sync.last": "Last brand health sync: {time}",
     "health.sync.next": "Next brand health sync: {time}",
-    "health.sync.tip": "Brand health and conversions run at the top of every hour; the glyph runs both now. The Refresh button only re-reads the stored results.",
+    "health.sync.tip": "Brand health and conversions run at the top of every hour; the glyph runs both now. Either way the page reloads when they finish. The Refresh button only re-reads the stored results.",
     "health.sync.jobs": "Brand health: {health} · Conversions: {conversions}",
     "health.sync.jobHealth": "Brand health: {health}",
     "dashboard.sends": "Sends",
