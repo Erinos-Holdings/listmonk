@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HEALTH_SYNC_MINUTE, MISSING, REREAD_DELAY_MS, conversionsAsOf, newestComputedAt, nextSyncAt, olderStamp, rereadDelay,
-  syncLines, syncStamps, syncText,
+  HEALTH_SYNC_MINUTE, MISSING, REREAD_DELAY_MS, SYNC_FED_ROUTES, conversionsAsOf, newestComputedAt, nextSyncAt, olderStamp,
+  reloadsOnSync, rereadDelay, syncLines, syncStamps, syncText,
 } from './healthSync.mjs'; // eslint-disable-line import/extensions
 import { formatMountainClock, formatMountainShortDate, mountainDay } from './mountainTime.mjs'; // eslint-disable-line import/extensions
 
@@ -94,6 +94,13 @@ test('SYNC-ALL I4: Last = the OLDER of the two stamps; "—" when either is miss
   assert.equal(olderStamp({ brandHealth: '2026-11-06T21:00:19Z', conversions: '2026-11-06T21:01:05Z' }), '2026-11-06T21:00:19Z');
   assert.equal(olderStamp({ brandHealth: '2026-11-06T21:00:19Z', conversions: null }), null);
   assert.equal(olderStamp({ brandHealth: '2026-11-06T21:00:19Z', conversions: null }, ['brandHealth']), '2026-11-06T21:00:19Z');
+});
+
+test('a finished sync reloads only the pages that show its results, never a page with a row selection', () => {
+  ['dashboard', 'brands', 'brand', 'campaignAnalytics'].forEach((r) => assert.equal(reloadsOnSync(r), true, r));
+  ['subscribers', 'subscribers_list', 'lists', 'bounces', 'users', 'campaigns', 'campaign', 'media', 'templates', 'settings', '', undefined, null]
+    .forEach((r) => assert.equal(reloadsOnSync(r), false, String(r)));
+  assert.ok(Object.isFrozen(SYNC_FED_ROUTES));
 });
 
 test('mountainTime helpers: clock, short date and day in America/Denver, DST-correct', () => {

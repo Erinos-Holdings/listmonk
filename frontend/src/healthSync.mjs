@@ -15,6 +15,16 @@ export const HEALTH_SYNC_MINUTE = 0;
 // line follows the hourly run without a reload (a run takes ~22 s).
 export const REREAD_DELAY_MS = 90 * 1000;
 
+// The routes whose pages show what the sync computes (the dashboard and its SES pane, Brands'
+// Usage and Matrix, the Campaign Matrix). A finished sync reloads the open page only on these:
+// reloading any other list page would show nothing new and would clear a row selection the user
+// is in the middle of (Subscribers, Lists, Bounces, Users, Campaigns).
+export const SYNC_FED_ROUTES = Object.freeze(['dashboard', 'brands', 'brand', 'campaignAnalytics']);
+
+export function reloadsOnSync(routeName) {
+  return typeof routeName === 'string' && SYNC_FED_ROUTES.includes(routeName);
+}
+
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 

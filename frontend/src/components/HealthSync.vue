@@ -34,7 +34,9 @@
 <script>
 import Vue from 'vue';
 import { mapState } from 'vuex';
-import { rereadDelay, syncLines, syncStamps } from '../healthSync.mjs'; // eslint-disable-line import/extensions
+import {
+  reloadsOnSync, rereadDelay, syncLines, syncStamps,
+} from '../healthSync.mjs'; // eslint-disable-line import/extensions
 import {
   advanced, advancedAll, canRefresh, createRefresh, isActive,
 } from '../healthRefresh.mjs'; // eslint-disable-line import/extensions
@@ -110,6 +112,15 @@ export default Vue.extend({
       }).catch(() => this.conversionsMeta);
     },
 
+    // A finished sync reloads the open page as the navbar's Refresh does -- only on a page that
+    // shows the sync's results (healthSync.mjs::reloadsOnSync); elsewhere it would show nothing new
+    // and clear a row selection.
+    reloadPage() {
+      if (reloadsOnSync(this.$route && this.$route.name)) {
+        this.$root.$emit('page.refresh');
+      }
+    },
+
     // Both stamps, read quietly: { brandHealth, conversions }.
     readStamps() {
       return Promise.all([this.$store.dispatch('loadBrandHealthQuiet'), this.loadConversionsMeta()])
@@ -127,7 +138,7 @@ export default Vue.extend({
         const before = syncStamps(this.brandHealth, this.conversionsMeta);
         this.readStamps().then((after) => {
           if (this.jobs.some((j) => advanced(before[j], { computedAt: after[j] }))) {
-            this.$root.$emit('page.refresh');
+            this.reloadPage();
           }
         }).catch(() => {});
         this.schedule();
@@ -167,7 +178,7 @@ export default Vue.extend({
         // A finished sync reloads the open page, exactly as the navbar's Refresh does: the new
         // numbers show without a second click (the hourly re-read does the same, in schedule()).
         if (state === 'done') {
-          this.$root.$emit('page.refresh');
+          this.reloadPage();
         }
       },
     });
