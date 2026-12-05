@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
-  ANALYSIS_PREFIX, DOC_PAGES, EXTERNAL_DOCS, docHref, docPage,
+  ANALYSIS_HUB, ANALYSIS_PAGES, ANALYSIS_PREFIX, DOC_PAGES, EXTERNAL_DOCS, analysisGroups, analysisPage, docHref, docPage,
+  isDocSlug,
 } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
@@ -44,21 +45,40 @@ test('every analysis page is linked from the _Analysis hub, and every hub link h
   const linked = [...hub.matchAll(/href="\/admin\/docs\/(analysis-[a-z0-9-]+)"/g)].map((m) => m[1]);
   assert.ok(files.length > 0);
   assert.deepEqual([...new Set(linked)].sort(), files);
+  // User 2026-12-04: the contents column lists the same analyses, in the hub's order, by brand.
+  assert.deepEqual(ANALYSIS_PAGES.map((p) => p.slug), [...new Set(linked)], 'ANALYSIS_PAGES matches the hub, in its order');
+  ANALYSIS_PAGES.forEach((p) => {
+    assert.ok(p.brand && p.title, p.slug);
+    assert.ok(isDocSlug(p.slug) && analysisPage(p.slug) === p && docPage(p.slug) === null);
+    assert.match(hub, new RegExp(`<h3>${p.brand}</h3>`), `${p.brand} is a brand heading on the hub`);
+  });
+  assert.equal(docPage(ANALYSIS_HUB).label, 'docs.analysis');
+  assert.equal(isDocSlug('nope'), false);
+  assert.deepEqual(analysisGroups().map((g) => [g.brand, g.pages.length]), [['JoyBelle', 1]]);
+  const page = read('./views/DocPage.vue');
+  assert.match(page, /v-if="d\.slug === analysisHub && inAnalysis" class="doc-toc-sub"/, 'open only in the analysis section');
   files.forEach((f) => {
     assert.match(f, /^[a-z0-9-]+$/, 'cmd/handlers.go reDocPage');
     assert.match(read(`../public/docs/${f}.html`), /href="\/admin\/docs\/analysis"/, `${f} links back to the hub`);
   });
 });
 
-test('the navigation group lists the roster then the manual, and never routes through the first-child click', () => {
+// User 2026-12-04: the pages are no longer listed in the left navigation (names wrap, the list
+// grows) -- one Documentation item opens the library, whose contents column lists them.
+test('the navigation carries one Documentation item; the library page lists the roster then the manual', () => {
   const nav = read('./components/Navigation.vue');
   const at = nav.indexOf('data-cy="docs"');
   assert.ok(at > 0);
-  const group = nav.slice(nav.lastIndexOf('<b-menu-item', at), nav.indexOf('<!-- docs -->', at));
-  assert.match(group, /v-if="!analyticsOnly"/, 'hidden from an analytics-only user');
-  assert.match(group, /@update:active="\(state\) => \$emit\('toggleGroup', 'docs', state\)"/);
-  assert.doesNotMatch(group, /toggleGroup\('docs'/, 'not the method that clicks the first child');
-  assert.ok(group.indexOf('v-for="d in docPages"') < group.indexOf('data-cy="docs-listmonk"'), 'the manual is last');
+  const item = nav.slice(nav.lastIndexOf('<b-menu-item', at), nav.indexOf('<!-- docs -->', at));
+  assert.match(item, /v-if="!analyticsOnly"/, 'hidden from an analytics-only user');
+  assert.match(item, /to="\/documentation" tag="router-link" :active="!!activeItem\.doc"/);
+  assert.match(item, /\/>$/, 'a single item, no children');
+  assert.doesNotMatch(nav, /docPages|docsLibrary|docs-listmonk/, 'no page is listed in the navigation');
+  const page = read('./views/DocPage.vue');
+  const toc = page.slice(page.indexOf('class="doc-toc"'), page.indexOf('</nav>'));
+  assert.ok(toc.indexOf('v-for="d in docPages"') > 0);
+  assert.ok(toc.indexOf('v-for="d in docPages"') < toc.indexOf('data-cy="docs-listmonk"'), 'the manual is last');
+  assert.match(toc, /'is-current': page && page\.slug === d\.slug/, 'the selected page is marked');
 });
 
 test('doc links are placed sparingly, each a page on the roster', () => {
@@ -86,16 +106,18 @@ test('doc links are placed sparingly, each a page on the roster', () => {
 });
 
 // User 2026-11-30: a roster page opened from the left navigation shows inside the app.
-test('the navigation opens a roster page in the app (route doc), the manual in a new tab', () => {
-  const nav = read('./components/Navigation.vue');
-  const at = nav.indexOf('v-for="d in docPages"');
-  const item = nav.slice(at, nav.indexOf('/>', at));
-  assert.match(item, /tag="router-link" :to="\{ name: 'doc', params: \{ slug: d\.slug \} \}"/);
+test('the contents column opens a roster page in the app (route doc), the manual in a new tab', () => {
+  const page = read('./views/DocPage.vue');
+  const at = page.indexOf('v-for="d in docPages"');
+  const item = page.slice(at, page.indexOf('</router-link>', at));
+  assert.match(item, /<router-link :to="\{ name: 'doc', params: \{ slug: d\.slug \} \}"/);
   assert.doesNotMatch(item, /target="_blank"/);
-  const manual = nav.slice(nav.indexOf('data-cy="docs-listmonk"') - 200, nav.indexOf('data-cy="docs-listmonk"'));
+  const manual = page.slice(page.indexOf('doc-toc-external'), page.indexOf('data-cy="docs-listmonk"'));
   assert.match(manual, /target="_blank"/);
   const router = read('./router/index.js');
-  assert.match(router, /path: '\/documentation\/:slug',\s*name: 'doc',\s*meta: \{ title: 'docs\.title', group: 'docs' \}/);
+  assert.match(router, /path: '\/documentation\/:slug',\s*name: 'doc',\s*meta: \{ title: 'docs\.title' \}/);
+  // The navigation's item lands on the first roster page; the redirect has no name of its own.
+  assert.match(router, /path: '\/documentation',\s*redirect: \{ name: 'doc', params: \{ slug: DOC_PAGES\[0\]\.slug \} \}/);
   assert.doesNotMatch(router, /path: '\/docs\//, '/admin/docs/:page is the server route for the bare page');
   // A <doc-link> elsewhere still opens the bare page in a new tab.
   assert.match(read('./components/DocLink.vue'), /target="_blank"/);

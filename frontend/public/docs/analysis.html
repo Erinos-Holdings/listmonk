@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<!-- _Analysis: the hub of decision analyses, one table of contents grouped by brand (brands A-Z, newest analysis first within a brand). Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Each analysis is its own page, frontend/public/docs/analysis-<brand>-<topic>.html, listed ONLY here (not in the navigation); docsLibrary.test.mjs fails when an analysis-*.html file is not linked from this page or a link here has no file. Add one by writing its page and adding its row under its brand, then releasing the fork. -->
+<!-- _Analysis: the hub of decision analyses, one table of contents grouped by brand (brands A-Z, newest analysis first within a brand). The first page of the documentation library (the left navigation's Documentation item opens it; the library's contents column, views/DocPage.vue, lists every page), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Each analysis is its own page, frontend/public/docs/analysis-<brand>-<topic>.html, listed here and, under _Analysis, in the library's contents column (docsLibrary.mjs ANALYSIS_PAGES, the same order); docsLibrary.test.mjs fails when an analysis-*.html file is not linked from this page or a link here has no file. Add one by writing its page, adding its row under its brand here and its ANALYSIS_PAGES entry, then releasing the fork. -->
 <title>_Analysis</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>

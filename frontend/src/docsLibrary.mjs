@@ -1,9 +1,11 @@
 // Fork (the documentation library; user 2026-11-29). The ONE roster of the internal documentation
 // pages (frontend/public/docs/<slug>.html, served to a logged-in user by /admin/docs/:page --
-// cmd/handlers.go AdminDoc), in the order the left navigation's Documentation group shows them:
-// alphabetical by English label (user 2026-12-01; docsLibrary.test.mjs asserts it). The group, the
-// Usage guide's links and every <doc-link> read this list, so a page is named once. `label` is an
-// i18n key. The last navigation entry, the upstream manual, is EXTERNAL_DOCS -- always last.
+// cmd/handlers.go AdminDoc), in the order the library's contents column (views/DocPage.vue) shows
+// them: alphabetical by English label (user 2026-12-01; docsLibrary.test.mjs asserts it). The
+// column, the Usage guide's links and every <doc-link> read this list, so a page is named once.
+// `label` is an i18n key. The column's last entry, the upstream manual, is EXTERNAL_DOCS. The left
+// navigation carries one Documentation item and lists no page (user 2026-12-04); it opens the
+// first entry here.
 
 //
 // The `analysis` page is the hub of decision analyses (user 2026-12-01): each analysis is its own
@@ -25,9 +27,37 @@ export const DOC_PAGES = Object.freeze([
 
 export const ANALYSIS_PREFIX = 'analysis-';
 
+// The analyses (user 2026-12-04): the contents column lists them under _Analysis, grouped by brand,
+// while the hub or one of them is open, and each has its own address (/documentation/<slug>), so
+// Back, reload and a shared link land on it. Same order as the hub: brands A-Z, newest first
+// within a brand. `title` is the short name the column shows (the pages are English-only, so it is
+// plain text, not an i18n key). docsLibrary.test.mjs keeps this list, the files and the hub in step.
+export const ANALYSIS_PAGES = Object.freeze([
+  Object.freeze({ slug: 'analysis-joybelle-glue-replenish', brand: 'JoyBelle', title: 'Glue reminder timing' }),
+]);
+
+export const ANALYSIS_HUB = 'analysis';
+
 export const EXTERNAL_DOCS = Object.freeze({ href: 'https://listmonk.app/docs', label: 'docs.listmonkDocs' });
 
 export const docHref = (slug) => `/admin/docs/${slug}`;
 
 // The roster entry for a slug, or null (a <doc-link> for an unknown page renders nothing).
 export const docPage = (slug) => DOC_PAGES.find((d) => d.slug === slug) || null;
+
+// The analysis for a slug, or null.
+export const analysisPage = (slug) => ANALYSIS_PAGES.find((d) => d.slug === slug) || null;
+
+// Whether the library can show a slug at its own address: a roster page or an analysis.
+export const isDocSlug = (slug) => !!(docPage(slug) || analysisPage(slug));
+
+// The contents column's analyses, grouped by brand in roster order: [{ brand, pages }].
+export const analysisGroups = () => ANALYSIS_PAGES.reduce((out, p) => {
+  const last = out[out.length - 1];
+  if (last && last.brand === p.brand) {
+    last.pages.push(p);
+  } else {
+    out.push({ brand: p.brand, pages: [p] });
+  }
+  return out;
+}, []);

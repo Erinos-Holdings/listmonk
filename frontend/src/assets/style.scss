@@ -77,9 +77,12 @@ $navbar-height: 4.5rem;
 $filter-caption-height: 2.5rem;
 
 $sidebar-box-shadow: none;
-// Page model 2 (the user 2026-12-02): as wide as the longest top-level item ("Documentation") plus
-// the same margin on its right as the icons have on their left (25px each side, at the 13.5px base).
-$sidebar-width: 12.8rem;
+// The user 2026-12-04: the menu's text is $control-font, like the rest of the site, and the sidebar
+// is as wide as its widest entry -- the nested "All subscribers" -- with the same 25px on its right
+// as the top-level icons have on their left: nested indent 18px + 25px + icon 1rem + 8px + the
+// label (79px in Inter at $control-font) + 25px = 169px, plus 2px of rendering slack. A longer
+// label added to the menu needs this re-derived.
+$sidebar-width: 12.25rem;
 $menu-item-active-background-color: $white-bis;
 $menu-item-active-color: $primary;
 
@@ -549,8 +552,15 @@ $trigger-label-indent: calc(2rem - 1px);
   .sidebar-content {
     background: transparent;
   }
+  // The user 2026-12-04: the same text size as the page controls (Bulma's menu is 1rem).
+  .menu {
+    font-size: $control-font;
+  }
   .menu-list {
-    .router-link-exact-active {
+    // Documentation's item links to /documentation, which always lands on a page beneath it, so
+    // it is never the exact route: it takes the same bar while any documentation page is open.
+    .router-link-exact-active,
+    .router-link-active[href$="/documentation"] {
       border-right: 5px solid $primary;
       outline: 0 none;
     }
@@ -574,6 +584,128 @@ $trigger-label-indent: calc(2rem - 1px);
     .icon {
       margin-right: 8px;
     }
+  }
+}
+
+/* Documentation library (views/DocPage.vue; the user 2026-12-04) -- the contents column beside the
+   framed page. Its colours are the documentation pages' own (frontend/public/docs/*.html :root,
+   light and dark), so the selected entry -- the page's paper colour, its accent on a left bar,
+   and no divider on its right -- reads as one piece with the page it opens. */
+.doc-page {
+  --doc-bg: #f7f6f2;
+  --doc-surface: #ffffff;
+  --doc-ink-2: #4a5553;
+  --doc-ink-3: #7a8683;
+  --doc-line: #dcdfd9;
+  --doc-accent: #0e6b66;
+
+  @media (prefers-color-scheme: dark) {
+    --doc-bg: #151a19;
+    --doc-surface: #1e2524;
+    --doc-ink-2: #b8c2bf;
+    --doc-ink-3: #86928f;
+    --doc-line: #2f3937;
+    --doc-accent: #5fc3bc;
+  }
+}
+
+.doc-toc {
+  flex: 0 0 17rem;
+  overflow-y: auto;
+  // 48px: the title sits level with the page's own eyebrow line.
+  padding: 48px 0 2rem;
+  background: var(--doc-surface);
+  border-right: 1px solid var(--doc-line);
+
+  .doc-toc-title {
+    padding: 0 1.25rem 0.75rem 1.5rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--doc-ink-3);
+  }
+
+  a {
+    display: block;
+    // The right margin pulls the entry over the column's divider; only the current one paints it.
+    margin-right: -1px;
+    padding: 0.5rem 1.25rem 0.5rem calc(1.5rem - 3px);
+    border-left: 3px solid transparent;
+    line-height: 1.3;
+    color: var(--doc-ink-2);
+
+    &:hover {
+      color: var(--doc-accent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--doc-accent);
+      outline-offset: -2px;
+    }
+
+    // The hub while one of its analyses is open: the section, not the page.
+    &.is-section {
+      color: var(--doc-accent);
+      font-weight: 600;
+    }
+
+    &.is-current {
+      position: relative;
+      background: var(--doc-bg);
+      border-left-color: var(--doc-accent);
+      box-shadow: 0 1px 0 var(--doc-line), 0 -1px 0 var(--doc-line);
+      color: var(--doc-accent);
+      font-weight: 600;
+    }
+  }
+
+  // The analyses under their hub: a brand caption, then its analyses a step in and a size down.
+  .doc-toc-sub {
+    padding-bottom: 0.25rem;
+
+    .doc-toc-brand {
+      padding: 0.4rem 1.25rem 0.1rem 2.5rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--doc-ink-3);
+    }
+
+    a {
+      padding: 0.35rem 1.25rem 0.35rem calc(2.5rem - 3px);
+      font-size: 0.9286rem; // 13px
+    }
+  }
+
+  .doc-toc-external {
+    margin: 0.75rem 1.25rem 0 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--doc-line);
+
+    a {
+      margin-right: 0;
+      padding-left: 0;
+      padding-right: 0;
+      border-left: 0;
+      color: var(--doc-ink-3);
+    }
+  }
+}
+
+// Narrow windows: the contents sit above the page instead of beside it.
+@media screen and (max-width: 1100px) {
+  .doc-page {
+    flex-direction: column;
+  }
+
+  .doc-toc {
+    flex: 0 0 auto;
+    max-height: 40vh;
+    padding-top: 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--doc-line);
   }
 }
 

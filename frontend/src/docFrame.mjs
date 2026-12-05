@@ -3,16 +3,15 @@
 //   href    -- the anchor's resolved absolute URL (a.href)
 //   origin  -- the app's origin (window.location.origin)
 //   raw     -- the anchor's attribute as written (a.getAttribute('href'))
-//   current -- the roster slug the app's route shows (DocPage's page). A link to that same page
-//              loads in the frame: the frame may be showing a page off the roster (an analysis
-//              opened from the _Analysis hub, user 2026-12-01), and a router push to the route
-//              already shown does nothing.
+//   current -- the slug the app's route shows (DocPage's page). A link to that same page loads in
+//              the frame: a router push to the route already shown does nothing.
 // Returns one of:
-//   { kind: 'route', to }   -- push `to` on the app's router: another roster page, or an admin screen
+//   { kind: 'route', to }   -- push `to` on the app's router: another roster page or an analysis
+//                              (each has its own address since 2026-12-04), or an admin screen
 //                              (a screen must never load the whole app inside the frame)
 //   { kind: 'frame' }       -- leave it to the frame (an in-page #anchor, a static asset)
 //   { kind: 'external', href } -- open in a new tab (another site, mailto:, ...)
-import { docPage } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
+import { isDocSlug } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 const ADMIN = '/admin';
 
@@ -33,7 +32,7 @@ export function docLinkAction(href, origin, raw, current) {
   const p = u.pathname;
   const m = p.match(/^\/admin\/docs\/([a-z0-9-]+)\/?$/);
   if (m) {
-    return docPage(m[1]) && m[1] !== current
+    return isDocSlug(m[1]) && m[1] !== current
       ? { kind: 'route', to: { name: 'doc', params: { slug: m[1] } } }
       : { kind: 'frame' };
   }
