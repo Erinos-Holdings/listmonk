@@ -25,15 +25,15 @@ html,body{margin:0}
 /* A change to a rule recorded on this page, in red so a reader finds it. */
 .pushback{color:var(--push);font-weight:600}
 .pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -52,7 +52,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .note{font-size:.88rem;color:var(--ink-3)}
 ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
 ol.flow li b{display:block}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
 ul.plain{padding-left:18px}
@@ -79,7 +79,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </header>
 <p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (why every link must be the reader's own shop link) · <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (the copy direction the journey drafts follow).</p>
 
-<h2>How Inspect works</h2>
+<h2 id="how-inspect-works">How Inspect works</h2>
 <p>Inspect runs 81 questions on every campaign before it can start: 66 fixed checks and 15 AI questions. Use this as the reference for writers, translators and any AI that drafts our emails. Write to it and the inspection comes back clean.</p>
 <ul class="plain">
   <li><b>Fixed checks (66)</b> are rules the software applies the same way every time: a missing preheader, a broken link, a footer that isn&#x27;t the official one. The same email always gets the same answer.</li>
@@ -95,7 +95,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </table></div>
 <p>An Accept risk is recorded against that exact finding. If the copy changes, the finding is asked again at the next Inspect.</p>
 
-<h2>The house rules at a glance</h2>
+<h2 id="the-house-rules-at-a-glance">The house rules at a glance</h2>
 <p>These are the standards a writer or translator can control. Everything else in Inspect is technical and handled by the builder.</p>
 <div class="tablewrap"><table>
   <tr><th>Area</th><th>The rule Inspect applies</th><th>Where the number comes from</th></tr>
@@ -118,7 +118,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Spam score</td><td>Below 3.0 on SpamAssassin; 5.0 or more blocks</td><td>Common industry threshold</td></tr>
 </table></div>
 
-<h2>The 66 fixed checks</h2>
+<h2 id="the-66-fixed-checks">The 66 fixed checks</h2>
 <p>The fixed checks fall into eight groups. Groups 1, 2, 3 and 5 are the writer&#x27;s and translator&#x27;s to get right; the rest is campaign setup and the builder&#x27;s job.</p>
 <ol class="plain">
   <li><b>Copy and personalization</b> — writer<ul class="plain">
@@ -173,7 +173,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </ul></li>
 </ol>
 
-<h2>The 15 AI questions</h2>
+<h2 id="the-15-ai-questions">The 15 AI questions</h2>
 <p>The AI reads the subject, preheader, body text, every image and every link, and answers 15 questions in three passes. The weight of each question is fixed in advance, never chosen by the AI. <b>Must decide</b> means the finding must be fixed or accepted before the send; <b>Advisory</b> never stops it; a <b>Suggestion</b> is acknowledged on its own row.</p>
 <div class="tablewrap"><table>
   <tr><th>Group</th><th>Question</th><th>Weight</th></tr>
@@ -196,7 +196,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p class="note">Six questions on the Nov 24 list are no longer asked of the AI: the accidental re-send and the repeated preheader are fixed checks now, and the single-product photo question was replaced by the fixed warning on an image with no link. Three more were retired on Nov 30, 2026: whether dates, prices and percentages agree wherever an offer appears; whether a health, guarantee, sweepstakes or before-and-after claim should be flagged for a person; and a separate check for a stray line in another language, which the body-language question already covers. The first two never caught a real mistake on record; whether a deadline is already past is still checked, and an English greeting fallback in a non-English email is now a fixed check.</p>
 <p>Names are never &quot;another language&quot;: brand, product and people&#x27;s names, and words a native reader uses untranslated (&quot;email&quot;, &quot;online&quot;), always pass. An image&#x27;s file name is never evidence of its language.</p>
 
-<h2>How the AI questions can go wrong</h2>
+<h2 id="how-the-ai-questions-can-go-wrong">How the AI questions can go wrong</h2>
 <p>An AI finding is a well-informed second opinion, not a fact. Read it the way you&#x27;d read a sharp new colleague&#x27;s note: usually right, sometimes confidently wrong.</p>
 <ul class="plain">
   <li><b>It leans toward finding something.</b> Each question asks for &quot;pass&quot; or &quot;a problem&quot;. A model given that choice tends to produce a problem, and it can invent a believable reason for one.</li>
@@ -207,7 +207,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </ul>
 <p><b>What we&#x27;ve done about it.</b> Anything that is arithmetic or a fact has moved out of the AI and into fixed code: the AI only <i>quotes</i> each deadline, and the software decides whether it is past. The re-send and repeated-preheader questions became fixed checks. Every AI call now carries one review stance: report what a careful reader would get wrong, and say so when unsure. When an AI finding still looks wrong, Accept risk with a one-line reason. Those reasons are how we find and fix the questions that misfire.</p>
 
-<h2>Decisions for Marketing</h2>
+<h2 id="decisions-for-marketing">Decisions for Marketing</h2>
 <p>Some numbers in Inspect are my settings, not standards Marketing has signed off. These are the ones that came up on Drop 3. <span class="pushback"><span class="lead">Pending</span>None of the five is decided yet.</span> Once you decide, Inspect is changed to match and this page becomes the record.</p>
 <div class="tablewrap"><table>
   <tr><th>Topic</th><th>What Inspect does today</th><th>The question for you</th><th>Suggested</th></tr>
@@ -218,7 +218,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Accepting a warning</td><td>Anyone can Accept risk on a warning</td><td>Should an Accept carry a one-line reason, so we can see why we chose to depart from the rule?</td><td>Yes, a reason on every Accept</td></tr>
 </table></div>
 
-<h2>Appendix: Guidelines for designers</h2>
+<h2 id="appendix-guidelines-for-designers">Appendix: Guidelines for designers</h2>
 <p>Check every language version against this list before handoff. An email that meets every row passes Inspect on the parts a designer controls. Check counts and lengths <b>after translation</b>: each language is inspected on its own, and translations often run longer than the English.</p>
 <div class="tablewrap"><table>
   <tr><th>Area</th><th>Guideline</th><th>Passes when</th></tr>
@@ -247,7 +247,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </table></div>
 <p>If Inspect still flags something and you believe the email is right, don&#x27;t change the design to silence it. Note it at handoff so the reviewer can accept it with a reason.</p>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 <ul class="plain">
   <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html" target="_blank" rel="noopener">WCAG 2.2: Contrast (Minimum)</a> and <a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html" target="_blank" rel="noopener">Non-text Contrast</a>, W3C: the 4.5:1 and 3:1 readability numbers.</li>
   <li><a href="https://webaim.org/resources/contrastchecker/" target="_blank" rel="noopener">WebAIM contrast checker</a>: to check a color pair yourself.</li>

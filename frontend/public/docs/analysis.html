@@ -22,32 +22,32 @@ html,body{margin:0}
   --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
   --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
 header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
 .brand{margin-top:28px}
-.brand h3{font-size:1.35rem;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.brand h3{font-size:18px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 a.entry{display:grid;grid-template-columns:1fr auto;gap:4px 18px;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--warm);padding:16px 18px;margin-top:10px}
 a.entry:hover{border-color:var(--accent);border-left-color:var(--warm)}
-a.entry b{font-family:var(--display);font-size:1.2rem;font-weight:600;color:var(--accent)}
+a.entry b{font-family:var(--display);font-size:16px;font-weight:600;color:var(--accent)}
 a.entry .date{font-size:.85rem;color:var(--ink-3);white-space:nowrap}
 a.entry .what{grid-column:1 / -1;color:var(--ink-2);font-size:.95rem}
 a.entry .decided{grid-column:1 / -1;font-size:.9rem}
 .live{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--good);border:1px solid currentColor;border-radius:3px;padding:1px 6px;margin-right:6px;vertical-align:1px}
 ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;row-gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
-ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1;grid-row:span 2}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1;grid-row:span 2}
 ol.flow li>b,ol.flow li>span{grid-column:2}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
 .note{font-size:.88rem;color:var(--ink-3)}
@@ -62,7 +62,7 @@ ol.flow li span{color:var(--ink-2);font-size:.95rem}
 </header>
 <p class="lede">The research behind decisions about what we send: the question, the data, what it showed, what was decided and who approved it. Each analysis is kept here so the reasoning outlives the conversation it came from, and so there is a record of the due diligence behind the decision.</p>
 
-<h2>By brand</h2>
+<h2 id="by-brand">By brand</h2>
 <div class="brand">
   <h3>JoyBelle</h3>
   <a class="entry" href="/admin/docs/analysis-joybelle-glue-replenish">
@@ -72,7 +72,7 @@ ol.flow li span{color:var(--ink-2);font-size:.95rem}
   </a>
 </div>
 
-<h2>What every analysis records</h2>
+<h2 id="what-every-analysis-records">What every analysis records</h2>
 <ol class="flow">
   <li><b>The question.</b><span>The decision it informs, in one sentence, and what was originally requested.</span></li>
   <li><b>The data and how it was counted.</b><span>Where the numbers came from, the dates covered, and what was left out (canceled orders, duplicates). Enough that someone could repeat it.</span></li>

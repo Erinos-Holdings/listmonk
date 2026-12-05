@@ -22,15 +22,15 @@ html,body{margin:0}
   --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
   --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -51,7 +51,7 @@ header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
 .tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--warm);background:var(--warm-soft);padding:2px 8px;border-radius:3px}
 ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
 ol.flow li b{display:block}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
 ol.flow li{row-gap:4px}
@@ -81,7 +81,7 @@ tr.total td{font-weight:700;border-top:2px solid var(--line)}
 <p class="lede">The <b>Audience</b> dropdown on the campaign page sits next to <b>List</b> and narrows who on that list a broadcast goes to. Today it has two choices: <b>Whole list</b>, which is the normal setting, and <b>Charity customers</b>. This page explains what Charity customers means, how it stays up to date on its own, and what you see once a campaign sends. The last section covers the next step: reaching charity customers who aren't on the Curated list.</p>
 <p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (how a subscriber gets linked to a creator).</p>
 
-<h2>Summary</h2>
+<h2 id="summary">Summary</h2>
 <div class="cards">
   <div class="card"><h3>What it is</h3><p>A second dropdown next to List. List picks the list. Audience picks who on that list receives the campaign.</p></div>
   <div class="card"><h3>Charity customers</h3><p>Customers of creators who have turned on a charity on their site. That includes creators who chose the featured charity.</p></div>
@@ -89,7 +89,7 @@ tr.total td{font-weight:700;border-top:2px solid var(--line)}
   <div class="card"><h3>Always current</h3><p>It updates automatically as creators turn their charity on or off, as people order and as creators join or leave. Nobody maintains a list by hand.</p></div>
 </div>
 
-<h2>How to use it</h2>
+<h2 id="how-to-use-it">How to use it</h2>
 <ol class="flow">
   <li><b>Open a broadcast draft and pick the List.</b><span>For example, the Curated list. Audience works on any brand's list.</span></li>
   <li><b>Set Audience to Charity customers.</b><span>Under the dropdown you'll see something like <i>“1,423 of 12,592 on this list”</i>: how many of the list's subscribers the campaign will actually reach.</span></li>
@@ -98,7 +98,7 @@ tr.total td{font-weight:700;border-top:2px solid var(--line)}
 </ol>
 <div class="callout"><p><b>One campaign per language.</b> Each language version is its own campaign with its own Audience, like any other broadcast. As always, the English campaign also reaches subscribers who have no language set.</p></div>
 
-<h2>Who counts as a charity customer</h2>
+<h2 id="who-counts-as-a-charity-customer">Who counts as a charity customer</h2>
 <p>A subscriber on the campaign's list counts if <b>either</b> of these is true, and they are not a creator:</p>
 <ul class="plain">
   <li><b>Their shop link</b> for that brand belongs to a creator who has a charity turned on. That's the link the emails use to credit a creator.</li>
@@ -116,24 +116,24 @@ tr.total td{font-weight:700;border-top:2px solid var(--line)}
   <tr><td>Someone unsubscribed, blocked or paused on the list</td><td>No. The Audience only ever narrows the list; it never adds anyone</td></tr>
 </table></div>
 
-<h2>How it stays current</h2>
+<h2 id="how-it-stays-current">How it stays current</h2>
 <p>Komigo is the source of truth for creators and their charity settings. Every change reaches the email platform automatically, usually within seconds. A check every hour then compares the two side by side and corrects anything that was missed, such as a delayed update or an outage. If that hourly check fails, the integrations team is alerted. You never need to refresh or rebuild anything before a send.</p>
 
-<h2>What you'll see after it sends</h2>
+<h2 id="what-you-ll-see-after-it-sends">What you'll see after it sends</h2>
 <ul class="plain">
   <li><b>Sent</b> counts only the people in the Audience. Open and click rates are worked out from that figure, so they're comparable with any other broadcast.</li>
   <li>People left out by the Audience are <b>not</b> shown as “skipped”. The Skipped figures still mean what they always have: Smart Sending, already purchased and unengaged.</li>
   <li>The skip switches (Smart Sending and the others) still work, but they skip only from within the Audience.</li>
 </ul>
 
-<h2>Limits to know</h2>
+<h2 id="limits-to-know">Limits to know</h2>
 <div class="warn"><b>Broadcasts only.</b><p>The Audience dropdown doesn't appear on automations or on opt-in confirmation campaigns. Those always go to the whole list.</p></div>
 <div class="warn"><b>Scheduled campaigns: unschedule to change it.</b><p>Once a campaign has started sending, changing the Audience won't bring back anyone already left out. To widen a send that's under way, cancel it and send a clone.</p></div>
 <div class="warn"><b>The shop link is read per brand.</b><p>On a Younique list, “their shop link” means their Younique shop link. A purchase through a charity creator counts on every brand's list the person is on. That's why the same person can be a charity customer on several lists. See the next section.</p></div>
 
 <section class="future">
 <p><span class="tag">Future state · not built</span></p>
-<h2>Cross-brand handling</h2>
+<h2 id="cross-brand-handling">Cross-brand handling</h2>
 <p>The Giving Tuesday email went to Curated's charity customers only. On Dec 1, 2026 we checked how many charity customers that leaves out. The answer is <b>more than expected</b>. Most of the people it misses aren't subscribed to Curated at all, so the idea that “brand subscribers are on Curated too” doesn't hold for this audience.</p>
 
 <div class="cards">
@@ -174,7 +174,7 @@ tr.total td{font-weight:700;border-top:2px solid var(--line)}
 <p>This is a decision for Marketing and the integrations team together: which brands to include, whether each gets its own copy, and the send order. Once it's decided, the rule can be built and the counts in the table re-run on the day of the next send.</p>
 </section>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 <ul class="sources">
   <li><span class="pill">Internal</span> The Audience dropdown and the Charity customers rule as built for Giving Tuesday, Dec 1, 2026 (integrations repo: <i>listmonk/AUDIENCE-SELECT-SPEC.md</i> and <i>listmonk/CHARITY-AUDIENCE-SPEC.md</i>).</li>
   <li><span class="pill">Internal</span> The cross-brand count of Dec 1, 2026: every brand's newsletter list, counted with the same charity-customer rule the campaign uses.</li>

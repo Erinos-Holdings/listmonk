@@ -230,6 +230,45 @@ func RequestAltsSnapshot(cfg ReviewConfig, snapshot json.RawMessage) (json.RawMe
 // postAlts is the one signing and relay helper for both alt bodies (ALT-ON-INSERT-SPEC D4): the
 // review.Sign headers over the body, a 200 relayed verbatim, anything else an error.
 func postAlts(cfg ReviewConfig, body []byte) (json.RawMessage, error) {
+	return postSigned(cfg, body, altsClient)
+}
+
+// DocsAskTimeout is the Docs Ask client timeout (integrations DOCS-ASK-SPEC §3.1, S1): above the
+// Lambda's 20 s model budget (measured from its handler entry) and under CloudFront's 30 s origin
+// timeout in front of the admin UI; the page's own request waits 30 s.
+const DocsAskTimeout = 28 * time.Second
+
+var docsAskClient = &http.Client{Timeout: DocsAskTimeout}
+
+// DocPage is one documentation page sent to the review Lambda: slug = the file name without .html.
+type DocPage struct {
+	Slug string `json:"slug"`
+	HTML string `json:"html"`
+}
+
+// RequestDocsAsk POSTs the signed `{mode: "docs", question, lang, docs}` (integrations
+// DOCS-ASK-SPEC §3.1) through its own 28 s client, signed and relayed exactly as the alt bodies
+// (postSigned): a 200's JSON verbatim, anything else an error. Nothing is stored and nothing of the
+// question is logged here. cfg.Client overrides the client (tests).
+func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	// The pages are HTML: no < escaping (equal JSON, a smaller body).
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(struct {
+		Mode     string    `json:"mode"`
+		Question string    `json:"question"`
+		Lang     string    `json:"lang"`
+		Docs     []DocPage `json:"docs"`
+	}{"docs", question, lang, docs}); err != nil {
+		return nil, err
+	}
+	return postSigned(cfg, bytes.TrimSpace(buf.Bytes()), docsAskClient)
+}
+
+// postSigned signs body (review.Sign headers), POSTs it to the review Lambda through client (or
+// cfg.Client) and returns a 200's JSON verbatim; anything else is an error.
+func postSigned(cfg ReviewConfig, body []byte, client *http.Client) (json.RawMessage, error) {
 	if cfg.URL == "" {
 		return nil, ErrReviewNotConfigured
 	}
@@ -237,7 +276,6 @@ func postAlts(cfg ReviewConfig, body []byte) (json.RawMessage, error) {
 	if cfg.Now != nil {
 		now = cfg.Now
 	}
-	client := altsClient
 	if cfg.Client != nil {
 		client = cfg.Client
 	}

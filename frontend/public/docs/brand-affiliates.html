@@ -25,15 +25,15 @@ html,body{margin:0}
 /* A change to a rule recorded on this page, in red so a reader finds it. */
 .pushback{color:var(--push);font-weight:600}
 .pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -52,7 +52,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .note{font-size:.88rem;color:var(--ink-3)}
 ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
 ol.flow li b{display:block}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
 ol.flow li{row-gap:4px}
@@ -83,7 +83,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p class="lede">A brand affiliate is a creator who joined through one brand's affiliate page. They can sell for that brand, but becoming an affiliate does not sign them up for a newsletter. This page says who counts, what the system does differently for them, and what it never does.</p>
 <p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (how a creator, affiliate or not, gets credit for a sale).</p>
 
-<h2>Summary</h2>
+<h2 id="summary">Summary</h2>
 <div class="cards">
   <div class="card"><h3>Who</h3><p>Someone who signed up on a brand's <code>/affiliate</code> page, or applied while attached to a brand. In Zoho they are a curated creator like any other.</p></div>
   <div class="card"><h3>The rule</h3><p>Becoming an affiliate of a brand never subscribes them to a newsletter. An ordinary creator is added to the Curated list when they join; an affiliate is not.</p></div>
@@ -91,7 +91,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="card"><h3>Where you see it</h3><p>In Zoho, on the Contact's <b>brandAffiliate</b> field, which lists the brands they are an affiliate of.</p></div>
 </div>
 
-<h2>How it works</h2>
+<h2 id="how-it-works">How it works</h2>
 <ol class="flow">
   <li><b>They join through a brand.</b><span>The brand's site marks the new creator as an affiliate of that brand. A person can be an affiliate of several brands.</span></li>
   <li><b>Zoho is marked.</b><span>The Contact's brandAffiliate field gains that brand. A second brand is added to the first, never swapped for it, and the system never clears the field. A change made by hand in Zoho stands.</span></li>
@@ -99,7 +99,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>Their shop link still works.</b><span>An affiliate with a storefront gets their own shop link in the emails of every brand they are subscribed to, so they are credited for sales like any creator.</span></li>
 </ol>
 
-<h2>What the rule does and doesn't do</h2>
+<h2 id="what-the-rule-does-and-doesn-t-do">What the rule does and doesn't do</h2>
 <div class="tablewrap"><table>
   <tr><th>Situation</th><th>What happens</th></tr>
   <tr><td>A new affiliate of Ruze joins</td><td>Not added to the Curated list. Not added to Ruze's newsletter either: nobody is added to a brand's newsletter for being a creator</td></tr>
@@ -110,7 +110,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </table></div>
 <div class="callout"><p><b>The rule is per brand.</b> Today the only automatic join for creators is the Curated one, so that is the only place the rule shows. If we ever add creators to a brand's own list automatically, the same rule applies: that brand's affiliates are left out, and nobody already subscribed is removed.</p></div>
 
-<h2>When a new brand takes affiliates</h2>
+<h2 id="when-a-new-brand-takes-affiliates">When a new brand takes affiliates</h2>
 <div class="warn"><b>Add the brand to Zoho's brandAffiliate field first.</b><p>The field is a pick list, and each brand must exist in it as an option. If an affiliate arrives for a brand that isn't an option, Zoho may refuse the value. The Contact is then saved without the mark, an alert is posted to the integrations alerts channel naming the person and the brand, and someone has to add the option and set the mark by hand. Adding the option is part of onboarding a brand.</p></div>
 
 <h2 id="pending">Open points</h2>
@@ -120,7 +120,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="warn"><b><span class="pushback">2. Whether Zoho refuses an unknown brand is not yet proven.</span></b>
 <p>Zoho might instead add the unknown value as a new option by itself. We find out the first time a new brand's affiliate arrives. If it adds options on its own, no alert fires and stray values can pile up in the pick list, so it is worth a glance at that field after a new brand launches affiliates.</p></div>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 <ul class="sources">
   <li><span class="pill">Internal</span> The brand affiliate rules as built on Oct 16, 2026, and the Curated cutover of Nov 19, 2026 (integrations repo: the waitlist runbook's Brand affiliates section and the listmonk runbook's Curated cutover section).</li>
 </ul>

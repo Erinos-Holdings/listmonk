@@ -25,15 +25,15 @@ html,body{margin:0}
 /* A change to a rule recorded on this page, in red so a reader finds it. */
 .pushback{color:var(--push);font-weight:600}
 .pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -52,7 +52,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .note{font-size:.88rem;color:var(--ink-3)}
 ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
 ol.flow li b{display:block}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
 ol.flow li{row-gap:4px}
@@ -83,7 +83,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p class="lede">The Campaign Matrix (Analytics) has one row per campaign; the Brand Matrix (Brands) has one row per brand. Both cover the same window and read their rates the same way. This page holds the fine print that used to sit under each table.</p>
 <p class="meta">Related: <a href="/admin/analytics" target="_blank" rel="noopener">Analytics</a> · <a href="/admin/brands" target="_blank" rel="noopener">Brands</a> · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a>.</p>
 
-<h2>Summary</h2>
+<h2 id="summary">Summary</h2>
 <div class="cards">
   <div class="card"><h3>The window</h3><p>The Mountain days from 60 days ago through today so far.</p></div>
   <div class="card"><h3>%/$ and #</h3><p>%/$ shows every count over the row's Sent, and conversions as sales. # shows the counts, and conversions as orders.</p></div>
@@ -91,7 +91,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="card"><h3>The Total row</h3><p>Pinned to the bottom of the screen while the table is longer than the window. Its rates are pooled over the rows shown.</p></div>
 </div>
 
-<h2>Campaign Matrix</h2>
+<h2 id="campaign-matrix">Campaign Matrix</h2>
 <div class="tablewrap"><table>
   <tr><th>Item</th><th>How to read it</th></tr>
   <tr><td>Which campaigns</td><td>A broadcast is listed when it started in the window, with everything recorded for it so far. A journey is listed when it sent in the window, with its sends and activity in the window only (each person counted once, on their first view or click)</td></tr>
@@ -101,7 +101,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Gmail gap</td><td>The Gmail proxy open rate over the Yahoo proxy open rate among the campaign's recipients (— for a journey). Its rates accrue for about two days</td></tr>
 </table></div>
 
-<h2>Brand Matrix</h2>
+<h2 id="brand-matrix">Brand Matrix</h2>
 <div class="tablewrap"><table>
   <tr><th>Item</th><th>How to read it</th></tr>
   <tr><td>Sent</td><td>SES sends for complete days, and listmonk's own send count for today. Every engagement rate is over Sent</td></tr>

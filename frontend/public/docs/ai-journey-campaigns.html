@@ -32,16 +32,16 @@ html,body{margin:0}
 /* A departure from Kaylinn's brief, in red so she can find each one. */
 .pushback{color:var(--push);font-weight:600}
 .pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3,h4{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
-h4{font-size:1.05rem;margin:0}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3,h4{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+h4{font-size:15px;margin:0}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -107,7 +107,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   <p class="meta">Direction: Kaylinn Brophy (Marketing), 2026-11-07 · Vocabulary and the day-365 state settled 2026-11-08 · Step names from her brief 2026-11-09 · This page is the requirements record the drafts are built to; the <a href="/admin/docs/lifecycle-sources" target="_blank" rel="noopener">evidence brief</a> is the case for the intervals. <span class="pushback">Where this page departs from her brief, the departure is in red.</span></p>
 </header>
 
-<h2>What the drafts are, and how they get made</h2>
+<h2 id="what-the-drafts-are-and-how-they-get-made">What the drafts are, and how they get made</h2>
 <div class="cards">
   <div class="card">
     <h3>Eleven drafts per brand</h3>
@@ -127,7 +127,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   </div>
 </div>
 
-<h2>Rules for every draft</h2>
+<h2 id="rules-for-every-draft">Rules for every draft</h2>
 <ul class="rules">
   <li><b>One objective, at most one primary CTA</b> per email (the Thank-you may have none). Each step has a distinct purpose that supports a first or a repeat purchase, or retention.</li>
   <li><b>Never repeat</b> the previous step's message. A journey read end to end should feel like a sequence, not the same email three times.</li>
@@ -139,7 +139,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   <li><b>Every link is a tracked, personalised link</b> through the attribute picker or Personalize product link, never a hand-typed <code>?ref=</code> (the <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">shop link standard</a>). A brand with no site of its own and no personal shop links (Younique, for now) links to its plain brand page instead, <code>curatedfor.you/younique</code>; the click is still tracked.</li>
 </ul>
 
-<h2>The three series, step by step</h2>
+<h2 id="the-three-series-step-by-step">The three series, step by step</h2>
 <p>The series names are the canonical ones (Kaylinn's brief uses the same three in its header strip). The step names are hers, whole: the same names head the journey guide on Brands › Usage and the evidence brief's tracks. The grey ids (W01, P02, R03) are her brief's, so the two can be read side by side.</p>
 
 <div class="series">
@@ -315,7 +315,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   </div>
 </div>
 
-<h2>Qualifying engagement, and where Manage Preferences fits</h2>
+<h2 id="qualifying-engagement-and-where-manage-preferences-fits">Qualifying engagement, and where Manage Preferences fits</h2>
 <p>Kaylinn's rule for the day-360 email is that its CTA must connect to an action the system recognises as qualifying engagement. This is what the system recognises.</p>
 <div class="tablewrap">
 <table>
@@ -336,7 +336,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   <p><strong>What the page shows (since 2026-11-08):</strong> under a held brand's unticked box, a Paused note (regular sends stopped; tick the box to resume) or, after day 365, a Stopped note (a year without activity; tick the box to resume), so nobody reads a hold as an unsubscribe they never made. The tick is the resume; there is no separate button.</p>
 </div>
 
-<h2>Suppression, not unsubscribe: the day-365 state</h2>
+<h2 id="suppression-not-unsubscribe-the-day-365-state">Suppression, not unsubscribe: the day-365 state</h2>
 <p>Kaylinn's reject note on policy item 22 (2026-11-05) made two asks. Both are adopted; this is how.</p>
 <div class="cards">
   <div class="card">
@@ -353,7 +353,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   </div>
 </div>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 <ul class="sources">
   <li><span class="pill">Marketing</span> Kaylinn Brophy, "AI Copy Direction", 2026-11-07 (step names and ids from its v2 revision, 2026-11-09): the per-step goals, messaging and CTAs above, the general copy direction, and the per-brand Get More From Your Purchase examples. Adopted with the corrections shown in red: Komigo sends the order confirmation (not AfterShip); the day-360 email states its 5-day deadline and leads with the brand-site button; and the day-365 step, outside her brief, is named Inactivity Suppression.</li>
   <li><span class="pill">Marketing</span> Kaylinn Brophy, reject note on policy item 22, 2026-11-05: record day 365 as an inactivity suppression; do not suppress before the re-engagement emails are activated. Adopted 2026-11-08; the item reads "Approved as modified" by her, and her note stays in its History.</li>

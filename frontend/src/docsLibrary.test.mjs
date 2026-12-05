@@ -3,20 +3,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
-  ANALYSIS_HUB, ANALYSIS_PAGES, ANALYSIS_PREFIX, DOC_PAGES, EXTERNAL_DOCS, analysisGroups, analysisPage, docHref, docPage,
-  isDocSlug,
+  ANALYSIS_HUB, ANALYSIS_PAGES, ANALYSIS_PREFIX, DOC_PAGES, DOC_TYPE_SCALE, EXTERNAL_DOCS, analysisGroups, analysisPage, docHref,
+  docPage, isDocSlug,
 } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the roster: the names the user gave, alphabetical (user 2026-12-01), the upstream manual last', () => {
+// integrations DOCS-ASK-SPEC I12 (§3.6): the Analysis hub first and unprefixed, the rest alphabetical
+// by English label, the upstream manual last.
+test('the roster: the Analysis hub first, then the names the user gave, alphabetical; the upstream manual last', () => {
   const labels = DOC_PAGES.map((d) => en[d.label]);
   assert.deepEqual(labels, [
-    '_Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
+    'Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
     'Matrices', 'Shop Link Attribution', 'SMS Admin', 'Sunset Policy',
   ]);
-  assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
+  assert.equal(DOC_PAGES[0].slug, ANALYSIS_HUB, 'the hub is first');
+  labels.forEach((l) => assert.ok(!l.startsWith('_'), `${l}: no label sorts by a prefix`));
+  const rest = labels.slice(1);
+  assert.deepEqual(rest, [...rest].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
   assert.equal(en[EXTERNAL_DOCS.label], 'Listmonk docs');
   assert.equal(EXTERNAL_DOCS.href, 'https://listmonk.app/docs');
   assert.equal(en['docs.title'], 'Documentation');
@@ -36,8 +41,8 @@ test('every roster page exists, every page file is on the roster, and the slug f
   assert.equal(docPage('nope'), null);
 });
 
-// User 2026-12-01: each analysis is its own page, listed only in the _Analysis hub's table of contents.
-test('every analysis page is linked from the _Analysis hub, and every hub link has its page', () => {
+// User 2026-12-01: each analysis is its own page, listed only in the Analysis hub's table of contents.
+test('every analysis page is linked from the Analysis hub, and every hub link has its page', () => {
   const dir = new URL('../public/docs/', import.meta.url);
   const files = readdirSync(dir).filter((f) => f.startsWith(ANALYSIS_PREFIX) && f.endsWith('.html'))
     .map((f) => f.replace(/\.html$/, '')).sort();
@@ -121,4 +126,84 @@ test('the contents column opens a roster page in the app (route doc), the manual
   assert.doesNotMatch(router, /path: '\/docs\//, '/admin/docs/:page is the server route for the bare page');
   // A <doc-link> elsewhere still opens the bare page in a new tab.
   assert.match(read('./components/DocLink.vue'), /target="_blank"/);
+});
+
+// integrations DOCS-ASK-SPEC §3.6 (S16): Analysis is set apart by the same divider as the manual --
+// one class (.doc-toc-rule), its own list item, so the entries' link rules (the current-page marker)
+// are untouched.
+test('one divider class below the Analysis hub and above the manual; no copy of its border', () => {
+  const page = read('./views/DocPage.vue');
+  const toc = page.slice(page.indexOf('class="doc-toc"'), page.indexOf('</nav>'));
+  const rules = [...toc.matchAll(/<li [^>]*class="doc-toc-rule"[^>]*\/>/g)].map((m) => m[0]);
+  assert.equal(rules.length, 2);
+  assert.match(rules[0], /v-if="d\.slug === analysisHub"/, 'the first follows the hub (and its analyses)');
+  assert.ok(toc.indexOf(rules[1]) < toc.indexOf('class="doc-toc-external"'), 'the second sits above the manual');
+  assert.ok(toc.indexOf('class="doc-toc-sub"') < toc.indexOf(rules[0]), 'below the analyses, not between the hub and them');
+  const scss = read('./assets/style.scss');
+  const block = scss.slice(scss.indexOf('.doc-toc {'), scss.indexOf('.doc-ask {'));
+  assert.equal((block.match(/border-top: 1px solid var\(--doc-line\)/g) || []).length, 1, 'the divider is declared once');
+  assert.match(block, /\.doc-toc-rule \{\s*margin: [^;]+;\s*border-top: 1px solid var\(--doc-line\);/);
+  assert.match(page, /'is-current': page && page\.slug === d\.slug/, 'the current-page marker stays');
+});
+
+// integrations DOCS-ASK-SPEC I8 (§3.5): every documentation page's sizes agree with DOC_TYPE_SCALE;
+// headings in the body sans; nothing larger than h1 and every other heading-like size at most 18px;
+// the article at the left; every h2 has an id, unique within its page.
+const STAT_SELECTORS = ['.stat', '.ask .tile .big', '.verdict .big', '.num']; // big figures: at most h1
+const pxOf = (v) => {
+  const m = String(v).trim().match(/^([\d.]+)(px|rem)$/);
+  if (!m) return null;
+  return m[2] === 'rem' ? Number(m[1]) * 16 : Number(m[1]);
+};
+
+test('I8: every page agrees with DOC_TYPE_SCALE, and every h2 has a unique id', () => {
+  const dir = new URL('../public/docs/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.html'));
+  assert.ok(files.length >= 10);
+  const h1Px = pxOf(DOC_TYPE_SCALE.h1);
+  files.forEach((f) => {
+    const html = read(`../public/docs/${f}`);
+    const style = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+    const rules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), decl: m[2] }));
+    const decl = (sel) => (rules.find((r) => r.sel === sel) || { decl: '' }).decl;
+    const size = (sel) => (decl(sel).match(/font-size:\s*([^;]+)/) || [])[1];
+    assert.equal(size('body'), DOC_TYPE_SCALE.body, `${f} body`);
+    assert.match(decl('body'), new RegExp(`line-height:${DOC_TYPE_SCALE.bodyLineHeight.replace('.', '\\.')}`), `${f} body line-height`);
+    assert.equal(size('h1'), DOC_TYPE_SCALE.h1, `${f} h1`);
+    assert.equal(size('h2'), DOC_TYPE_SCALE.h2, `${f} h2`);
+    assert.equal(size('h3'), DOC_TYPE_SCALE.h3, `${f} h3`);
+    assert.match(decl('h3'), new RegExp(`font-weight:${DOC_TYPE_SCALE.h3Weight}`), `${f} h3 weight`);
+    assert.equal(size('.lede'), DOC_TYPE_SCALE.lede, `${f} .lede`);
+    const headings = rules.find((r) => /^h1,h2,h3/.test(r.sel));
+    assert.ok(headings && /font-family:var\(--body\)/.test(headings.decl), `${f}: headings in the body sans`);
+    assert.match(decl('.wrap'), /max-width:980px;margin:0(?:;|$)/, `${f}: the article sits at the left`);
+    // Every other size: no clamp/vw; at most 18px for heading-like rules, at most h1 for the big figures.
+    rules.forEach((r) => {
+      [...r.decl.matchAll(/font-size:\s*([^;]+)/g)].forEach((m) => {
+        assert.doesNotMatch(m[1], /clamp|vw|vh/, `${f} ${r.sel}: a fluid size`);
+        const px = pxOf(m[1]);
+        if (px === null || r.sel === 'h1') return;
+        const max = STAT_SELECTORS.includes(r.sel) ? h1Px : DOC_TYPE_SCALE.maxHeadingLikePx;
+        assert.ok(px <= max, `${f} ${r.sel}: ${m[1]} is over ${max}px`);
+      });
+    });
+    const h2s = [...html.matchAll(/<h2\b([^>]*)>/g)].map((m) => (m[1].match(/\bid="([^"]+)"/) || [])[1]);
+    assert.ok(h2s.length > 0, f);
+    h2s.forEach((id) => assert.ok(id, `${f}: an h2 without an id`));
+    assert.equal(new Set(h2s).size, h2s.length, `${f}: h2 ids are unique`);
+    h2s.forEach((id) => assert.match(id, /^[a-z0-9][a-z0-9-]*$/, `${f}: ${id}`));
+  });
+});
+
+// DOCS-ASK-SPEC §3.4: the page has three columns; the frame takes the route's hash (deep links).
+test('the page: contents | frame | ask column; the frame carries the route hash', () => {
+  const page = read('./views/DocPage.vue');
+  const t = page.slice(0, page.indexOf('</template>\n\n<script>'));
+  assert.ok(t.indexOf('class="doc-toc"') < t.indexOf('class="doc-frame"'));
+  assert.ok(t.indexOf('class="doc-frame"') < t.indexOf('class="doc-ask"'));
+  assert.match(page, /docHref\(this\.page\.slug\) \+ \(/, 'src = docHref(slug) + hash');
+  const scss = read('./assets/style.scss');
+  assert.match(scss, /\.doc-ask \{\s*display: flex;\s*flex: 0 0 22rem;/);
+  assert.match(scss, /@media screen and \(max-width: 1279px\) \{\s*\.doc-ask \{\s*display: none;/);
+  assert.match(read('./api/index.js'), /'\/api\/docs\/ask',\s*\{ question, lang \},\s*\{ camelCase: false, disableToast: true, timeout: 30000 \}/);
 });

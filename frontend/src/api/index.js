@@ -691,6 +691,16 @@ export const generateAltsDraft = async (snapshot) => http.post(
   { camelCase: false, disableToast: true },
 );
 
+// integrations DOCS-ASK-SPEC §3.4: the Documentation page's "Ask the docs" -- one question, one
+// answer (POST /api/docs/ask, the review Lambda's `{mode: "docs"}`); the Lambda's JSON verbatim.
+// Quiet: a failure is the column's own line, never a toast. The per-call timeout (30 s) is above the
+// fork's 28 s client (cmd/docs_ask_test.go reads this line).
+export const askDocs = async (question, lang) => http.post(
+  '/api/docs/ask',
+  { question, lang },
+  { camelCase: false, disableToast: true, timeout: 30000 },
+);
+
 export const getCampaignReview = async (id, quiet = false) => http.get(
   `/api/campaigns/${id}/reviews/latest`,
   quiet ? { camelCase: false, disableToast: true } : { loading: models.reviews, camelCase: false },

@@ -1,7 +1,8 @@
 // Fork (the documentation library; user 2026-11-29). The ONE roster of the internal documentation
 // pages (frontend/public/docs/<slug>.html, served to a logged-in user by /admin/docs/:page --
 // cmd/handlers.go AdminDoc), in the order the library's contents column (views/DocPage.vue) shows
-// them: alphabetical by English label (user 2026-12-01; docsLibrary.test.mjs asserts it). The
+// them: the Analysis hub first, then the rest alphabetical by English label (integrations
+// DOCS-ASK-SPEC §3.6; docsLibrary.test.mjs asserts it). The
 // column, the Usage guide's links and every <doc-link> read this list, so a page is named once.
 // `label` is an i18n key. The column's last entry, the upstream manual, is EXTERNAL_DOCS. The left
 // navigation carries one Documentation item and lists no page (user 2026-12-04); it opens the
@@ -11,7 +12,8 @@
 // The `analysis` page is the hub of decision analyses (user 2026-12-01): each analysis is its own
 // page, public/docs/analysis-<brand>-<topic>.html, listed only in the hub's brand-grouped table of
 // contents, never here -- ANALYSIS_PREFIX names them (docsLibrary.test.mjs keeps the hub and the
-// files in step). Its label "_Analysis" sorts first.
+// files in step). It is listed first, labelled "Analysis", with a divider below it and its analyses
+// (DOCS-ASK-SPEC §3.6: the user asked for the divider in place of the underscore).
 export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'analysis', label: 'docs.analysis' }),
   Object.freeze({ slug: 'ai-journey-campaigns', label: 'docs.aiJourneys' }),
@@ -41,6 +43,21 @@ export const ANALYSIS_HUB = 'analysis';
 export const EXTERNAL_DOCS = Object.freeze({ href: 'https://listmonk.app/docs', label: 'docs.listmonkDocs' });
 
 export const docHref = (slug) => `/admin/docs/${slug}`;
+
+// integrations DOCS-ASK-SPEC §3.5 -- the documentation pages' type scale, one place: body 15px/1.55,
+// h1 22px, h2 18px, h3 15px at weight 600, the lede 15px; every other heading-like size (card
+// titles, numbered-flow markers, eyebrows) at most 18px, and nothing on a page larger than h1.
+// Headings use the body sans. docsLibrary.test.mjs checks every public/docs page against it.
+export const DOC_TYPE_SCALE = Object.freeze({
+  body: '15px',
+  bodyLineHeight: '1.55',
+  h1: '22px',
+  h2: '18px',
+  h3: '15px',
+  h3Weight: '600',
+  lede: '15px',
+  maxHeadingLikePx: 18,
+});
 
 // The roster entry for a slug, or null (a <doc-link> for an unknown page renders nothing).
 export const docPage = (slug) => DOC_PAGES.find((d) => d.slug === slug) || null;

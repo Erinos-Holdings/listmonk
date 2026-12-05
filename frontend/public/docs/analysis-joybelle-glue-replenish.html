@@ -22,15 +22,15 @@ html,body{margin:0}
   --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
   --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
 a{color:var(--accent)}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -41,12 +41,12 @@ header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
 .card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
 .card h3{margin-top:0;font-size:1.05rem}
 .card p{font-size:.95rem;margin:6px 0 0}
-.stat{font-family:var(--display);font-size:2.6rem;font-weight:600;line-height:1;color:var(--ink)}
+.stat{font-family:var(--display);font-size:22px;font-weight:600;line-height:1;color:var(--ink)}
 .stat small{font-family:var(--body);font-size:.9rem;font-weight:500;color:var(--ink-3);margin-left:6px}
 .callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
 .callout p{margin:6px 0}
 .decision{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--warm);padding:18px 20px;margin-top:24px}
-.decision h2{margin:0 0 6px;font-size:1.5rem}
+.decision h2{margin:0 0 6px;font-size:18px}
 .decision p{margin:6px 0;color:var(--ink-2)}
 .live{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--good);border:1px solid currentColor;border-radius:3px;padding:1px 6px;margin-right:6px;vertical-align:2px}
 .note{font-size:.88rem;color:var(--ink-3)}
@@ -74,7 +74,7 @@ ul.plain{padding-left:18px}
 ul.plain li{margin:8px 0}
 ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;row-gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
-ol.flow li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1;grid-row:span 2}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1;grid-row:span 2}
 ol.flow li>b,ol.flow li>span{grid-column:2}
 ol.flow li span{color:var(--ink-2);font-size:.95rem}
 table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
@@ -101,12 +101,12 @@ tr.hl td{background:var(--warm-soft)}
 <p class="lede">JoyBelle's "Running Low" email (subject "Something's running low…") reminds Brush-On Glue buyers to reorder. Marketing's original request was to send it 90 days after a purchase. Before the reminder went live, I checked how often customers actually reorder glue. This page records what the order history showed, what was decided and why.</p>
 
 <div class="decision">
-  <h2>Decision: send it 60 days after the last glue order</h2>
+  <h2 id="decision-send-it-60-days-after-the-last-glue-order">Decision: send it 60 days after the last glue order</h2>
   <p>Customers reorder glue sooner than I expected. At 60 days the email lands while they are actually running low. At 90, most people who were going to reorder already have.</p>
   <p><span class="live">Live</span> List <b>JOYBELLE Replenish Brush On Glue</b> switched on Dec 1, 2026 at 11:18 PM MT with Replenish set to 60 days. The five language versions (English, Spanish, French, German, Italian) were already running and approved. The first emails go out at the daily run, 8:10 AM MT.</p>
 </div>
 
-<h2>The decision record</h2>
+<h2 id="the-decision-record">The decision record</h2>
 <div class="tablewrap"><table>
   <tr><th>Item</th><th>Record</th></tr>
   <tr><td>Question</td><td>How many days after a glue purchase should the "Running Low" reminder send?</td></tr>
@@ -117,14 +117,14 @@ tr.hl td{background:var(--warm-soft)}
   <tr><td>Next review</td><td>First send checked Dec 3; four-week review by Dec 22, 2026; recheck with a full year of glue sales in mid-January 2027</td></tr>
 </table></div>
 
-<h2>The numbers at a glance</h2>
+<h2 id="the-numbers-at-a-glance">The numbers at a glance</h2>
 <div class="cards">
   <div class="card"><div class="stat">64<small>days</small></div><p>Typical time between one glue order and the next (the median of 1,383 reorders).</p></div>
   <div class="card"><div class="stat">51%<small>by day 60</small></div><p>Of customers who reorder within six months, half have done it by day 60. By day 90 it is 64%.</p></div>
   <div class="card"><div class="stat">73<small>people</small></div><p>Opted-in buyers due at 60 days in the Nov 25 count, against 43 at 90. The first send's real number is on the list.</p></div>
 </div>
 
-<h2>How long customers wait before reordering</h2>
+<h2 id="how-long-customers-wait-before-reordering">How long customers wait before reordering</h2>
 <figure>
   <h3>Days between one glue order and the next</h3>
   <p class="sub">1,383 reorders, in 15-day groups. Hover a bar for its count.</p>
@@ -174,7 +174,7 @@ tr.hl td{background:var(--warm-soft)}
   </table></div></details>
 </figure>
 
-<h2>By day 90, two out of three reorders have already happened</h2>
+<h2 id="by-day-90-two-out-of-three-reorders-have-already-happened">By day 90, two out of three reorders have already happened</h2>
 <figure>
   <h3>Share of reorders that have already happened, by day</h3>
   <p class="sub">Of customers who reorder within six months. Hover the line for any 15-day point.</p>
@@ -226,7 +226,7 @@ tr.hl td{background:var(--warm-soft)}
   </table></div></details>
 </figure>
 
-<h2>What this means for the email</h2>
+<h2 id="what-this-means-for-the-email">What this means for the email</h2>
 <ul class="plain">
   <li><b>It arrives at the right moment.</b> At 60 days half of the customers who will reorder have done it, and the rest are still actively buying. "Running low" is actually true for them.</li>
   <li><b>Nobody gets nagged after reordering.</b> The 60-day clock restarts every time a customer buys glue, so someone who reorders on their own only gets the email 60 days after that order. Each purchase earns at most one reminder.</li>
@@ -235,7 +235,7 @@ tr.hl td{background:var(--warm-soft)}
   <li><b>Only opted-in customers get it.</b> The reminder goes to buyers confirmed on JoyBelle's newsletter on the day it sends, and never to anyone who unsubscribed.</li>
 </ul>
 
-<h2>First send: Dec 2, 2026</h2>
+<h2 id="first-send-dec-2-2026">First send: Dec 2, 2026</h2>
 <p>Added after the first send. The figures above are as of Dec 1 and are unchanged.</p>
 <p>The 8:10 AM MT run added <b>74</b> glue buyers to the list. The Nov 25 count was 73. <b>73</b> of them were emailed, each in their own language. The 74th was not emailed because that address has been blocked from all mail since Nov 19. Nothing failed.</p>
 <div class="tablewrap"><table>
@@ -256,7 +256,7 @@ tr.hl td{background:var(--warm-soft)}
 </table></div>
 <p>From now on, a few buyers a day should become due as their last order reaches 60 days. The four-week review by Dec 22 looks at those sends, bounces, unsubscribes and reorders.</p>
 
-<h2>What happens next</h2>
+<h2 id="what-happens-next">What happens next</h2>
 <ol class="flow">
   <li><b>First send, Dec 2, 8:10 AM MT.</b><span>The daily run adds the due buyers to the list and the running "Running Low" automation sends in each person's language.</span></li>
   <li><b>First-send check, by Dec 3.</b><span>The number joined is compared with the list's count, and the sends are confirmed.</span></li>
@@ -264,7 +264,7 @@ tr.hl td{background:var(--warm-soft)}
   <li><b>Recheck with a full year of data, mid-January 2027.</b><span>Glue's sales history starts Jan 14, 2026. With a full year, the 60-day choice is checked again against customers beyond the launch months.</span></li>
 </ol>
 
-<h2>About the data</h2>
+<h2 id="about-the-data">About the data</h2>
 <ul class="plain">
   <li><b>What was counted:</b> 5,467 paid Brush-On Glue orders (SKU <code style="font-size:.9em">JoyBelle-BrushOnGlue</code>, the only glue product) from 3,970 customers, Jan 14 to Dec 1, 2026. That is glue's whole sales history.</li>
   <li><b>What was left out:</b> canceled and fraud orders. Orders a day or two apart count as one purchase, so a split checkout is not a "reorder".</li>
@@ -272,7 +272,7 @@ tr.hl td{background:var(--warm-soft)}
   <li><b>The day-60 and day-90 shares</b> use only purchases at least six months old, so every customer had the full six months to reorder. Those are mostly launch-month buyers, which is why a recheck is planned.</li>
 </ul>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 <ul class="sources">
   <li><span class="pill">Internal</span> Zoho Analytics order-item exports (orders through Mar 31, 2026) and the integration's order records (from Mar 13, 2026), combined without double counting. Analysis run Dec 1, 2026.</li>
   <li><span class="pill">Internal</span> The SKU journeys build (Nov 24, 2026) and its live count on the Lists page, which supplied the Nov 25 audience figures.</li>

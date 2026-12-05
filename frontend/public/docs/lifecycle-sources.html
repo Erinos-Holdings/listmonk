@@ -30,19 +30,19 @@ img{max-width:100%}
 /* A change to a standard already recorded here, in red so a reader of the brief finds it. */
 .pushback{color:var(--push);font-weight:600}
 .pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
-.wrap{max-width:980px;margin:0 auto}
-h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.01em}
-h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:56px;margin-bottom:8px}
-h3{font-size:1.2rem;margin-top:20px;margin-bottom:6px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
 p{margin:10px 0}
-.lede{font-size:1.15rem;color:var(--ink-2)}
+.lede{font-size:15px;color:var(--ink-2)}
 .ask{display:grid;grid-template-columns:1fr minmax(220px,300px);gap:24px;align-items:start;margin-top:40px}
 .ask h2{margin-top:0}
 .ask .tile{background:var(--surface);border:1px solid var(--line);padding:16px 18px}
-.ask .tile .big{font-family:var(--display);font-size:2.2rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.ask .tile .big{font-family:var(--display);font-size:22px;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
 .ask .tile small{display:block;color:var(--ink-2);margin-top:6px;font-size:.95rem}
 @media (max-width:640px){.ask{grid-template-columns:1fr}}
 .eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
@@ -52,7 +52,7 @@ header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
 header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
 .verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:26px 0 0}
 .verdict div{background:var(--surface);border:1px solid var(--line);padding:16px 18px}
-.verdict .big{font-family:var(--display);font-size:2rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.verdict .big{font-family:var(--display);font-size:22px;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
 .verdict small{display:block;color:var(--ink-2);margin-top:6px;font-size:.9rem}
 
 /* timeline */
@@ -85,7 +85,7 @@ td small{display:block;color:var(--ink-2);font-size:.82rem;margin-top:4px;line-h
 .card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
 .card h3{margin-top:0}
 .card p{font-size:.95rem}
-.num{font-family:var(--display);font-size:2.4rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.num{font-family:var(--display);font-size:22px;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
 .num + small{display:block;color:var(--ink-2);font-size:.86rem;margin-top:4px}
 
 /* bar chart (single hue, html) */
@@ -101,7 +101,7 @@ td small{display:block;color:var(--ink-2);font-size:.82rem;margin-top:4px;line-h
 /* mods list */
 ol.mods{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
 ol.mods li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
-ol.mods li::before{content:counter(m);font-family:var(--display);font-size:1.6rem;color:var(--accent);line-height:1}
+ol.mods li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
 ol.mods li b{display:block}
 ol.mods li span{color:var(--ink-2);font-size:.93rem}
 ol.mods li .ev{display:block;margin-top:4px;font-size:.86rem;color:var(--ink-3)}
@@ -136,13 +136,13 @@ ul.sources{padding-left:18px}
 
 <div class="ask">
   <div>
-    <h2>The standard</h2>
+    <h2 id="the-standard">The standard</h2>
     <p>One journey skeleton for every brand; brands vary only the copy and the offers. The intervals start on data-proven, industry-backed anchors, and an interval changes only when the numbers prove it should, for every brand at once. The rest of this page is the case for that, including the defensible alternatives and where each landed.</p>
   </div>
   <div class="tile"><span class="big">9 of 13</span><small>rules sit on a Klaviyo default or published recommendation; the other 4 are deliberate, stated extensions</small></div>
 </div>
 
-<h2>Why one standard rather than a path per brand</h2>
+<h2 id="why-one-standard-rather-than-a-path-per-brand">Why one standard rather than a path per brand</h2>
 <div class="cards">
   <div class="card">
     <h3>No single brand can test its own intervals</h3>
@@ -168,7 +168,7 @@ ul.sources{padding-left:18px}
   </div>
 </div>
 
-<h2>The journey, step by step, against the evidence</h2>
+<h2 id="the-journey-step-by-step-against-the-evidence">The journey, step by step, against the evidence</h2>
 <p>Each series below shows our days on a track, then the published anchor we set them against.</p>
 
 <div class="series">
@@ -225,7 +225,7 @@ ul.sources{padding-left:18px}
 </div>
 <p class="pushback"><span class="lead">Changed 2026-11-09</span>An unsubscribe now means the <b>brand</b>, not the list. When someone unsubscribes from any of a brand's emails — or unticks the brand on the Manage Preferences page — they come off every marketing list of that brand: the newsletter, the journey step lists, the first-order and SKU trigger lists, the re-engagement queues and any imported segment. Other brands are untouched, and lists flagged transactional are not touched at all. This changes nothing about the suppression-versus-unsubscribe line above: a hold is still ours to lift and an unsubscribe is still the person's own revoked consent — it is now revoked for the whole brand, which is what the word means to the person reading the email. This is the rule from here on; applying it to the brands' existing history is a separate, reviewed step.</p>
 
-<h2>Where each proposed modification ended up</h2><!-- docs-ok -->
+<h2 id="where-each-proposed-modification-ended-up">Where each proposed modification ended up</h2><!-- docs-ok -->
 <p>This page proposed six modifications, each a frequency or timing fix with a number behind it. The item numbers are the Lifecycle series decisions on Brands › Usage, where the approved text and its History live.</p><!-- docs-ok -->
 <ol class="mods">
   <li><div><b>Skip the Welcome for someone whose signup is their first order; send only the Thank-you.</b><span><span class="tag t-ok">Implemented 2026-11-07</span> Item 3 (WELCOME-SKIP).</span><span class="ev">Evidence: in the 28 days before, about 20% of Thirsty Girl and 10% of Ruze signups got both emails back to back. Frequency is the top or second unsubscribe reason in every consumer survey (46% GetApp, 35% BlueHornet, 20% Mailgun).</span></div></li>
@@ -250,7 +250,7 @@ ul.sources{padding-left:18px}
 </table>
 </div>
 
-<h2>Re-engagement: why 180 days, not 90</h2>
+<h2 id="re-engagement-why-180-days-not-90">Re-engagement: why 180 days, not 90</h2>
 <p>Ninety days is the common starting point and we are not disputing it. Klaviyo's default engaged segments are 30, 60 and 90 days, and its staff advise 90 for brands that send weekly or monthly. We hold at 180 for four reasons, and we keep the ability to move back to 90 per brand without a deploy.</p>
 
 <div class="cards">
@@ -271,7 +271,7 @@ ul.sources{padding-left:18px}
   <p><strong>Our commitment (item 17):</strong> if complaint rates rise, we'll be obligated to shorten the window out of necessity. We watch each brand's trend, not one-off breaches (campaigns cross 0.1% now and then and recover): a brand developing a sustained rise that we confirm comes from its &gt;90-day cohort gets a shorter window. The window is liberal because the exits are fast.</p>
 </div>
 
-<h2>Defensible alternatives</h2>
+<h2 id="defensible-alternatives">Defensible alternatives</h2>
 <p>These are the positions a well-read challenger would take. Each is reasonable; here is where we stand on each.</p>
 <div class="alt"><b>Three welcome emails, not four. Adopted 2026-11-06.</b><p>Three over about a week (Day 0 · 3 · 7) is Klaviyo's default and its best-supported recommendation. Our Day 10 nudge added a conversion attempt the evidence did not demand; this page called it the interval we would concede first, and Marketing conceded it: the No-purchase series is Day 0 · 2 · 5 on every brand.</p></div><!-- docs-ok -->
 <div class="alt"><b>Review ask timed by product category. Moot since 2026-11-06.</b><p>Several practitioners argue consumables want a 7-day ask and durable goods 14–21. The journey sends no review request (the sites have no review functionality, item 9). The same argument applies to the Day 14 educational email, and there it is a copy decision inside a standard step rather than a reason for per-brand intervals; the delivery-based clock (modification 4) removes most of the timing error.</p></div>
@@ -279,10 +279,10 @@ ul.sources{padding-left:18px}
 <div class="alt"><b>Smart Sending that also suppresses journey steps.</b><p>Klaviyo's pre-built flows have Smart Sending on by default, so a flow email can be skipped after a campaign. We exempt journeys because each step sends once, ever, and a skipped step is a lost step. If Marketing prefers Klaviyo's behaviour, it is the same rule with journeys included.</p></div>
 <div class="alt"><b>Fewer, earlier re-engagement asks.</b><p>Some teams compress the sunset to three asks within 30 days and suppress. That is cheaper to run. We prefer spreading the asks across the back half of the year because of the Return Path finding that re-reads arrive months later, and because the 360/365 lists are locked to automations so nobody past day 360 can be promoted to by mistake.</p></div>
 
-<h2>Revising the standard</h2>
+<h2 id="revising-the-standard">Revising the standard</h2>
 <p>We would revise an interval, not just a copy line, on any of these: a per-brand A/B with at least 14,000 subscribers per arm showing a different step wins; a step's unsubscribe share consistently above the share of the step before it; the welcome series' Day 2 or Day 5 clicks falling below the broadcast average for a quarter; or a held-at-180 cohort whose re-engagement asks draw complaints above 0.1%. Bring any of those and the standard moves for every brand at once, which is the point of having one.</p>
 
-<h2>Sources</h2>
+<h2 id="sources">Sources</h2>
 <ul class="sources">
   <li><span class="pill">Klaviyo</span> <a href="https://help.klaviyo.com/hc/en-us/articles/115002775172-Creating-a-Welcome-Series" target="_blank" rel="noopener">Creating a welcome series</a>: three emails over about a week, first immediately, Day 3 and Day 7.</li>
   <li><span class="pill">Klaviyo</span> <a href="https://community.klaviyo.com/getting-started-with-klaviyo-70/welcome-series-setup-and-best-practices-34" target="_blank" rel="noopener">Welcome series setup and best practices (Community)</a>: "three emails leads to optimal performance", from analysis across thousands of Klaviyo ecommerce customers.</li>
