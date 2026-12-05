@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/core"
 	"github.com/knadh/listmonk/internal/i18n"
 	"github.com/knadh/listmonk/internal/review"
@@ -93,13 +94,86 @@ func docsAskApp(t *testing.T) (*App, *bytes.Buffer) {
 	return &App{i18n: i, log: log.New(&buf, "", 0), fs: fs}, &buf
 }
 
+// The users as setupUserFields loads them: UserRole.ID set, UserRoleID zeroed (§8 G2). staffUser holds
+// lists:get_all (a staff role); brandUser is brand-scoped (list grants only); superUser is role 1 with
+// an empty permission map; apiUser is an API token holding lists:get_all (the BI token's shape, G1).
+func loadedUser(typ string, roleID int, perms ...string) auth.User {
+	u := auth.User{Type: typ, PermissionsMap: map[string]struct{}{}}
+	u.UserRole.ID = roleID
+	for _, p := range perms {
+		u.PermissionsMap[p] = struct{}{}
+	}
+	return u
+}
+
+var (
+	staffUser = loadedUser(auth.UserTypeUser, 2, auth.PermListGetAll, auth.PermCampaignsGetAll)
+	brandUser = loadedUser(auth.UserTypeUser, 11, auth.PermCampaignsGetAnalytics, "lists:get")
+	superUser = loadedUser(auth.UserTypeUser, auth.SuperAdminRoleID)
+	apiUser   = loadedUser(auth.UserTypeAPI, 20, auth.PermListGetAll, auth.PermCampaignsGetAnalytics)
+)
+
 func postDocsAsk(t *testing.T, a *App, body string) (*httptest.ResponseRecorder, error) {
+	t.Helper()
+	return postDocsAskAs(t, a, body, staffUser)
+}
+
+func postDocsAskAs(t *testing.T, a *App, body string, u auth.User) (*httptest.ResponseRecorder, error) {
 	t.Helper()
 	e := echo.New()
 	req := httptest.NewRequest(http.MethodPost, "/api/docs/ask", strings.NewReader(body))
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 	rec := httptest.NewRecorder()
-	return rec, a.DocsAsk(e.NewContext(req, rec))
+	c := e.NewContext(req, rec)
+	c.Set(auth.UserHTTPCtxKey, u)
+	return rec, a.DocsAsk(c)
+}
+
+// I15 (D10): the signed body's runbook flag is the session user's lists:get_all -- true for staff
+// (and Super Admin), false for a brand-scoped user. The flag is inside the signed bytes.
+func TestDocsAskRunbookPerUser(t *testing.T) {
+	const secret = "review-test-secret"
+	var gotBody []byte
+	var gotTS, gotSig string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody, _ = io.ReadAll(r.Body)
+		gotTS = r.Header.Get("X-Review-Timestamp")
+		gotSig = r.Header.Get("X-Review-Signature")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer srv.Close()
+	t.Cleanup(func() {
+		ko.Set("app.review_url", "")
+		ko.Set("app.review_hmac_secret", "")
+	})
+	ko.Set("app.review_url", srv.URL)
+	ko.Set("app.review_hmac_secret", secret)
+	a, _ := docsAskApp(t)
+
+	for _, tc := range []struct {
+		name string
+		user auth.User
+		want bool
+	}{{"staff", staffUser, true}, {"super admin", superUser, true}, {"brand-scoped", brandUser, false}, {"api token", apiUser, false}} {
+		gotBody = nil
+		if _, err := postDocsAskAs(t, a, `{"question":"how do holds work?","lang":"en"}`, tc.user); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		var sent map[string]json.RawMessage
+		if err := json.Unmarshal(gotBody, &sent); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := string(sent["runbook"]); got != strconv.FormatBool(tc.want) {
+			t.Fatalf("%s: runbook = %s, want %v (a JSON boolean)", tc.name, got, tc.want)
+		}
+		ts, _ := strconv.ParseInt(gotTS, 10, 64)
+		if review.Sign(secret, ts, gotBody) != gotSig {
+			t.Fatalf("%s: the runbook flag is not inside the signed body", tc.name)
+		}
+	}
+	if docsRunbookAllowed(brandUser) || docsRunbookAllowed(apiUser) || !docsRunbookAllowed(staffUser) || !docsRunbookAllowed(superUser) {
+		t.Fatal("docsRunbookAllowed must be a user-type account holding lists:get_all (or Super Admin)")
+	}
 }
 
 func TestDocsAsk(t *testing.T) {

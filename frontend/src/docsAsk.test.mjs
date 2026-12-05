@@ -80,6 +80,12 @@ test('the outcome: ok / timeout / unavailable / 502 / 503 / a client timeout, ea
   assert.equal(ok.html, '<p>Hi</p>');
   assert.deepEqual(ok.sources, []);
   assert.equal(ok.runbookAsOf, '2026-12-04T17:00:00Z');
+  // I15 (D10): a documentation-only answer carries no corpus -- the Sources foot omits "Runbook as of".
+  const docsOnly = askOutcome({
+    status: 'ok', answer: 'Hi', sources: [], discrepancies: [],
+  });
+  assert.equal(docsOnly.runbookAsOf, '');
+  assert.match(read('./views/DocPage.vue'), /<p v-if="result\.runbookAsOf" class="doc-ask-asof">/);
   assert.deepEqual(askOutcome({ status: 'timeout' }), { kind: 'message', key: 'docs.askTimeout' });
   assert.deepEqual(askOutcome({ status: 'unavailable' }), { kind: 'message', key: 'docs.askUnavailable' });
   assert.deepEqual(askOutcome(null, { response: { status: 502 } }), { kind: 'message', key: 'docs.askUnavailable' });

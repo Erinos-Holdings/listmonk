@@ -249,8 +249,9 @@ type DocPage struct {
 // RequestDocsAsk POSTs the signed `{mode: "docs", question, lang, docs}` (integrations
 // DOCS-ASK-SPEC §3.1) through its own 28 s client, signed and relayed exactly as the alt bodies
 // (postSigned): a 200's JSON verbatim, anything else an error. Nothing is stored and nothing of the
-// question is logged here. cfg.Client overrides the client (tests).
-func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage) (json.RawMessage, error) {
+// question is logged here. cfg.Client overrides the client (tests). runbook is the caller's
+// per-user decision (DOCS-ASK-SPEC D10): false and the Lambda answers from the pages alone.
+func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage, runbook bool) (json.RawMessage, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	// The pages are HTML: no < escaping (equal JSON, a smaller body).
@@ -259,8 +260,9 @@ func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage) (js
 		Mode     string    `json:"mode"`
 		Question string    `json:"question"`
 		Lang     string    `json:"lang"`
+		Runbook  bool      `json:"runbook"`
 		Docs     []DocPage `json:"docs"`
-	}{"docs", question, lang, docs}); err != nil {
+	}{"docs", question, lang, runbook, docs}); err != nil {
 		return nil, err
 	}
 	return postSigned(cfg, bytes.TrimSpace(buf.Bytes()), docsAskClient)
