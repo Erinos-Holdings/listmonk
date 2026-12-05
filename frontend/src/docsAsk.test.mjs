@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  askOutcome, escapeHTML, isSubmitKey, renderAnswer, scrollFade, sourceRoute,
+  askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -46,6 +46,18 @@ test('I7: a source links only to a roster or analysis slug, with its section id 
   assert.equal(sourceRoute(['java', 'script:alert(1)'].join(''), ''), null);
   assert.equal(sourceRoute('../admin', ''), null);
   assert.deepEqual(sourceRoute('matrices', 'x" onload="y'), { name: 'doc', params: { slug: 'matrices' } }, 'an odd id adds no hash');
+});
+
+test('R9: a source click on the page already shown scrolls the frame in place', () => {
+  const here = { name: 'doc', params: { slug: 'sunset-policy' }, hash: '#pending' };
+  assert.equal(isCurrentSource(sourceRoute('sunset-policy', 'pending'), here), true);
+  assert.equal(isCurrentSource(sourceRoute('sunset-policy', 'other'), here), false, 'another section navigates');
+  assert.equal(isCurrentSource(sourceRoute('matrices', 'pending'), here), false, 'another page navigates');
+  assert.equal(isCurrentSource(sourceRoute('sunset-policy', ''), { params: { slug: 'sunset-policy' }, hash: '' }), true);
+  assert.equal(isCurrentSource(null, here), false);
+  const page = read('./views/DocPage.vue');
+  assert.equal((page.match(/@click\.native="openSource\((s|d\.doc)\)"/g) || []).length, 2, 'both source links scroll in place');
+  assert.match(page, /isCurrentSource\(to, this\.\$route\)[\s\S]*?scrollIntoView\(\)/);
 });
 
 test('I11: the fades -- top while scrolled down, bottom while more is below, 1px tolerance', () => {

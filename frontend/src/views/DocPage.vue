@@ -82,7 +82,9 @@
               <div v-for="(d, i) in result.discrepancies" :key="i" class="doc-ask-disagree-item">
                 <p>
                   <b>{{ $t('docs.askDocSide') }}</b>
-                  <router-link v-if="route(d.doc)" :to="route(d.doc)">{{ docName(d.doc) }}</router-link>
+                  <router-link v-if="route(d.doc)" :to="route(d.doc)" @click.native="openSource(d.doc)">
+                    {{ docName(d.doc) }}
+                  </router-link>
                   <span v-else>{{ docName(d.doc) }}</span>
                 </p>
                 <blockquote>{{ d.doc.quote }}</blockquote>
@@ -107,7 +109,9 @@
             <li v-for="(s, i) in result.sources" :key="i">
               <blockquote>{{ s.quote }}</blockquote>
               <template v-if="s.kind === 'doc'">
-                <router-link v-if="route(s)" :to="route(s)">{{ docName(s) }}</router-link>
+                <router-link v-if="route(s)" :to="route(s)" @click.native="openSource(s)">
+                  {{ docName(s) }}
+                </router-link>
                 <span v-else>{{ docName(s) }}</span>
               </template>
               <span v-else>{{ $t('docs.askRunbookSource', { breadcrumb: s.breadcrumb }) }}</span>
@@ -131,7 +135,7 @@ import {
 } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { docLinkAction } from '../docFrame.mjs'; // eslint-disable-line import/extensions
 import {
-  MAX_QUESTION, askOutcome, isSubmitKey, scrollFade, sourceRoute,
+  MAX_QUESTION, askOutcome, isCurrentSource, isSubmitKey, scrollFade, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
 import { formatMountain } from '../mountainTime.mjs'; // eslint-disable-line import/extensions
 import { askDocs } from '../api';
@@ -261,6 +265,26 @@ export default Vue.extend({
 
     route(s) {
       return sourceRoute(s.slug, s.id);
+    },
+
+    // A source whose location is the one shown: the router ignores the click and the frame's src
+    // does not change, so scroll the frame to the section (or its top) in place (R9).
+    openSource(s) {
+      const to = this.route(s);
+      if (!isCurrentSource(to, this.$route)) {
+        return;
+      }
+      try {
+        const doc = this.$refs.frame.contentDocument;
+        const el = to.hash ? doc.getElementById(to.hash.slice(1)) : null;
+        if (el) {
+          el.scrollIntoView();
+        } else {
+          doc.defaultView.scrollTo(0, 0);
+        }
+      } catch (e) {
+        // The frame is not loaded (or not same-origin): nothing to scroll.
+      }
     },
 
     // A doc source's name: the page's label (or the analysis' title), then the section heading.

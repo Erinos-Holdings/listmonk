@@ -63,6 +63,17 @@ export function sourceRoute(slug, id) {
   return to;
 }
 
+// True when a source's location is the page already shown (same slug, same hash): the router treats
+// that click as a duplicate navigation and the frame's src does not change, so the page scrolls the
+// frame itself (stage-4 R9).
+export function isCurrentSource(to, current) {
+  if (!to || !current) {
+    return false;
+  }
+  const slug = current.params && current.params.slug;
+  return to.params.slug === slug && (to.hash || '') === (current.hash || '');
+}
+
 // The fades (D4): the top one while the pane is scrolled down, the bottom one while more is below
 // -- a 1px tolerance for fractional scroll positions.
 export function scrollFade({ scrollTop, scrollHeight, clientHeight }) {
