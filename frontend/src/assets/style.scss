@@ -591,6 +591,15 @@ $trigger-label-indent: calc(2rem - 1px);
    framed page. Its colours are the documentation pages' own (frontend/public/docs/*.html :root,
    light and dark), so the selected entry -- the page's paper colour, its accent on a left bar,
    and no divider on its right -- reads as one piece with the page it opens. */
+
+// integrations DOCS-ASK-V2-SPEC §3.4 -- THE one top offset of the three columns: the contents title,
+// the article frame and the Ask prompt start level with the left navigation's "Dashboards" item
+// (components/Navigation.vue, the menu's first item). Measured from the nav markup: the sticky
+// .b-sidebar sits 1.5rem below the navbar (its `top` above), and the item's label starts its link's
+// 0.4em top padding further down, at the menu's $control-font. .doc-page starts at the navbar's
+// bottom edge (DocPage.vue cancels .main's padding).
+$doc-column-top: 1.5rem + 0.4 * $control-font;
+
 .doc-page {
   --doc-bg: #f7f6f2;
   --doc-surface: #ffffff;
@@ -598,6 +607,9 @@ $trigger-label-indent: calc(2rem - 1px);
   --doc-ink-3: #7a8683;
   --doc-line: #dcdfd9;
   --doc-accent: #0e6b66;
+  // The fades' edge colour (.matrix-fade's 0.8 at the edge): the article's paper, the columns' surface.
+  --doc-bg-fade: rgba(247, 246, 242, 0.8);
+  --doc-surface-fade: rgba(255, 255, 255, 0.8);
 
   @media (prefers-color-scheme: dark) {
     --doc-bg: #151a19;
@@ -606,14 +618,20 @@ $trigger-label-indent: calc(2rem - 1px);
     --doc-ink-3: #86928f;
     --doc-line: #2f3937;
     --doc-accent: #5fc3bc;
+    --doc-bg-fade: rgba(21, 26, 25, 0.8);
+    --doc-surface-fade: rgba(30, 37, 36, 0.8);
   }
 }
 
 .doc-toc {
-  flex: 0 0 17rem;
+  // V2 §3.4: 14px text, and wide enough that the longest label -- "AI-generated Journey Campaigns",
+  // 232px in Inter 600 at 14px (the current entry's weight; advance widths measured from
+  // fonts/Inter-Bold.woff2) -- fits on one line beside the entry's 1.5rem left and 1.25rem right
+  // padding: 232 + 21 + 17.5 = 270.5px, inside 20rem (280px, its 1px divider included).
+  flex: 0 0 20rem;
   overflow-y: auto;
-  // 48px: the title sits level with the page's own eyebrow line.
-  padding: 48px 0 2rem;
+  padding: $doc-column-top 0 2rem;
+  font-size: 1rem; // 14px
   background: var(--doc-surface);
   border-right: 1px solid var(--doc-line);
 
@@ -699,14 +717,28 @@ $trigger-label-indent: calc(2rem - 1px);
   }
 }
 
+// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 2 against the Ask column's 1 (the
+// 2:1 ratio), its top at the shared offset; a position:relative wrapper that the article's fades and
+// thumb are drawn in, over the frame.
+.doc-frame-wrap {
+  --doc-fade: var(--doc-bg-fade);
+  position: relative;
+  flex: 2 1 0;
+  min-width: 0;
+  margin-top: $doc-column-top;
+}
+
 // integrations DOCS-ASK-SPEC §3.4 -- "Ask the docs", the right-most column: the contents column's
 // surface and divider; the prompt fixed at the top, the answer scrolling (flex 1), the Sources pinned
 // at the bottom (at most 40% of the column, scrolling). Each scrolling pane sits in a non-scrolling
-// position:relative wrapper whose fades are pinned to its edges.
+// position:relative wrapper whose fades and thumb are pinned to its edges. V2: half the article's
+// width (flex 1 against the frame's 2).
 .doc-ask {
+  --doc-fade: var(--doc-surface-fade);
   display: flex;
-  flex: 0 0 22rem;
+  flex: 1 1 0;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   background: var(--doc-surface);
   border-left: 1px solid var(--doc-line);
@@ -722,7 +754,7 @@ $trigger-label-indent: calc(2rem - 1px);
 
   .doc-ask-prompt {
     flex: 0 0 auto;
-    padding: 48px 1.25rem 1rem;
+    padding: $doc-column-top 1.25rem 1rem;
     border-bottom: 1px solid var(--doc-line);
 
     .field {
@@ -750,12 +782,18 @@ $trigger-label-indent: calc(2rem - 1px);
     border-top: 1px solid var(--doc-line);
   }
 
+  // The native scrollbar hidden; the pane's .doc-thumb shows the position instead.
   .doc-ask-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     padding: 1rem 1.25rem;
     color: var(--doc-ink-2);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   // The answer: the site's body size (14px).
@@ -790,12 +828,6 @@ $trigger-label-indent: calc(2rem - 1px);
     font-size: 0.9286rem;
   }
 
-  .doc-ask-asof {
-    margin-top: 0.5rem;
-    font-size: 0.8571rem; // 12px
-    color: var(--doc-ink-3);
-  }
-
   .doc-ask-disagree {
     margin-bottom: 1rem;
     padding: 0.75rem;
@@ -819,24 +851,41 @@ $trigger-label-indent: calc(2rem - 1px);
     }
   }
 
-  // D4: the fades -- .matrix-fade's is-on and transition only; full pane width, 3rem, pinned to the
-  // wrapper's edges, fading to the column's own surface (light and dark).
-  .doc-ask-fade-top,
-  .doc-ask-fade-bottom {
-    left: 0;
-    right: 0;
-    height: 3rem;
-  }
+}
 
-  .doc-ask-fade-top {
-    top: 0;
-    background: linear-gradient(to top, transparent, var(--doc-surface));
-  }
+// V2 §3.4 -- the fades of the article, the answer and the Sources: .matrix-fade's look (is-on +
+// transition, 0.8 at the edge), full width, strongest at the edge and clear ~70px in (three text
+// lines), pinned to the wrapper's edges in its own colour (--doc-fade: the article's paper or the
+// column's surface, light and dark).
+.doc-fade-top,
+.doc-fade-bottom {
+  left: 0;
+  right: 0;
+  height: 70px;
+}
 
-  .doc-ask-fade-bottom {
-    bottom: 0;
-    background: linear-gradient(to bottom, transparent, var(--doc-surface));
-  }
+.doc-fade-top {
+  top: 0;
+  background: linear-gradient(to top, transparent, var(--doc-fade));
+}
+
+.doc-fade-bottom {
+  bottom: 0;
+  background: linear-gradient(to bottom, transparent, var(--doc-fade));
+}
+
+// V2 §3.4 -- the display-only scroll thumb replacing the hidden native scrollbars: a 2px grey line on
+// the right edge, no track, never catching a pointer; DocPage shows it only while the content
+// overflows and places it from docsAsk.mjs scrollThumb.
+.doc-thumb {
+  position: absolute;
+  right: 0;
+  z-index: 6;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--doc-ink-3);
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 // Under 1280px the ask column is hidden (the article keeps the room).

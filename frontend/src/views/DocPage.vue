@@ -9,9 +9,11 @@
        Documentation item only. The selected entry takes the page's own paper colour and accent and
        breaks the divider, so it reads as joined to the page on its right (style.scss, "Documentation
        library"). -->
-  <!-- integrations DOCS-ASK-SPEC §3.4: three columns -- the contents, the page (flex), and "Ask the
-       docs" on the right: the prompt fixed at the top, the answer scrolling in the middle, the
-       Sources pinned at the bottom; fades on both scrolling panes. Hidden below 1280px. -->
+  <!-- integrations DOCS-ASK-SPEC §3.4, DOCS-ASK-V2-SPEC §3.4: three columns -- the contents, the page,
+       and "Ask the docs" on the right at half the page's width (2:1): the prompt fixed at the top,
+       the answer scrolling in the middle, the Sources pinned at the bottom. The article, the answer
+       and the Sources each carry ~70px fades and a display-only 2px scroll thumb (native scrollbars
+       hidden), drawn from one measurement per pane (docsAsk.mjs scrollState). Hidden below 1280px. -->
   <section class="doc-page">
     <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
       <p class="doc-toc-title">{{ $t('docs.title') }}</p>
@@ -53,8 +55,16 @@
         </li>
       </ul>
     </nav>
-    <iframe v-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
-      data-cy="doc-frame" @load="onLoad" />
+    <!-- The article scrolls inside its same-origin frame: its fades and thumb are drawn over the frame
+         from the frame window's scroll/resize (onLoad). -->
+    <div class="doc-frame-wrap">
+      <iframe v-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
+        data-cy="doc-frame" @load="onLoad" />
+      <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.article.fade.top }" />
+      <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.article.fade.bottom }" />
+      <span v-if="scroll.article.thumb" class="doc-thumb" aria-hidden="true"
+        :style="{ top: `${scroll.article.thumb.top}px`, height: `${scroll.article.thumb.height}px` }" />
+    </div>
     <aside class="doc-ask" :aria-label="$t('docs.askTitle')" data-cy="doc-ask">
       <form class="doc-ask-prompt" @submit.prevent="ask">
         <p class="doc-toc-title">{{ $t('docs.askTitle') }}</p>
@@ -70,7 +80,7 @@
       </form>
 
       <div class="doc-ask-pane doc-ask-answer">
-        <div ref="answer" class="doc-ask-scroll" data-cy="doc-ask-answer" @scroll="fade('answer')">
+        <div ref="answer" class="doc-ask-scroll" data-cy="doc-ask-answer" @scroll="measure('answer')">
           <p v-if="busy" class="doc-ask-line">{{ $t('docs.askWorking') }}</p>
           <p v-else-if="!result" class="doc-ask-line">{{ $t('docs.askIntro') }}</p>
           <p v-else-if="result.kind === 'message'" class="doc-ask-line" data-cy="doc-ask-message">
@@ -88,8 +98,13 @@
                   <span v-else>{{ docName(d.doc) }}</span>
                 </p>
                 <blockquote>{{ d.doc.quote }}</blockquote>
-                <p><b>{{ $t('docs.askRunbookSide') }}</b> {{ d.runbook.breadcrumb }}</p>
-                <blockquote>{{ d.runbook.quote }}</blockquote>
+                <p>
+                  <router-link v-if="appRoute(d.app.route)" :to="appRoute(d.app.route)">
+                    {{ $t('docs.askAppSource', { where: appWhere(d.app) }) }}
+                  </router-link>
+                  <span v-else>{{ $t('docs.askAppSource', { where: appWhere(d.app) }) }}</span>
+                </p>
+                <blockquote>{{ d.app.quote }}</blockquote>
                 <p class="doc-ask-note">{{ d.note }}</p>
               </div>
             </div>
@@ -97,12 +112,14 @@
             <div class="doc-ask-text" data-cy="doc-ask-text" v-html="result.html" />
           </template>
         </div>
-        <div class="matrix-fade doc-ask-fade-top" :class="{ 'is-on': fades.answer.top }" />
-        <div class="matrix-fade doc-ask-fade-bottom" :class="{ 'is-on': fades.answer.bottom }" />
+        <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.answer.fade.top }" />
+        <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.answer.fade.bottom }" />
+        <span v-if="scroll.answer.thumb" class="doc-thumb" aria-hidden="true"
+          :style="{ top: `${scroll.answer.thumb.top}px`, height: `${scroll.answer.thumb.height}px` }" />
       </div>
 
       <div v-if="result && result.kind === 'ok'" class="doc-ask-pane doc-ask-sources" data-cy="doc-ask-sources">
-        <div ref="sources" class="doc-ask-scroll" @scroll="fade('sources')">
+        <div ref="sources" class="doc-ask-scroll" @scroll="measure('sources')">
           <p class="doc-toc-title">{{ $t('docs.askSources') }}</p>
           <p v-if="!result.sources.length" class="doc-ask-line">{{ $t('docs.askNoSource') }}</p>
           <ul v-else>
@@ -114,15 +131,19 @@
                 </router-link>
                 <span v-else>{{ docName(s) }}</span>
               </template>
-              <span v-else>{{ $t('docs.askRunbookSource', { breadcrumb: s.breadcrumb }) }}</span>
+              <template v-else-if="s.kind === 'app'">
+                <router-link v-if="appRoute(s.route)" :to="appRoute(s.route)">
+                  {{ $t('docs.askAppSource', { where: appWhere(s) }) }}
+                </router-link>
+                <span v-else>{{ $t('docs.askAppSource', { where: appWhere(s) }) }}</span>
+              </template>
             </li>
           </ul>
-          <p v-if="result.runbookAsOf" class="doc-ask-asof">
-            {{ $t('docs.askRunbookAsOf', { date: asOf(result.runbookAsOf) }) }}
-          </p>
         </div>
-        <div class="matrix-fade doc-ask-fade-top" :class="{ 'is-on': fades.sources.top }" />
-        <div class="matrix-fade doc-ask-fade-bottom" :class="{ 'is-on': fades.sources.bottom }" />
+        <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.sources.fade.top }" />
+        <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.sources.fade.bottom }" />
+        <span v-if="scroll.sources.thumb" class="doc-thumb" aria-hidden="true"
+          :style="{ top: `${scroll.sources.thumb.top}px`, height: `${scroll.sources.thumb.height}px` }" />
       </div>
     </aside>
   </section>
@@ -135,12 +156,18 @@ import {
 } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { docLinkAction } from '../docFrame.mjs'; // eslint-disable-line import/extensions
 import {
-  MAX_QUESTION, askOutcome, isCurrentSource, isSubmitKey, scrollFade, sourceRoute,
+  MAX_QUESTION, appRoute, appWhere, askOutcome, isCurrentSource, isSubmitKey, scrollState, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
-import { formatMountain } from '../mountainTime.mjs'; // eslint-disable-line import/extensions
 import { askDocs } from '../api';
 
 const LANG_RE = /^[a-z]{2}(-[A-Za-z]{2})?$/;
+
+// A pane with nothing measured: no fades, no thumb.
+const UNSCROLLED = () => ({ fade: { top: false, bottom: false }, thumb: null });
+
+// V2 §3.4: the framed article's native scrollbar hidden -- injected on load, so a page opened on its
+// own keeps its scrollbar; the thumb drawn over the frame replaces it.
+const FRAME_SCROLLBAR_CSS = 'html,body{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}';
 
 export default Vue.extend({
   data() {
@@ -149,7 +176,7 @@ export default Vue.extend({
       busy: false,
       // One question, one answer: the last outcome only (askOutcome), never a history.
       result: null,
-      fades: { answer: { top: false, bottom: false }, sources: { top: false, bottom: false } },
+      scroll: { article: UNSCROLLED(), answer: UNSCROLLED(), sources: UNSCROLLED() },
       maxQuestion: MAX_QUESTION,
       seq: 0,
     };
@@ -208,6 +235,8 @@ export default Vue.extend({
         if (!p) {
           this.$router.replace({ name: '404_page' });
         }
+        // A new frame: nothing measured until it loads.
+        this.scroll.article = UNSCROLLED();
       },
     },
 
@@ -216,18 +245,18 @@ export default Vue.extend({
         if (this.$refs.answer) {
           this.$refs.answer.scrollTop = 0;
         }
-        this.fade('answer');
-        this.fade('sources');
+        this.measure('answer');
+        this.measure('sources');
       });
     },
   },
 
   mounted() {
-    window.addEventListener('resize', this.fadeAll);
+    window.addEventListener('resize', this.measureAll);
   },
 
   beforeDestroy() {
-    window.removeEventListener('resize', this.fadeAll);
+    window.removeEventListener('resize', this.measureAll);
   },
 
   methods: {
@@ -267,6 +296,15 @@ export default Vue.extend({
       return sourceRoute(s.slug, s.id);
     },
 
+    // V2 D6: an in-app source's screen (an in-app path only, else null -- plain text).
+    appRoute(r) {
+      return appRoute(r);
+    },
+
+    appWhere(s) {
+      return appWhere(s);
+    },
+
     // A source whose location is the one shown: the router ignores the click and the frame's src
     // does not change, so scroll the frame to the section (or its top) in place (R9).
     openSource(s) {
@@ -300,18 +338,30 @@ export default Vue.extend({
       return s.heading && s.heading !== name ? `${name} — ${s.heading}` : name;
     },
 
-    asOf(iso) {
-      return formatMountain(iso);
+    // The scroll box of a pane: the answer and Sources scroll themselves; the article scrolls inside
+    // its frame's document (same origin).
+    scrollBox(pane) {
+      if (pane !== 'article') {
+        return this.$refs[pane] || null;
+      }
+      try {
+        const doc = this.$refs.frame && this.$refs.frame.contentDocument;
+        return doc ? (doc.scrollingElement || doc.documentElement) : null;
+      } catch (e) {
+        return null;
+      }
     },
 
-    fade(pane) {
-      const { [pane]: el } = this.$refs;
-      this.fades[pane] = el ? scrollFade(el) : { top: false, bottom: false };
+    // One measurement → the pane's fades and thumb together.
+    measure(pane) {
+      const el = this.scrollBox(pane);
+      this.scroll[pane] = el ? scrollState(el) : UNSCROLLED();
     },
 
-    fadeAll() {
-      this.fade('answer');
-      this.fade('sources');
+    measureAll() {
+      this.measure('article');
+      this.measure('answer');
+      this.measure('sources');
     },
 
     // The frame's own links: another roster page or an admin screen goes through the router (the
@@ -327,6 +377,18 @@ export default Vue.extend({
       if (!doc) {
         return;
       }
+      if (doc.head) {
+        const style = doc.createElement('style');
+        style.textContent = FRAME_SCROLLBAR_CSS;
+        doc.head.appendChild(style);
+      }
+      const win = doc.defaultView;
+      if (win) {
+        const onScroll = () => this.measure('article');
+        win.addEventListener('scroll', onScroll, { passive: true });
+        win.addEventListener('resize', onScroll);
+      }
+      this.measure('article');
       doc.addEventListener('click', (e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
           return;
@@ -354,7 +416,8 @@ export default Vue.extend({
 <style scoped>
 /* The page draws its own margins and background, so the library fills .main edge to edge (.main's
    30px padding; its slim bottom padding too) and the frame scrolls inside itself below the 4.5rem
-   navbar. The contents and ask columns' look is style.scss's "Documentation library" block. */
+   navbar. The columns' look (the 2:1 frame:ask ratio, the shared top offset, the fades and thumbs)
+   is style.scss's "Documentation library" block. */
 .doc-page {
   display: flex;
   margin: -30px -30px -0.5rem;
@@ -363,8 +426,7 @@ export default Vue.extend({
 
 .doc-frame {
   display: block;
-  flex: 1 1 auto;
-  min-width: 0;
+  width: 100%;
   height: 100%;
   border: 0;
 }

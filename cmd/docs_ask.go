@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"path"
@@ -9,16 +10,21 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/core"
 	"github.com/labstack/echo/v4"
 )
 
-// Fork (integrations DOCS-ASK-SPEC §3.1) -- the Documentation page's "Ask the docs" column. Any
-// logged-in user (the documentation pages' own audience, AdminDoc; no permission, D2). The browser
-// never holds the HMAC secret: the fork signs `{mode: "docs", question, lang, runbook, docs}` -- every
-// page of the embedded documentation library, and the per-user runbook decision (D10) -- for the
-// review Lambda and relays its 200 as {data: ...}.
+// Fork (integrations DOCS-ASK-SPEC §3.1, DOCS-ASK-V2-SPEC §3.2) -- the Documentation page's "Ask the
+// docs" column. Any logged-in user (the documentation pages' own audience, AdminDoc; no permission,
+// D2), and every user gets the same answers (V2 D1: no runbook, no per-user flag). The browser never
+// holds the HMAC secret: the fork signs `{mode: "docs", question, lang, docs, app}` -- every page of
+// the embedded documentation library and the in-app corpus the frontend build wrote
+// (frontend/scripts/build-docs-corpus.mjs -> /admin/docs-corpus.json) -- for the review Lambda and
+// relays its 200 as {data: ...}.
+
+// docsCorpusFile is the in-app corpus in the embedded FS (frontend/dist/docs-corpus.json). No route
+// serves it: /admin/* outside /admin/static and /admin/docs is the app page.
+var docsCorpusFile = path.Join(uriAdmin, "docs-corpus.json")
 
 // MaxDocsQuestionChars caps the question (UTF-16 code units -- what the page's textarea and the
 // Lambda count).
@@ -53,7 +59,14 @@ func (a *App) DocsAsk(c echo.Context) error {
 		a.log.Printf("docs ask: question length %d: reading the documentation pages: %v", n, err)
 		return echo.NewHTTPError(http.StatusBadGateway, a.i18n.T("docs.askUnavailable"))
 	}
-	out, err := core.RequestDocsAsk(cfg, req.Question, req.Lang, docs, docsRunbookAllowed(auth.GetUser(c)))
+	// V2 §3.2: the built in-app corpus; missing or not JSON is a broken build -- 502, never a silent
+	// documentation-only call.
+	app, err := a.fs.Read(docsCorpusFile)
+	if err != nil || !json.Valid(app) {
+		a.log.Printf("docs ask: question length %d: reading the in-app corpus %s: invalid or missing (%v)", n, docsCorpusFile, err)
+		return echo.NewHTTPError(http.StatusBadGateway, a.i18n.T("docs.askUnavailable"))
+	}
+	out, err := core.RequestDocsAsk(cfg, req.Question, req.Lang, docs, json.RawMessage(app))
 	if errors.Is(err, core.ErrReviewNotConfigured) {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, a.i18n.T("docs.askNotConfigured"))
 	}
@@ -63,23 +76,6 @@ func (a *App) DocsAsk(c echo.Context) error {
 	}
 	a.log.Printf("docs ask: question length %d: ok", n)
 	return c.JSON(http.StatusOK, okResp{out})
-}
-
-// docsRunbookAllowed is the role boundary of the runbook (DOCS-ASK-SPEC D10, I15): a PERSON (a
-// user-type account, never an API token -- the external BI token holds lists:get_all, §8 G1) whose
-// role holds lists:get_all gets runbook-backed answers; a brand-scoped user (no lists:get_all) gets
-// answers from the documentation pages only. Super Admin by role id: a loaded user carries it in
-// UserRole.ID with UserRoleID zeroed (setupUserFields), so HasPerm's short-circuit never fires --
-// the canDecide precedent (usage_decisions.go) checks both.
-func docsRunbookAllowed(u auth.User) bool {
-	if u.Type != auth.UserTypeUser {
-		return false
-	}
-	if u.UserRole.ID == auth.SuperAdminRoleID || u.UserRoleID == auth.SuperAdminRoleID {
-		return true
-	}
-	_, ok := u.PermissionsMap[auth.PermListGetAll]
-	return ok
 }
 
 // docPages reads every documentation page from the embedded FS AdminDoc serves (/admin/docs/*.html),

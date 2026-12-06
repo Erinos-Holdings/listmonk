@@ -246,23 +246,23 @@ type DocPage struct {
 	HTML string `json:"html"`
 }
 
-// RequestDocsAsk POSTs the signed `{mode: "docs", question, lang, docs}` (integrations
-// DOCS-ASK-SPEC §3.1) through its own 28 s client, signed and relayed exactly as the alt bodies
-// (postSigned): a 200's JSON verbatim, anything else an error. Nothing is stored and nothing of the
-// question is logged here. cfg.Client overrides the client (tests). runbook is the caller's
-// per-user decision (DOCS-ASK-SPEC D10): false and the Lambda answers from the pages alone.
-func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage, runbook bool) (json.RawMessage, error) {
+// RequestDocsAsk POSTs the signed `{mode: "docs", question, lang, docs, app}` (integrations
+// DOCS-ASK-SPEC §3.1, DOCS-ASK-V2-SPEC §3.2) through its own 28 s client, signed and relayed exactly
+// as the alt bodies (postSigned): a 200's JSON verbatim, anything else an error. Nothing is stored
+// and nothing of the question is logged here. cfg.Client overrides the client (tests). app is the
+// built in-app corpus (frontend dist/docs-corpus.json), sent as is; there is no runbook key (V2 D1).
+func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage, app json.RawMessage) (json.RawMessage, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	// The pages are HTML: no < escaping (equal JSON, a smaller body).
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(struct {
-		Mode     string    `json:"mode"`
-		Question string    `json:"question"`
-		Lang     string    `json:"lang"`
-		Runbook  bool      `json:"runbook"`
-		Docs     []DocPage `json:"docs"`
-	}{"docs", question, lang, runbook, docs}); err != nil {
+		Mode     string          `json:"mode"`
+		Question string          `json:"question"`
+		Lang     string          `json:"lang"`
+		Docs     []DocPage       `json:"docs"`
+		App      json.RawMessage `json:"app"`
+	}{"docs", question, lang, docs, app}); err != nil {
 		return nil, err
 	}
 	return postSigned(cfg, bytes.TrimSpace(buf.Bytes()), docsAskClient)

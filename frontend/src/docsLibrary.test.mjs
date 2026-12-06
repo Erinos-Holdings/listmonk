@@ -203,7 +203,14 @@ test('the page: contents | frame | ask column; the frame carries the route hash'
   assert.ok(t.indexOf('class="doc-frame"') < t.indexOf('class="doc-ask"'));
   assert.match(page, /docHref\(this\.page\.slug\) \+ \(/, 'src = docHref(slug) + hash');
   const scss = read('./assets/style.scss');
-  assert.match(scss, /\.doc-ask \{\s*display: flex;\s*flex: 0 0 22rem;/);
+  // DOCS-ASK-V2-SPEC §3.4: the Ask column is half the article's width (flex 1 against the frame's 2),
+  // and the three column tops share one offset (level with the nav's "Dashboards" item).
+  assert.match(scss, /\.doc-ask \{\s*--doc-fade: [^;]+;\s*display: flex;\s*flex: 1 1 0;/);
+  assert.match(scss, /\.doc-frame-wrap \{[^}]*flex: 2 1 0;[^}]*margin-top: \$doc-column-top;/);
+  assert.match(scss, /\$doc-column-top: 1\.5rem \+ 0\.4 \* \$control-font;/);
+  assert.match(scss, /\.doc-toc \{[^}]*padding: \$doc-column-top 0 2rem;\s*font-size: 1rem;/);
+  assert.match(scss, /\.doc-ask-prompt \{\s*flex: 0 0 auto;\s*padding: \$doc-column-top /);
+  assert.doesNotMatch(scss, /22rem/);
   assert.match(scss, /@media screen and \(max-width: 1279px\) \{\s*\.doc-ask \{\s*display: none;/);
   assert.match(read('./api/index.js'), /'\/api\/docs\/ask',\s*\{ question, lang \},\s*\{ camelCase: false, disableToast: true, timeout: 30000 \}/);
 });

@@ -1,11 +1,12 @@
-// Fork (integrations DOCS-ASK-SPEC). Run: node --test src/docsAsk.test.mjs
-// I7: model output reaches the DOM only escaped; the only links are router links to roster slugs.
-// I11: the fade rule.
+// Fork (integrations DOCS-ASK-SPEC, DOCS-ASK-V2-SPEC). Run: node --test src/docsAsk.test.mjs
+// V7 (I7): model output reaches the DOM only escaped; links only to roster slugs and appRoute paths.
+// V8 (I11): the thumb and fade rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, sourceRoute,
+  appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, scrollState,
+  scrollThumb, sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -30,12 +31,30 @@ test('I7: quotes and notes render as text (interpolation, never v-html); the ans
   const htmls = [...page.matchAll(/v-html="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(htmls, ['result.html']);
   assert.match(read('./docsAsk.mjs'), /html: renderAnswer\(data\.answer\)/, 'result.html is renderAnswer output');
-  ['{{ s.quote }}', '{{ d.doc.quote }}', '{{ d.runbook.quote }}', '{{ d.note }}', '{{ d.runbook.breadcrumb }}']
+  ['{{ s.quote }}', '{{ d.doc.quote }}', '{{ d.app.quote }}', '{{ d.note }}']
     .forEach((x) => assert.ok(page.includes(x), x));
-  // Every link in the column is a router-link from route() (sourceRoute) -- no href, no model URL.
+  // Every link in the column is a router-link from route() (sourceRoute) or appRoute() -- no href,
+  // no model URL; an app link renders only under its own v-if on the same appRoute().
   const ask = page.slice(page.indexOf('class="doc-ask"'), page.indexOf('</aside>'));
   assert.doesNotMatch(ask, /<a\b|:href=|href=/);
-  [...ask.matchAll(/<router-link\b[^>]*>/g)].forEach((m) => assert.match(m[0], /:to="route\((s|d\.doc)\)"/));
+  const links = [...ask.matchAll(/<router-link\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(links.length, 4, 'doc source, doc side, app source, app side');
+  links.forEach((l) => assert.match(l, /v-if="(route\((s|d\.doc)\)" :to="route\(\2\)|appRoute\((s\.route|d\.app\.route)\)" :to="appRoute\(\3\))"/, l));
+  // The runbook is gone from the column (V2 D1).
+  assert.doesNotMatch(page, /runbook/i);
+});
+
+test('V7: an in-app source links only to an in-app path; anything else is plain text', () => {
+  ['/brands', '/settings', '/', '/lists/forms', '/brands?pane=usage', '/user/profile'].forEach((r) => assert.equal(appRoute(r), r, r));
+  [
+    '//evil.test', '//evil.test/x', '/a//b', ['java', 'script:alert(1)'].join(''), ['JAVA', 'SCRIPT:x'].join(''), 'https://evil.test/',
+    'http://localhost/admin', 'brands', '', null, undefined, 42, '/brands#x', '/brands?x=<y>', ' /brands', '/brands/../x',
+    '/\\evil.test',
+  ].forEach((r) => assert.equal(appRoute(r), null, String(r)));
+  assert.equal(appWhere({ page: 'Brands', section: 'Usage', field: 'Sunset' }), 'Brands › Usage › Sunset');
+  const en = JSON.parse(read('../../i18n/en.json'));
+  assert.equal(en['docs.askAppSource'], 'In the app: {where}');
+  Object.keys(en).filter((k) => k.startsWith('docs.askRunbook')).forEach((k) => assert.fail(`${k} must be deleted`));
 });
 
 test('I7: a source links only to a roster or analysis slug, with its section id as the hash', () => {
@@ -71,21 +90,45 @@ test('I11: the fades -- top while scrolled down, bottom while more is below, 1px
   assert.deepEqual(scrollFade({ scrollTop: 1.5, scrollHeight: 800, clientHeight: 500 }), { top: true, bottom: true });
 });
 
+test('V8: the scroll thumb -- none without overflow, a minimum height, proportional, clamped at both ends', () => {
+  // No overflow (or within 1px): no thumb.
+  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 500, clientHeight: 500 }), null);
+  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 501, clientHeight: 500 }), null);
+  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 0, clientHeight: 0 }), null);
+  // Height = clientHeight² / scrollHeight: 500² / 1000 = 250; the top travels clientHeight − height.
+  assert.deepEqual(scrollThumb({ scrollTop: 0, scrollHeight: 1000, clientHeight: 500 }), { top: 0, height: 250 });
+  assert.deepEqual(scrollThumb({ scrollTop: 500, scrollHeight: 1000, clientHeight: 500 }), { top: 250, height: 250 });
+  // Proportional mid-scroll: halfway down the range → halfway down the travel.
+  assert.deepEqual(scrollThumb({ scrollTop: 250, scrollHeight: 1000, clientHeight: 500 }), { top: 125, height: 250 });
+  // The minimum height (default 24; a long page): 500² / 100000 = 2.5 → 24.
+  assert.deepEqual(scrollThumb({ scrollTop: 0, scrollHeight: 100000, clientHeight: 500 }), { top: 0, height: 24 });
+  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 100000, clientHeight: 500 }, 40).height, 40);
+  assert.deepEqual(scrollThumb({ scrollTop: 99500, scrollHeight: 100000, clientHeight: 500 }), { top: 476, height: 24 });
+  // Clamped at both ends (an elastic overscroll past either edge).
+  assert.equal(scrollThumb({ scrollTop: -40, scrollHeight: 1000, clientHeight: 500 }).top, 0);
+  assert.equal(scrollThumb({ scrollTop: 900, scrollHeight: 1000, clientHeight: 500 }).top, 250);
+  // One measurement → fades and thumb together.
+  const m = { scrollTop: 250, scrollHeight: 1000, clientHeight: 500 };
+  assert.deepEqual(scrollState(m), { fade: scrollFade(m), thumb: scrollThumb(m) });
+  // The page: the thumbs are display-only and the fades are the V2 classes (the v1 3rem ones are gone).
+  const page = read('./views/DocPage.vue');
+  const thumbs = [...page.matchAll(/<span v-if="scroll\.(\w+)\.thumb" class="doc-thumb" aria-hidden="true"/g)].map((x) => x[1]);
+  assert.deepEqual(thumbs, ['article', 'answer', 'sources']);
+  assert.doesNotMatch(page, /doc-ask-fade/);
+  const scss = read('./assets/style.scss');
+  assert.match(scss, /\.doc-fade-top,\s*\.doc-fade-bottom \{\s*left: 0;\s*right: 0;\s*height: 70px;/);
+  assert.match(scss, /\.doc-thumb \{[^}]*width: 2px;[^}]*pointer-events: none;/);
+  assert.match(scss, /\.doc-ask-scroll \{[^}]*scrollbar-width: none;[\s\S]*?&::-webkit-scrollbar \{\s*display: none;/);
+});
+
 test('the outcome: ok / timeout / unavailable / 502 / 503 / a client timeout, each one line', () => {
-  const corpus = { runbookAsOf: '2026-12-04T17:00:00Z' };
   const ok = askOutcome({
-    status: 'ok', answer: 'Hi', sources: [], discrepancies: [], corpus,
+    status: 'ok', answer: 'Hi', sources: [], discrepancies: [],
   });
+  assert.deepEqual(Object.keys(ok).sort(), ['discrepancies', 'html', 'kind', 'sources']);
   assert.equal(ok.kind, 'ok');
   assert.equal(ok.html, '<p>Hi</p>');
   assert.deepEqual(ok.sources, []);
-  assert.equal(ok.runbookAsOf, '2026-12-04T17:00:00Z');
-  // I15 (D10): a documentation-only answer carries no corpus -- the Sources foot omits "Runbook as of".
-  const docsOnly = askOutcome({
-    status: 'ok', answer: 'Hi', sources: [], discrepancies: [],
-  });
-  assert.equal(docsOnly.runbookAsOf, '');
-  assert.match(read('./views/DocPage.vue'), /<p v-if="result\.runbookAsOf" class="doc-ask-asof">/);
   assert.deepEqual(askOutcome({ status: 'timeout' }), { kind: 'message', key: 'docs.askTimeout' });
   assert.deepEqual(askOutcome({ status: 'unavailable' }), { kind: 'message', key: 'docs.askUnavailable' });
   assert.deepEqual(askOutcome(null, { response: { status: 502 } }), { kind: 'message', key: 'docs.askUnavailable' });
@@ -95,7 +138,7 @@ test('the outcome: ok / timeout / unavailable / 502 / 503 / a client timeout, ea
   ['docs.askTimeout', 'docs.askUnavailable', 'docs.askNotConfigured', 'docs.askTooLong', 'docs.askNoSource', 'docs.askDisagree']
     .forEach((k) => assert.ok(en[k], k));
   assert.equal(en['docs.askNoSource'], 'No source could be verified for this answer.');
-  assert.equal(en['docs.askDisagree'], 'The documentation and the runbook disagree');
+  assert.equal(en['docs.askDisagree'], 'The documentation and the in-app text disagree');
 });
 
 test('Enter asks, Shift+Enter is a new line', () => {

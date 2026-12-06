@@ -1,11 +1,13 @@
 package main
 
-// Fork -- integrations DOCS-ASK-SPEC I5 and I10: POST /api/docs/ask. Registered for any logged-in
-// user (no permission, D2); refuses an empty or over-long (1,001-character) question and a bad lang
-// (400, nothing sent); 503 while app.review_url is empty; a 200 relays the Lambda's JSON as
-// {data: ...} with every documentation page (sorted by file name) signed and sent; a Lambda failure
-// is a 502; the log carries the question's length and the outcome, never its text (I5). The client
-// timeout (28 s) exceeds the Lambda's model budget (20 s) and is below the page's 30 s.
+// Fork -- integrations DOCS-ASK-SPEC I5 and I10, DOCS-ASK-V2-SPEC V2 and V6: POST /api/docs/ask.
+// Registered for any logged-in user (no permission, D2); refuses an empty or over-long
+// (1,001-character) question and a bad lang (400, nothing sent); 503 while app.review_url is empty;
+// a 200 relays the Lambda's JSON as {data: ...} with every documentation page (sorted by file name)
+// and the built in-app corpus signed and sent -- no runbook key, the same body for every user; a
+// missing or invalid corpus is a 502 with nothing sent; a Lambda failure is a 502; the log carries
+// the question's length and the outcome, never its text (I5). The client timeout (28 s) exceeds the
+// Lambda's model budget (20 s) and is below the page's 30 s.
 
 import (
 	"bytes"
@@ -16,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -66,9 +69,19 @@ func TestDocsAskTimeouts(t *testing.T) {
 	}
 }
 
+// testDocsCorpus is a built in-app corpus (frontend/scripts/build-docs-corpus.mjs's shape).
+const testDocsCorpus = `{"entries":[{"ref":"lists.optinHelp","page":"Lists","section":"List","field":"Opt-in","route":"/lists","text":"Double opt-in sends an e-mail <b>first</b>."}]}` + "\n"
+
 // docsAskApp is an App with an i18n, a buffered log and an embedded FS holding two documentation
-// pages (written out of order) and one non-page file.
+// pages (written out of order), one non-page file and the built in-app corpus.
 func docsAskApp(t *testing.T) (*App, *bytes.Buffer) {
+	t.Helper()
+	c := testDocsCorpus
+	return docsAskAppWith(t, &c)
+}
+
+// docsAskAppWith is docsAskApp with the corpus file's content given -- nil leaves it out of the FS.
+func docsAskAppWith(t *testing.T, corpus *string) (*App, *bytes.Buffer) {
 	t.Helper()
 	i, err := i18n.New([]byte(`{"_.code":"en","_.name":"English","docs.askNotConfigured":"off","docs.askUnavailable":"unavailable","docs.askTooLong":"too long","globals.messages.invalidData":"invalid"}`))
 	if err != nil {
@@ -76,11 +89,15 @@ func docsAskApp(t *testing.T) (*App, *bytes.Buffer) {
 	}
 	fs, _ := stuffbin.NewFS()
 	dir := t.TempDir()
-	for name, body := range map[string]string{
+	files := map[string]string{
 		"/admin/docs/sunset-policy.html": "<h1>Sunset</h1><h2 id=\"holds\">Holds</h2>",
 		"/admin/docs/audience.html":      "<h1>Audience</h1>",
 		"/admin/docs/notes.txt":          "not a page",
-	} {
+	}
+	if corpus != nil {
+		files["/admin/docs-corpus.json"] = *corpus
+	}
+	for name, body := range files {
 		p := filepath.Join(dir, filepath.Base(name))
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -94,9 +111,9 @@ func docsAskApp(t *testing.T) (*App, *bytes.Buffer) {
 	return &App{i18n: i, log: log.New(&buf, "", 0), fs: fs}, &buf
 }
 
-// The users as setupUserFields loads them: UserRole.ID set, UserRoleID zeroed (§8 G2). staffUser holds
+// The users as setupUserFields loads them: UserRole.ID set, UserRoleID zeroed. staffUser holds
 // lists:get_all (a staff role); brandUser is brand-scoped (list grants only); superUser is role 1 with
-// an empty permission map; apiUser is an API token holding lists:get_all (the BI token's shape, G1).
+// an empty permission map; apiUser is an API token holding lists:get_all.
 func loadedUser(typ string, roleID int, perms ...string) auth.User {
 	u := auth.User{Type: typ, PermissionsMap: map[string]struct{}{}}
 	u.UserRole.ID = roleID
@@ -129,9 +146,9 @@ func postDocsAskAs(t *testing.T, a *App, body string, u auth.User) (*httptest.Re
 	return rec, a.DocsAsk(c)
 }
 
-// I15 (D10): the signed body's runbook flag is the session user's lists:get_all -- true for staff
-// (and Super Admin), false for a brand-scoped user. The flag is inside the signed bytes.
-func TestDocsAskRunbookPerUser(t *testing.T) {
+// V2 (DOCS-ASK-V2-SPEC D1): no runbook -- the signed body has no runbook key, and users of different
+// roles (staff, Super Admin, brand-scoped, an API token) send byte-equal bodies.
+func TestDocsAskSameBodyForEveryUser(t *testing.T) {
 	const secret = "review-test-secret"
 	var gotBody []byte
 	var gotTS, gotSig string
@@ -150,11 +167,11 @@ func TestDocsAskRunbookPerUser(t *testing.T) {
 	ko.Set("app.review_hmac_secret", secret)
 	a, _ := docsAskApp(t)
 
+	var first []byte
 	for _, tc := range []struct {
 		name string
 		user auth.User
-		want bool
-	}{{"staff", staffUser, true}, {"super admin", superUser, true}, {"brand-scoped", brandUser, false}, {"api token", apiUser, false}} {
+	}{{"staff", staffUser}, {"super admin", superUser}, {"brand-scoped", brandUser}, {"api token", apiUser}} {
 		gotBody = nil
 		if _, err := postDocsAskAs(t, a, `{"question":"how do holds work?","lang":"en"}`, tc.user); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
@@ -163,23 +180,84 @@ func TestDocsAskRunbookPerUser(t *testing.T) {
 		if err := json.Unmarshal(gotBody, &sent); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
-		if got := string(sent["runbook"]); got != strconv.FormatBool(tc.want) {
-			t.Fatalf("%s: runbook = %s, want %v (a JSON boolean)", tc.name, got, tc.want)
+		if _, ok := sent["runbook"]; ok || bytes.Contains(bytes.ToLower(gotBody), []byte("runbook")) {
+			t.Fatalf("%s: the signed body carries a runbook key: %s", tc.name, gotBody)
 		}
 		ts, _ := strconv.ParseInt(gotTS, 10, 64)
 		if review.Sign(secret, ts, gotBody) != gotSig {
-			t.Fatalf("%s: the runbook flag is not inside the signed body", tc.name)
+			t.Fatalf("%s: the body is not the signed bytes", tc.name)
+		}
+		if first == nil {
+			first = gotBody
+		} else if !bytes.Equal(first, gotBody) {
+			t.Fatalf("%s: the body differs from the staff user's:\n%s\n%s", tc.name, first, gotBody)
 		}
 	}
-	if docsRunbookAllowed(brandUser) || docsRunbookAllowed(apiUser) || !docsRunbookAllowed(staffUser) || !docsRunbookAllowed(superUser) {
-		t.Fatal("docsRunbookAllowed must be a user-type account holding lists:get_all (or Super Admin)")
+}
+
+// V6 (DOCS-ASK-V2-SPEC §3.2): the built corpus (/admin/docs-corpus.json) is sent as the body's `app`,
+// unchanged; a missing or invalid corpus is a 502 with nothing sent (a broken build, never a silent
+// documentation-only call).
+func TestDocsAskCorpus(t *testing.T) {
+	const secret = "review-test-secret"
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody, _ = io.ReadAll(r.Body)
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer srv.Close()
+	t.Cleanup(func() {
+		ko.Set("app.review_url", "")
+		ko.Set("app.review_hmac_secret", "")
+	})
+	ko.Set("app.review_url", srv.URL)
+	ko.Set("app.review_hmac_secret", secret)
+	const ask = `{"question":"how do I turn on double opt-in?","lang":"en"}`
+
+	a, _ := docsAskApp(t)
+	if _, err := postDocsAsk(t, a, ask); err != nil {
+		t.Fatal(err)
+	}
+	var sent struct {
+		App  json.RawMessage `json:"app"`
+		Docs []core.DocPage  `json:"docs"`
+	}
+	if err := json.Unmarshal(gotBody, &sent); err != nil {
+		t.Fatal(err)
+	}
+	var want, got any
+	_ = json.Unmarshal([]byte(testDocsCorpus), &want)
+	if err := json.Unmarshal(sent.App, &got); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("app sent %s (%v), want the built corpus %s", sent.App, err, testDocsCorpus)
+	}
+	if len(sent.Docs) != 2 {
+		t.Fatalf("docs sent: %+v", sent.Docs)
+	}
+	if !bytes.Contains(gotBody, []byte(`<b>first</b>`)) {
+		t.Fatal("the corpus is sent with HTML escaping")
+	}
+
+	bad := "{not json"
+	empty := ""
+	for name, corpus := range map[string]*string{"missing": nil, "invalid": &bad, "empty": &empty} {
+		gotBody = nil
+		a, logs := docsAskAppWith(t, corpus)
+		if _, err := postDocsAsk(t, a, ask); httpCode(err) != http.StatusBadGateway {
+			t.Fatalf("%s corpus: %v, want 502", name, err)
+		}
+		if gotBody != nil {
+			t.Fatalf("%s corpus: the Lambda was called", name)
+		}
+		if !strings.Contains(logs.String(), "in-app corpus") || strings.Contains(logs.String(), "how do I turn on") {
+			t.Fatalf("%s corpus: log %q", name, logs.String())
+		}
 	}
 }
 
 func TestDocsAsk(t *testing.T) {
 	const secret = "review-test-secret"
 	const question = "SECRET-QUESTION-TEXT how do holds work?"
-	const answer = `{"status":"ok","answer":"A hold...","sources":[],"discrepancies":[],"corpus":{"runbookAsOf":"2026-12-04T17:00:00Z"}}`
+	const answer = `{"status":"ok","answer":"A hold...","sources":[],"discrepancies":[]}`
 
 	var status int
 	var gotBody []byte

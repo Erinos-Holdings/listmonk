@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-docs-corpus.mjs",
     "serve": "vite preview",
     "lint": "eslint --ext .js,.mjs,.vue --ignore-path .gitignore src",
     "prebuild": "eslint --ext .js,.mjs,.vue --ignore-path .gitignore src",
@@ -38,6 +38,7 @@
     "test:campaign-keys": "node --test src/campaignKeys.test.mjs",
     "test:campaign-sync": "node --test src/campaignSync.test.mjs",
     "test:groups": "node --test src/campaignGroups.test.mjs src/naming.test.mjs src/campaignMatrix.test.mjs",
+    "test:docs-ask": "node --test src/docsAsk.test.mjs src/docsCorpus.test.mjs",
     "test": "node --test src/*.test.mjs",
     "postinstall": "cp node_modules/altcha/dist/altcha.umd.cjs ../static/public/static/altcha.umd.js && node -e \"const fs=require('fs');const d='node_modules/emoji-picker-element-data/';const v=JSON.parse(fs.readFileSync(d+'package.json','utf8')).version;fs.copyFileSync(d+'en/emojibase/data.json','public/static/emoji-data-'+v+'.json')\""
   },

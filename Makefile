@@ -20,6 +20,8 @@ FRONTEND_DEPS = \
 	frontend/package.json \
 	frontend/vite.config.js \
 	frontend/.eslintrc.js \
+	i18n/en.json \
+	internal/decisions/lifecycle.json \
 	$(shell find frontend/fontello frontend/public frontend/src -type f)
 
 FRONTEND_EMAIL_BUILDER = frontend/email-builder
