@@ -600,6 +600,8 @@ $trigger-label-indent: calc(2rem - 1px);
 // 0.4em top padding further down, at the menu's $control-font. .doc-page starts at the navbar's
 // bottom edge (DocPage.vue cancels .main's padding).
 $doc-column-top: 1.5rem + 0.4 * $control-font;
+// The Ask column's reading size: the answer and the question typed above it (the user 2026-12-06).
+$doc-answer-font: 1rem;
 
 .doc-page {
   --doc-bg: #f7f6f2;
@@ -735,15 +737,15 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
   }
 }
 
-// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 5 against the Ask column's 3 (Ask at
-// 60% of the article, the user 2026-12-06); a position:relative wrapper that the article's
+// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 2 against the Ask column's 1 (Ask at
+// half the article, the user 2026-12-06); a position:relative wrapper that the article's
 // fades are drawn in, over the frame. The frame starts at the column top like the other two (the
 // user 2026-12-06: its paper reaches the navbar's line); DocPage's alignHeader sets the framed page's
 // header padding so its eyebrow sits level with the side columns' titles.
 .doc-frame-wrap {
   --doc-fade: var(--doc-bg-fade);
   position: relative;
-  flex: 5 1 0;
+  flex: 2 1 0;
   min-width: 0;
   background: var(--doc-bg);
 }
@@ -751,11 +753,11 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 // integrations DOCS-ASK-SPEC §3.4 -- "Ask the docs", the right-most column: the contents column's
 // surface and divider; the prompt pinned at the top; below it the answer and then its Sources in one
 // scrolling pane (the user 2026-12-06), in a non-scrolling position:relative wrapper whose fades are
-// pinned to its edges. 60% of the article's width (flex 3 against the frame's 5).
+// pinned to its edges. Half the article's width (flex 1 against the frame's 2).
 .doc-ask {
   --doc-fade: var(--doc-surface-fade);
   display: flex;
-  flex: 3 1 0;
+  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -781,10 +783,11 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     }
 
     // A fixed-height question box: a drag would resize the answer pane without a scroll, leaving
-    // the fades and thumb on the old geometry (DOCS-ASK-V2 review R6).
+    // the fades on the old geometry (DOCS-ASK-V2 review R6).
     textarea {
       resize: none;
     }
+
 
     .help {
       color: var(--doc-ink-3);
@@ -817,9 +820,9 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     color: var(--doc-ink-2);
   }
 
-  // The answer: the site's body size (14px).
+  // The answer, at the column's reading size (the question box matches it, below).
   .doc-ask-text {
-    font-size: 1rem;
+    font-size: $doc-answer-font;
     line-height: 1.5;
 
     p,
@@ -872,6 +875,14 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     }
   }
 
+}
+
+// The question box reads at the answer's size, not the control model's $control-font (the user
+// 2026-12-06: what you type matches what you read back) -- the ONE exception to the control model's
+// textarea rule, scoped to #app to outrank it.
+#app .doc-ask .doc-ask-prompt .textarea {
+  font-size: $doc-answer-font;
+  line-height: 1.5;
 }
 
 // V2 §3.4 -- the fades of the article, the answer and the Sources: .matrix-fade's look (is-on +

@@ -10,7 +10,7 @@
        breaks the divider, so it reads as joined to the page on its right (style.scss, "Documentation
        library"). -->
   <!-- integrations DOCS-ASK-SPEC §3.4, DOCS-ASK-V2-SPEC §3.4: three columns -- the contents, the page,
-       and "Ask the docs" on the right at 60% of the page's width (5:3, the user 2026-12-06):
+       and "Ask the docs" on the right at half the page's width (2:1, the user 2026-12-06):
        the prompt pinned at the top; below it the answer and then its Sources, scrolling as one. The
        article and the answer each carry ~70px fades and the browser's own scrollbar, shown only
        when the pane overflows (the user 2026-12-06). Hidden below 1280px. -->
@@ -433,7 +433,7 @@ export default Vue.extend({
 <style scoped>
 /* The page draws its own margins and background, so the library fills .main edge to edge (.main's
    30px padding; its slim bottom padding too) and the frame scrolls inside itself below the 4.5rem
-   navbar. The columns' look (the 5:3 frame:ask ratio, the side columns' shared text offset, the
+   navbar. The columns' look (the 2:1 frame:ask ratio, the side columns' shared text offset, the
    fades and thumbs) is style.scss's "Documentation library" block. */
 .doc-page {
   display: flex;
