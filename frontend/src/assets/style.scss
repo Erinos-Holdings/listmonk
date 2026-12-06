@@ -592,8 +592,9 @@ $trigger-label-indent: calc(2rem - 1px);
    light and dark), so the selected entry -- the page's paper colour, its accent on a left bar,
    and no divider on its right -- reads as one piece with the page it opens. */
 
-// integrations DOCS-ASK-V2-SPEC §3.4 -- THE one top offset of the three columns: the contents title,
-// the article frame and the Ask prompt start level with the left navigation's "Dashboards" item
+// integrations DOCS-ASK-V2-SPEC §3.4 -- THE one top offset of the side columns' text: the contents
+// title and the Ask prompt start level with the left navigation's "Dashboards" item (all three
+// columns' backgrounds start at the navbar's line; the article's text keeps its page's own padding)
 // (components/Navigation.vue, the menu's first item). Measured from the nav markup: the sticky
 // .b-sidebar sits 1.5rem below the navbar (its `top` above), and the item's label starts its link's
 // 0.4em top padding further down, at the menu's $control-font. .doc-page starts at the navbar's
@@ -624,14 +625,14 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 }
 
 .doc-toc {
-  // V2 §3.4: 14px text, and wide enough that the longest label -- "AI-generated Journey Campaigns",
-  // 232px in Inter 600 at 14px (the current entry's weight; advance widths measured from
-  // fonts/Inter-Bold.woff2) -- fits on one line beside the entry's 1.5rem left and 1.25rem right
-  // padding: 232 + 21 + 17.5 = 270.5px, inside 20rem (280px, its 1px divider included).
+  // The left navigation's text size ($control-font, the .b-sidebar .menu rule; the user 2026-12-06),
+  // and wide enough that the longest label -- "AI-generated Journey Campaigns", under 232px in
+  // Inter 600 at this size (232px measured at 14px from fonts/Inter-Bold.woff2) -- fits on one line
+  // beside the entry's 1.5rem left and 1.25rem right padding, inside 20rem.
   flex: 0 0 20rem;
   overflow-y: auto;
   padding: $doc-column-top 0 2rem;
-  font-size: 1rem; // 14px
+  font-size: $control-font;
   background: var(--doc-surface);
   border-right: 1px solid var(--doc-line);
 
@@ -693,7 +694,7 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 
     a {
       padding: 0.35rem 1.25rem 0.35rem calc(2.5rem - 3px);
-      font-size: 0.9286rem; // 13px
+      font-size: 0.9286em; // a size down from the entries
     }
   }
 
@@ -717,26 +718,26 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
   }
 }
 
-// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 2 against the Ask column's 1 (the
-// 2:1 ratio), its top at the shared offset; a position:relative wrapper that the article's fades and
-// thumb are drawn in, over the frame.
+// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 3 against the Ask column's 2 (Ask at
+// two-thirds of the article, the user 2026-12-06); a position:relative wrapper that the article's
+// fades and thumb are drawn in, over the frame. The frame starts at the column top like the other two
+// (the user 2026-12-06: its paper reaches the navbar's line); the page's own padding places its text.
 .doc-frame-wrap {
   --doc-fade: var(--doc-bg-fade);
   position: relative;
-  flex: 2 1 0;
+  flex: 3 1 0;
   min-width: 0;
-  margin-top: $doc-column-top;
+  background: var(--doc-bg);
 }
 
 // integrations DOCS-ASK-SPEC §3.4 -- "Ask the docs", the right-most column: the contents column's
-// surface and divider; the prompt fixed at the top, the answer scrolling (flex 1), the Sources pinned
-// at the bottom (at most 40% of the column, scrolling). Each scrolling pane sits in a non-scrolling
-// position:relative wrapper whose fades and thumb are pinned to its edges. V2: half the article's
-// width (flex 1 against the frame's 2).
+// surface and divider; the prompt pinned at the top; below it the answer and then its Sources in one
+// scrolling pane (the user 2026-12-06), in a non-scrolling position:relative wrapper whose fades and
+// thumb are pinned to its edges. Two-thirds of the article's width (flex 2 against the frame's 3).
 .doc-ask {
   --doc-fade: var(--doc-surface-fade);
   display: flex;
-  flex: 1 1 0;
+  flex: 2 1 0;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -782,9 +783,10 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     flex: 1 1 auto;
   }
 
+  // The Sources, after the answer in the same scroll.
   .doc-ask-sources {
-    flex: 0 1 auto;
-    max-height: 40%;
+    margin-top: 1rem;
+    padding-top: 1rem;
     border-top: 1px solid var(--doc-line);
   }
 

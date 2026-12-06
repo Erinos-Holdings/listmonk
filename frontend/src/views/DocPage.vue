@@ -10,10 +10,11 @@
        breaks the divider, so it reads as joined to the page on its right (style.scss, "Documentation
        library"). -->
   <!-- integrations DOCS-ASK-SPEC §3.4, DOCS-ASK-V2-SPEC §3.4: three columns -- the contents, the page,
-       and "Ask the docs" on the right at half the page's width (2:1): the prompt fixed at the top,
-       the answer scrolling in the middle, the Sources pinned at the bottom. The article, the answer
-       and the Sources each carry ~70px fades and a display-only 2px scroll thumb (native scrollbars
-       hidden), drawn from one measurement per pane (docsAsk.mjs scrollState). Hidden below 1280px. -->
+       and "Ask the docs" on the right at two-thirds of the page's width (3:2, the user 2026-12-06):
+       the prompt pinned at the top; below it the answer and then its Sources, scrolling as one. The
+       article and the answer each carry ~70px fades and a display-only 2px scroll thumb (native
+       scrollbars hidden), drawn from one measurement per pane (docsAsk.mjs scrollState). Hidden
+       below 1280px. -->
   <section class="doc-page">
     <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
       <p class="doc-toc-title">{{ $t('docs.title') }}</p>
@@ -110,40 +111,35 @@
             </div>
             <!-- renderAnswer escapes every character of the model's text first (docsAsk.mjs, I7). -->
             <div class="doc-ask-text" data-cy="doc-ask-text" v-html="result.html" />
+            <!-- The user 2026-12-06: the Sources follow the answer and scroll with it (only the
+                 prompt stays pinned). -->
+            <div class="doc-ask-sources" data-cy="doc-ask-sources">
+              <p class="doc-toc-title">{{ $t('docs.askSources') }}</p>
+              <p v-if="!result.sources.length" class="doc-ask-line">{{ $t('docs.askNoSource') }}</p>
+              <ul v-else>
+                <li v-for="(s, i) in result.sources" :key="i">
+                  <blockquote>{{ s.quote }}</blockquote>
+                  <template v-if="s.kind === 'doc'">
+                    <router-link v-if="route(s)" :to="route(s)" @click.native="openSource(s)">
+                      {{ docName(s) }}
+                    </router-link>
+                    <span v-else>{{ docName(s) }}</span>
+                  </template>
+                  <template v-else-if="s.kind === 'app'">
+                    <router-link v-if="appRoute(s.route)" :to="appRoute(s.route)">
+                      {{ $t('docs.askAppSource', { where: appWhere(s) }) }}
+                    </router-link>
+                    <span v-else>{{ $t('docs.askAppSource', { where: appWhere(s) }) }}</span>
+                  </template>
+                </li>
+              </ul>
+            </div>
           </template>
         </div>
         <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.answer.fade.top }" />
         <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.answer.fade.bottom }" />
         <span v-if="scroll.answer.thumb" class="doc-thumb" aria-hidden="true"
           :style="{ top: `${scroll.answer.thumb.top}px`, height: `${scroll.answer.thumb.height}px` }" />
-      </div>
-
-      <div v-if="result && result.kind === 'ok'" class="doc-ask-pane doc-ask-sources" data-cy="doc-ask-sources">
-        <div ref="sources" class="doc-ask-scroll" @scroll="measure('sources')">
-          <p class="doc-toc-title">{{ $t('docs.askSources') }}</p>
-          <p v-if="!result.sources.length" class="doc-ask-line">{{ $t('docs.askNoSource') }}</p>
-          <ul v-else>
-            <li v-for="(s, i) in result.sources" :key="i">
-              <blockquote>{{ s.quote }}</blockquote>
-              <template v-if="s.kind === 'doc'">
-                <router-link v-if="route(s)" :to="route(s)" @click.native="openSource(s)">
-                  {{ docName(s) }}
-                </router-link>
-                <span v-else>{{ docName(s) }}</span>
-              </template>
-              <template v-else-if="s.kind === 'app'">
-                <router-link v-if="appRoute(s.route)" :to="appRoute(s.route)">
-                  {{ $t('docs.askAppSource', { where: appWhere(s) }) }}
-                </router-link>
-                <span v-else>{{ $t('docs.askAppSource', { where: appWhere(s) }) }}</span>
-              </template>
-            </li>
-          </ul>
-        </div>
-        <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.sources.fade.top }" />
-        <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.sources.fade.bottom }" />
-        <span v-if="scroll.sources.thumb" class="doc-thumb" aria-hidden="true"
-          :style="{ top: `${scroll.sources.thumb.top}px`, height: `${scroll.sources.thumb.height}px` }" />
       </div>
     </aside>
   </section>
@@ -176,7 +172,7 @@ export default Vue.extend({
       busy: false,
       // One question, one answer: the last outcome only (askOutcome), never a history.
       result: null,
-      scroll: { article: UNSCROLLED(), answer: UNSCROLLED(), sources: UNSCROLLED() },
+      scroll: { article: UNSCROLLED(), answer: UNSCROLLED() },
       maxQuestion: MAX_QUESTION,
       seq: 0,
     };
@@ -246,7 +242,6 @@ export default Vue.extend({
           this.$refs.answer.scrollTop = 0;
         }
         this.measure('answer');
-        this.measure('sources');
       });
     },
   },
@@ -361,7 +356,6 @@ export default Vue.extend({
     measureAll() {
       this.measure('article');
       this.measure('answer');
-      this.measure('sources');
     },
 
     // The frame's own links: another roster page or an admin screen goes through the router (the
@@ -416,8 +410,8 @@ export default Vue.extend({
 <style scoped>
 /* The page draws its own margins and background, so the library fills .main edge to edge (.main's
    30px padding; its slim bottom padding too) and the frame scrolls inside itself below the 4.5rem
-   navbar. The columns' look (the 2:1 frame:ask ratio, the shared top offset, the fades and thumbs)
-   is style.scss's "Documentation library" block. */
+   navbar. The columns' look (the 3:2 frame:ask ratio, the side columns' shared text offset, the
+   fades and thumbs) is style.scss's "Documentation library" block. */
 .doc-page {
   display: flex;
   margin: -30px -30px -0.5rem;

@@ -240,7 +240,7 @@ test('(c) every b-radio-button group on a page sits in a b-field.segmented', () 
 const INLINE_SIZE_ALLOWED = {
   'views/Campaign.vue': [1, 'a zero-size hidden element (height: 0), not a visible size'],
   'views/CampaignAnalytics.vue': [1, "the arrivals chart's bars: a data-driven bar height"],
-  'views/DocPage.vue': [3, "the article's, answer's and Sources' scroll thumbs: a data-driven thumb height (docsAsk.mjs scrollThumb)"],
+  'views/DocPage.vue': [2, "the article's and the answer's scroll thumbs: a data-driven thumb height (docsAsk.mjs scrollThumb)"],
 };
 
 test('(d) no inline style="" or :style setting font-size or height', () => {

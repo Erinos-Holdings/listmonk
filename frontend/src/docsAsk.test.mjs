@@ -113,7 +113,8 @@ test('V8: the scroll thumb -- none without overflow, a minimum height, proportio
   // The page: the thumbs are display-only and the fades are the V2 classes (the v1 3rem ones are gone).
   const page = read('./views/DocPage.vue');
   const thumbs = [...page.matchAll(/<span v-if="scroll\.(\w+)\.thumb" class="doc-thumb" aria-hidden="true"/g)].map((x) => x[1]);
-  assert.deepEqual(thumbs, ['article', 'answer', 'sources']);
+  // The Sources scroll with the answer (the user 2026-12-06): two scrolling panes, two thumbs.
+  assert.deepEqual(thumbs, ['article', 'answer']);
   assert.doesNotMatch(page, /doc-ask-fade/);
   const scss = read('./assets/style.scss');
   assert.match(scss, /\.doc-fade-top,\s*\.doc-fade-bottom \{\s*left: 0;\s*right: 0;\s*height: 70px;/);
