@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Signing In and Account Security: the password rules, passkeys and authenticator-app codes, when two-factor is required, the "Confirm it's you" check, the password reset link and how long a session lasts. Linked from the left navigation's Documentation group, served to a logged-in user by /admin/docs/:page. Refresh by editing this file and releasing the fork. -->
+<title>Signing In and Account Security</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Your account · Passwords · Two-factor</div>
+  <h1>Signing In and Account Security</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">This page covers what you need to sign in and stay signed in: the password rules, the second step after the password (a passkey or a code from an authenticator app), the "Confirm it's you" check that appears before sensitive changes, the password reset link, and how long a session lasts.</p>
+<p class="meta">Related: <a href="/admin/docs/brand-access" target="_blank" rel="noopener">Brand Access and Roles</a> (what each role can see and do once you are signed in).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Password</h3><p>At least 16 characters, with an upper case letter, a lower case letter, a number and a special character. You set or replace it through the reset link or your Profile page.</p></div>
+  <div class="card"><h3>Two-factor</h3><p>After the password you use a passkey or a 6-digit code from an authenticator app. It is required for every account that can change anything.</p></div>
+  <div class="card"><h3>Confirm it's you</h3><p>Before a change to users, roles, settings, or your own password, email or second factor, you confirm again with your passkey or code.</p></div>
+  <div class="card"><h3>Sessions</h3><p>You stay signed in for 7 days without activity, and for no more than 30 days after a sign-in whatever you do.</p></div>
+</div>
+
+<h2 id="password-rules">What are the password rules?</h2>
+<p>Wherever you set a password, the form shows the rule under the field. A password must have all of these:</p>
+<ul class="plain">
+  <li>At least 16 characters, and 72 at most.</li>
+  <li>At least one upper case letter, one lower case letter, one number and one special character. Anything that is not a letter or a number counts as special, including a space in the middle.</li>
+  <li>No spaces at the start or the end.</li>
+</ul>
+<p>A password that breaks the rule is refused with the same rule text, and nothing is saved. You type the new password twice, in <b>Password</b> and <b>Repeat password</b>; if the two differ you see "Passwords don't match".</p>
+<h2 id="change-password">How do I change my password?</h2>
+<p>If you are signed in, open the account menu at the top right and choose <b>Profile</b>. Type the new password in <b>Password</b> and <b>Repeat password</b>, then click <b>Save</b>. The app asks you to confirm it's you first (see "What is the Confirm it's you check?" on this page). Changing only your name does not ask for this.</p>
+<p>After a password change on the Profile page, the browser you are using stays signed in. Every other browser or device signed in to your account is signed out and needs the new password.</p>
+<p>If you cannot sign in, use the reset link instead (see "How do I reset a forgotten password?" on this page).</p>
+
+<h2 id="reset-password">How do I reset a forgotten password?</h2>
+<p>The same steps set the first password of a new account.</p>
+<ol class="flow">
+  <li><b>Click "Forgot password / New user?" on the login page.</b><span>Enter the email address of your account and click Continue.</span></li>
+  <li><b>Check your inbox.</b><span>The page says "If the account is active, you will receive a password reset email." If no email arrives, check that you typed the address correctly. The email's subject is "Reset your password".</span></li>
+  <li><b>Open the link within 30 minutes.</b><span>After that the link stops working and you see "Invalid or expired reset link". Ask for a new one from the login page. A link works once, and only the newest email's link works.</span></li>
+  <li><b>Choose a new password.</b><span>Type it in New password and Repeat password, following the password rules, and click Reset password.</span></li>
+  <li><b>Sign in.</b><span>You are taken back to the login page. The reset link does not sign you in: you enter your username and new password, then your passkey or authenticator code as usual.</span></li>
+</ol>
+<div class="callout"><p><b>A reset signs you out everywhere.</b> Once the new password is saved, every browser and device that was signed in to your account is signed out.</p>
+<p><b>A reset does not touch your second factor.</b> Your passkeys and authenticator app stay as they were. If you have lost those, see "What if I lose my phone or passkey?" on this page.</p></div>
+<p>If you did not ask for a reset email, ignore it. Your password is unchanged unless someone opens the link and sets a new one.</p>
+
+<h2 id="two-factor">What is two-factor, and when is it required?</h2>
+<p>Two-factor authentication means signing in takes two things: your password, then a second factor that only you hold. There are two kinds, and you can have both:</p>
+<ul class="plain">
+  <li><b>A passkey.</b> Saved on your device and approved through your browser's prompt. On the sign-in page the button is <b>Use a passkey</b>.</li>
+  <li><b>An authenticator app.</b> An app on your phone, such as Google Authenticator or Ente, that shows a 6-digit code. The app labels this "TOTP".</li>
+</ul>
+<p>A passkey is always a second step after the password. It never replaces the password.</p>
+<p><b>Who must have one.</b> Two-factor is required for every account that can change anything: create or edit a campaign, a list, a subscriber, a template, a setting and so on. Accounts that can only view are not required to have one, but can add one. Your Profile page shows a <b>required</b> tag next to "Two-factor authentication" when it applies to you. Which role can change what is in <a href="/admin/docs/brand-access" target="_blank" rel="noopener">Brand Access and Roles</a>.</p>
+<p><b>If it is required and you have none.</b> After your password, instead of the app you see <b>Set up two-factor authentication</b>. On that page either name and add a passkey, or scan the QR code with your authenticator app and enter the 6-digit code it shows. You are signed in once one of them is saved.</p>
+<p><b>If you have a second factor, you are always asked for it</b> at sign-in, required or not. The page shows the passkey button, the code field, or both, depending on what you have set up.</p>
+<div class="warn"><b>Set up two factors, not one.</b><p>A passkey on your laptop plus an authenticator app on your phone means losing one device does not lock you out. While two-factor is required for your account, the app will not let you remove your last remaining factor: add another one first.</p></div>
+
+<h2 id="add-passkey">How do I add a passkey?</h2>
+<ol class="flow">
+  <li><b>Open Profile.</b><span>Account menu at the top right, then Profile. Passkeys are listed under "Two-factor authentication".</span></li>
+  <li><b>Name it.</b><span>Type a name in Passkey name that tells you which device it is, for example "Work laptop".</span></li>
+  <li><b>Click "Add a passkey".</b><span>Confirm it's you when asked, then follow your browser's prompt to save the passkey.</span></li>
+</ol>
+<p>Each passkey appears in the list with its name, the date it was created and when it was last used. Click <b>Remove</b> beside one to delete it, for example for a device you no longer have. You can hold up to 10 passkeys.</p>
+<p>Add a passkey for each device you work from, or keep an authenticator app as well. If the browser cannot use passkeys at all you see "This browser does not support passkeys."</p>
+
+<h2 id="add-authenticator">How do I set up an authenticator app?</h2>
+<ol class="flow">
+  <li><b>Open Profile.</b><span>Account menu at the top right, then Profile. Find the TOTP row under "Two-factor authentication".</span></li>
+  <li><b>Click Enable.</b><span>Confirm it's you when asked. A QR code and a Secret key appear.</span></li>
+  <li><b>Scan the QR code.</b><span>Use the authenticator app on your phone. If you cannot scan, type the Secret key into the app instead.</span></li>
+  <li><b>Enter the 6-digit code and click Enable.</b><span>The row then reads "Your account is protected with TOTP 2FA".</span></li>
+</ol>
+<p>To switch it off, click <b>Disable</b> on the same row. If two-factor is required for your account and the authenticator app is your only factor, Disable is refused until you add a passkey first. To move to a new phone, sign in with the old phone or a passkey, add a passkey if you have none, disable the authenticator app, and enable it again with the new phone.</p>
+<p>If a code is refused ("Invalid TOTP code", or "Invalid value" on the sign-in page), wait for the app to show the next code and try again. If the app says there were too many wrong codes, use a passkey or wait as the message says.</p>
+
+<h2 id="confirm-its-you">What is the "Confirm it's you" check?</h2>
+<p>Being signed in is not enough for the most sensitive changes. Before one of them, a dialog titled <b>Confirm it's you</b> opens and asks for your passkey or a 6-digit authenticator code.</p>
+<p>The check appears before:</p>
+<ul class="plain">
+  <li>Changing your own password or email address on the Profile page.</li>
+  <li>Adding or removing a passkey, or enabling or disabling your authenticator app.</li>
+  <li>Creating, editing or deleting a user, including resetting someone's two-factor.</li>
+  <li>Creating, editing or deleting a role.</li>
+  <li>Saving anything on the Settings pages.</li>
+</ul>
+<p>Once you confirm, the change goes through, and further changes of this kind in the next few minutes do not ask again. If you click Cancel, nothing is changed. Everyday work such as building and sending campaigns never asks for it.</p>
+
+<h2 id="lost-factor">What if I lose my phone or passkey?</h2>
+<p>If you still have one working factor, sign in with it, open Profile, remove the lost one and add a replacement.</p>
+<p>If you have none left, you cannot fix it yourself, and the password reset link will not help because it only changes the password. Ask a colleague who manages users. They should confirm the request with you by voice or in person first. They open your account on the Users page and click <b>Reset two-factor</b>. That removes every second factor on your account and signs you out everywhere. At your next sign-in, after your password, you set up a new passkey or authenticator app. Nobody can reset their own two-factor this way.</p>
+<h2 id="sessions">How long do I stay signed in?</h2>
+<ul class="plain">
+  <li><b>7 days without activity.</b> Each time you use the app the 7 days start again. Leave it untouched for 7 days and you are signed out.</li>
+  <li><b>30 days at most.</b> However active you are, a session ends 30 days after you signed in, and you sign in again with your password and second factor.</li>
+</ul>
+<p>You are also signed out everywhere when your password is reset, when a user manager changes your password, and when a user manager resets your two-factor. Your other browsers are signed out when you change your password on the Profile page or make any change to your passkeys or authenticator app. To sign out yourself, choose <b>Logout</b> from the account menu.</p>
+<p>When a session ends while the app is open, a <b>Session expired</b> box appears with a "Sign in again" button. If you were editing a campaign, the box tells you that your unsaved edits were kept in that browser. After you sign in you are asked whether to restore them, and you must then click Save Changes to keep them. Kept edits cannot be restored if more than 7 days pass, if a different person signs in on that browser, or if the campaign was started or sent in the meantime. Only the campaign editor keeps edits this way; on any other page, save before you step away.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The password policy as built Sep 30, 2026: the rule applied wherever a password is set, and the wording shown on the forms.</li>
+  <li><span class="pill">Internal</span> The two-factor design: passkeys and authenticator apps, who is required to hold one, the "Confirm it's you" check on profile, user, role and settings changes, and the two-factor reset on the Users page.</li>
+  <li><span class="pill">Internal</span> The session rules (7 days idle, 30 days in total) and the campaign editor's kept edits when a session ends.</li>
+  <li><span class="pill">Internal</span> The sign-in, reset and set-up pages and the Profile and Users pages as they appear in the app on Dec 6, 2026.</li>
+</ul>
+</div>
+</body>
+</html>

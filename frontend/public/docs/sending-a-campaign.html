@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Sending a Campaign: what a campaign needs before it can go out (a brand, one list, the From, a language, a standard name, a passing inspection) and how to pause, cancel and archive it. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Sending a Campaign</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Campaigns · Setup · Start, pause and cancel</div>
+  <h1>Sending a Campaign</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">A campaign goes out for one brand, to one list, in one language, from that brand's address. This page walks through what the campaign form asks for and why, what the name must look like, and what Pause, Cancel and the Archive tab do.</p>
+<p class="meta">Related: <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> (the checks a campaign must pass) · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> (the content) · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a> · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a></p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>One brand, one list</h3><p>Pick a brand in the brand selector before you click <b>New</b>. A campaign sends to exactly one list.</p></div>
+  <div class="card"><h3>From follows the list</h3><p>The sender is set from the list's brand. You choose only the display name, from that brand's approved names.</p></div>
+  <div class="card"><h3>One language</h3><p>A campaign reaches only subscribers of its language. <b>English+</b> also reaches people with no known language.</p></div>
+  <div class="card"><h3>Inspect, then start</h3><p><b>Start campaign</b> stays disabled until the saved campaign passes an inspection.</p></div>
+</div>
+
+<h2 id="steps">What are the steps to send a campaign?</h2>
+<ol class="flow">
+  <li><b>Select one brand.</b><span>Use the brand selector at the top of the page. With All brands or a brand group selected, New is disabled.</span></li>
+  <li><b>Click New on the Campaigns page.</b><span>The form opens with today's date in the Name, the Language set to English+, and the brand's list already chosen when the brand has only one ordinary list.</span></li>
+  <li><b>Fill in Name, Language, Subject, List and Sender display name.</b><span>Then click <b>Continue</b>. The campaign is saved as a Draft and the Content tab opens up.</span></li>
+  <li><b>Build the email on the Content tab.</b><span>See <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a>.</span></li>
+  <li><b>Send yourself a test.</b><span>Under <b>Send test message</b>, type an address and click <b>Send</b>. The address must belong to an existing subscriber.</span></li>
+  <li><b>Click Inspect campaign.</b><span>It saves the campaign and inspects it. A passing inspection is needed before the campaign can be started or scheduled.</span></li>
+  <li><b>Click Start campaign, or switch on Send later and click Schedule campaign.</b><span>Under the Send later date, the form shows the send time in Mountain time.</span></li>
+</ol>
+
+<h2 id="new-needs-a-brand">Why is the New campaign button disabled?</h2>
+<p>The <b>New</b> button on the Campaigns page, and <b>Create new</b> under Campaigns in the left navigation, work only when the brand selector is set to a single brand. Otherwise they are greyed out and the hover says <b>Must select a brand first</b>.</p>
+<p>This applies under All brands, under a brand group and under No brand. Pick the brand the campaign is for and the button becomes active.</p>
+<p class="note">The brand selector is a view, not a permission. What you are allowed to open is covered in <a href="/admin/docs/brand-access" target="_blank" rel="noopener">Brand Access and Roles</a>.</p>
+
+<h2 id="one-list">Why can I pick only one list for a campaign?</h2>
+<p>A campaign targets exactly one list. The <b>List</b> field on the campaign form is a single choice: picking another list replaces the first. If a campaign is ever saved with more than one list, the save is refused with <b>A campaign targets exactly one list.</b></p>
+<ul class="plain">
+  <li><b>The choices are the selected brand's lists.</b> Under All brands, every list you can use is offered.</li>
+  <li><b>Most system lists are not offered.</b> Lists that the system fills by itself for a journey are left out of the dropdown, because a one-off email to people partway through a journey is usually a mistake. A campaign that was already saved on one of those lists keeps it.</li>
+  <li><b>An automation's list is fixed once it has started.</b> A paused broadcast's list can still be changed, and the campaign then needs a new inspection.</li>
+</ul>
+<p>To send the same email to a second list, clone the campaign and pick the other list on the copy. Next to List, the <b>Audience</b> field can narrow a broadcast to part of the list; see <a href="/admin/docs/audience" target="_blank" rel="noopener">Audience</a>.</p>
+
+<h2 id="from">Where does the From address come from, and what is a sender display name?</h2>
+<p>You never type a From address. Once a list is chosen, the campaign's From is set from that list's brand, and the note under the field says so: to change the address, the list's brand has to change, not the campaign.</p>
+<p>What you can choose is the <b>Sender display name</b>. The dropdown lists the brand's standard From first, then the brand's approved persona names. A persona is a person's name shown in front of the brand's own address, for example "Natasha at Thirsty Girl". The address behind it stays the brand's address, and each option shows it.</p>
+<ul class="plain">
+  <li><b>Only the listed names are accepted.</b> A From that is neither the brand's standard From nor one of its approved personas is refused when you save.</li>
+  <li><b>Adding or removing a persona</b> is done under <b>Edit sender display names</b>, below the dropdown. Only users who can manage all lists see it. A persona that a draft, scheduled, paused or running campaign is using cannot be removed; its hover lists the campaigns' ids.</li>
+</ul>
+
+<h2 id="language">Who does a campaign's language reach?</h2>
+<p>The <b>Language</b> field decides who on the list receives the campaign. A campaign sends only to subscribers of its language.</p>
+<div class="tablewrap"><table>
+  <tr><th>Language</th><th>Who receives it</th></tr>
+  <tr><td>English+</td><td>Subscribers whose language is English, plus subscribers with no known language</td></tr>
+  <tr><td>Español, Français, Deutsch, Italiano</td><td>Only subscribers with exactly that language</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>A language is required.</b> A campaign with no language cannot be started or scheduled. A new campaign opens on English+.</li>
+  <li><b>To reach a whole list, send one campaign per language.</b> Clone the campaign, change the Language on the copy and translate the content. A subscriber whose language is not one of the supported ones receives no campaign; see <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a></li>
+  <li><b>The language is locked once the campaign has started.</b> A draft can be changed. A scheduled campaign must be unscheduled first, then inspected again. After it has started, clone it and change the language on the copy.</li>
+</ul>
+<div class="warn"><b>An automation never falls back to English.</b><p>The same rule applies to automations. An English+ automation reaches English and no-language subscribers only. A Spanish-speaking person who joins a list that has no Spanish automation receives nothing from it. Each language you want covered needs its own automation. How automations run is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</p></div>
+
+<h2 id="naming">What are the rules for a campaign name?</h2>
+<p>A campaign name is a short handle of 30 characters or fewer. The standard form is a date and a short name, for example <b>11-22-26 BFCM Drop 2</b>. The Name field checks the name as you type and shows a counter.</p>
+<p>A red line under the name blocks saving. It also blocks Send test, Inspect and Start until the name is fixed.</p>
+<div class="tablewrap"><table>
+  <tr><th>Rule</th><th>What to do</th></tr>
+  <tr><td>Length</td><td>30 characters or fewer</td></tr>
+  <tr><td>Spaces</td><td>Use spaces, not underscores</td></tr>
+  <tr><td>Date</td><td>Optional. Write it as MM-DD-YY (11-14-26) or MM-YYYY (11-2026), put it first, and put a space after it</td></tr>
+  <tr><td>A short name</td><td>A date by itself is not a name. Add a short name after it</td></tr>
+  <tr><td>No brand</td><td>Leave the brand out. The Campaigns page shows it as a chip</td></tr>
+  <tr><td>No language</td><td>Leave EN, ES, FR, DE and IT out. The Language field says it</td></tr>
+  <tr><td>No step codes</td><td>Leave out codes like WE1. The list and the journey say which step it is</td></tr>
+  <tr><td>No #</td><td>Write Drop 2, not Drop #2, and put a space after Drop</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>A new campaign starts with today's date</b> already in the Name. Type the short name after it, or press Backspace once to clear the date.</li>
+  <li><b>A capitalised word that is also a language code is blocked.</b> "Make IT Pop" trips the language rule because of IT. Write it in another case.</li>
+  <li><b>Two amber notes do not block saving.</b> One says another open campaign for the same brand and language already has this name. The other says the date in the name is not the send date, counted in Mountain time.</li>
+</ul>
+
+<h2 id="inspect">Why is Start campaign disabled?</h2>
+<p><b>Start campaign</b> and <b>Schedule campaign</b> stay disabled until the saved campaign has a passing inspection. Click <b>Inspect campaign</b> first: it saves the campaign and inspects it, and the tag beside the buttons shows the result (not inspected, inspecting, pass, blocked, edited since, or inspection failed, in which case click Inspect again). What the inspection checks, and how to clear a blocked item, is in <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a>.</p>
+<ul class="plain">
+  <li><b>A change to the content, subject, list, language or sender after a pass needs a new inspection.</b> Renaming or rescheduling does not. The tag changes to "edited since" and Start is disabled again.</li>
+  <li><b>A scheduled campaign cannot have its content changed in place.</b> Unschedule it, save, inspect it again, then schedule it.</li>
+  <li><b>If your account cannot send,</b> Start is shown disabled and its hover says the campaign is ready for final review. Inspect the campaign until it passes, then ask for that review.</li>
+</ul>
+
+<h2 id="pause-cancel">What do Pause, Cancel and Unschedule do to a campaign?</h2>
+<p>Pause and Cancel are icons on the campaign's row on the Campaigns page, shown to accounts that can send, and both ask you to confirm. Unschedule campaign is a button on the campaign's own page.</p>
+<div class="tablewrap"><table>
+  <tr><th>Action</th><th>When it is available</th><th>What happens</th><th>Can it be undone?</th></tr>
+  <tr><td>Pause</td><td>A Running campaign</td><td>Sending stops. The campaign becomes Paused and can be edited</td><td>Yes. Start it again and it continues with the people it has not yet sent to</td></tr>
+  <tr><td>Cancel</td><td>A Running or Paused campaign</td><td>Sending stops for good. The campaign becomes Cancelled</td><td>No. A cancelled campaign cannot be started again. Clone it to send again</td></tr>
+  <tr><td>Unschedule campaign</td><td>A Scheduled campaign</td><td>The campaign goes back to Draft and nothing is sent</td><td>Yes. Schedule it again</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>Emails already sent stay sent.</b> Pause and Cancel only stop what has not gone out yet.</li>
+  <li><b>A running or finished campaign cannot be edited.</b> Pause a running campaign first. If you change a paused campaign, it needs a passing inspection again before it can be resumed.</li>
+  <li><b>A running automation</b> is paused with the <b>Pause campaign</b> button on its own page; what happens to people who join while it is paused is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</li>
+</ul>
+
+<h2 id="archive">What is the Archive tab on a campaign?</h2>
+<p>The <b>Archive</b> tab on the campaign page controls whether the campaign's message is published on the public mailing list archive, a web page anyone can open. It is off unless you switch it on, and it has nothing to do with archiving a list.</p>
+<ul class="plain">
+  <li><b>Publish to public archive</b> is the switch. The link icon beside it opens the campaign's public page.</li>
+  <li><b>URL Slug</b> is a short name for the page's public address, for example my-newsletter-edition-2.</li>
+  <li><b>It can be changed after sending.</b> The tab has its own <b>Save changes</b> button for a running or finished campaign. It is not available on a cancelled campaign.</li>
+  <li><b>The site-wide setting must also be on.</b> Campaigns show on the public archive only while <b>Enable public mailing list archive</b> is switched on in Settings.</li>
+</ul>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The campaign form and the Campaigns page as built on Dec 6, 2026: the New button rule, the single List choice, the Sender display name picker, the Language field, the live name checks, the inspection gate, the status changes and the Archive tab.</li>
+  <li><span class="pill">Internal</span> The server rules behind the form: one list per campaign, the accepted From values, the language rule for broadcasts and automations, and which status changes are allowed.</li>
+  <li><span class="pill">Internal</span> The naming standard for campaign, list and template names.</li>
+</ul>
+</div>
+</body>
+</html>

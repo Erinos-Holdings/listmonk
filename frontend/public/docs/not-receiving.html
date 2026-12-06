@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Why Didn't They Get It?: a troubleshooting walk-through for "this person did not get the email": subscriber and subscription status, holds, bounces, the address check at sign-up, the blocklist, language, the campaign's list and the one-send skips. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Why Didn't They Get It?</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Subscribers · Troubleshooting · The checks in order</div>
+  <h1>Why Didn't They Get It?</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">When someone says "I did not get the email", the answer is almost always on two screens: the person's subscriber record and the campaign page. This page lists the reasons a person is left out of a send, in the order worth checking, and where each one shows in the app.</p>
+<p class="meta">Related: <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (holds) · <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a> · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> · <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Start with the person</h3><p>Open their subscriber record. A <b>Blocklisted</b> status, or an <b>Unsubscribed</b> row for the campaign's list, explains most cases.</p></div>
+  <div class="card"><h3>Then the campaign</h3><p>Check the campaign's list and language. Someone on a different list, or in a different language, was never in the audience.</p></div>
+  <div class="card"><h3>Skips are for one send</h3><p>Journey ±24h, Unengaged 60d and Series purchase leave a person out of one broadcast only. Their subscription does not change.</p></div>
+  <div class="card"><h3>The blocklist is everywhere</h3><p>A blocklisted person gets no email from any brand. Hard bounces, spam complaints and a failed address check at sign-up all end there.</p></div>
+</div>
+
+<h2 id="where-to-start">Where do I start when someone did not get an email?</h2>
+<p>Work through these checks in order. Each one has its own section on this page.</p>
+<ol class="flow">
+  <li><b>Find the person on the Subscribers page.</b><span>Search by email. If they are not there, they never signed up, or signed up with a different address.</span></li>
+  <li><b>Read the status tag at the top of their record.</b><span>Enabled is normal. Blocklisted means no email at all, from any brand.</span></li>
+  <li><b>Open the Subscriptions tab.</b><span>Find the list the campaign was sent to. The row must be there, and it must not say Unsubscribed. Check the brand's other lists too: a hold on any of them stops broadcasts on all of that brand's lists.</span></li>
+  <li><b>Open the Bounces tab.</b><span>It lists every bounce recorded for the person, with the campaign that bounced.</span></li>
+  <li><b>Compare the person's language with the campaign's.</b><span>The Subscribers page has a Lang column (shown when the language selector is on All, English+ or Other). A French subscriber does not get a campaign set to English.</span></li>
+  <li><b>Open the campaign and look for a Skipped tag.</b><span>If the campaign skipped people, the person may have been one of them.</span></li>
+  <li><b>If all of that is clean, the email was probably sent.</b><span>Ask them to check spam and promotions folders. The record's Activity tab shows the campaigns they have opened and clicked.</span></li>
+</ol>
+
+<h2 id="status">What do the subscriber status and the subscription status mean?</h2>
+<p>Every person has one <b>subscriber status</b> for the whole account, and one <b>subscription status</b> for each list they are on. Both must allow the send.</p>
+<div class="tablewrap"><table>
+  <tr><th>Where</th><th>Status</th><th>Do they get the campaign?</th></tr>
+  <tr><td>Subscriber</td><td>Enabled</td><td>Yes, if the list row allows it</td></tr>
+  <tr><td>Subscriber</td><td>Blocklisted</td><td>No. Nothing is sent to them on any list</td></tr>
+  <tr><td>List row</td><td>Confirmed</td><td>Yes</td></tr>
+  <tr><td>List row</td><td>Unconfirmed</td><td>Yes on a Single opt-in list. No on a Double opt-in list, until they confirm</td></tr>
+  <tr><td>List row</td><td>Unsubscribed</td><td>No. This is either a real unsubscribe or a hold</td></tr>
+</table></div>
+<p>The Lists page shows the same thing as counts for each list: Active, Held, Unsub, Blocklisted, and Pending when a list has people waiting to confirm.</p>
+<p>What an unsubscribe covers, and how a person changes it, is in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>.</p>
+
+<h2 id="holds">Is the person on hold?</h2>
+<p>A hold stops a brand's regular sends to someone, usually because they have stopped engaging, and it is not an unsubscribe. A hold on any one of a brand's lists stops broadcasts to that person on all of the brand's lists, even where their row reads Confirmed, and it is not counted as a skip; the rules and the way back are in <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a>.</p>
+<div class="warn"><b>A hold looks like an unsubscribe on the subscriber record.</b><p>On the Subscriptions tab a held list row reads Unsubscribed. The Lists page tells the two apart: held people are counted in its Held column, and real unsubscribes in Unsub. To check one person, open the Subscribers page, pick the list, set Status to Held and search for them.</p></div>
+
+<h2 id="bounces">What happens when an email bounces?</h2>
+<p>A bounce is the receiving mail server telling us it did not deliver the email. Bounces are recorded on the person's Bounces tab. What happens next depends on the kind.</p>
+<div class="tablewrap"><table>
+  <tr><th>Kind</th><th>What it means</th><th>What happens to the person</th></tr>
+  <tr><td>Hard</td><td>A permanent failure, such as an address that does not exist</td><td>Blocklisted on the first one</td></tr>
+  <tr><td>Soft</td><td>A temporary failure, such as a full mailbox</td><td>Recorded only. They stay subscribed and the next campaign is sent to them as usual</td></tr>
+  <tr><td>Complaint</td><td>The person marked the email as spam</td><td>Blocklisted on the first one</td></tr>
+</table></div>
+<p>So a soft bounce explains why one email did not arrive, and a hard bounce explains why no later email arrived either. Complaints are covered in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>.</p>
+<div class="callout"><p><b>Soft-bounce holds are built but not switched on.</b> A rule exists to put someone on hold when their address soft-bounces on at least 3 campaigns spread over at least 14 days, within 90 days. As of Dec 6, 2026 it only reports who it would hold. Nobody is held for soft bounces today.</p></div>
+
+<h2 id="address-check">Why was an address rejected at sign-up?</h2>
+<p>When a brand-new address signs up, an address verifier (Kickbox) checks whether the mailbox can receive mail. This catches typos and made-up addresses before the welcome email goes to them.</p>
+<ul class="plain">
+  <li><b>Only an "undeliverable" result acts.</b> The person is created already Blocklisted and gets no welcome email and no campaigns.</li>
+  <li><b>Any other result lets the sign-up through.</b> That includes the cases where the verifier is unsure or does not answer in time. The check never blocks a sign-up because it was slow.</li>
+  <li><b>Only new addresses are checked.</b> Someone already in the system is not checked again when they join another list.</li>
+  <li><b>A rejected address is checked once more about 7 days later.</b> The second result is recorded for engineering. Nothing is un-blocklisted automatically.</li>
+</ul>
+<p>The usual sign of this: a person who says they signed up and never got a welcome, and whose record shows Blocklisted from the day it was created. Check the spelling of the address first. If the address is right and the mailbox works, ask engineering to reverse it.</p>
+
+<h2 id="blocklist">What does Blocklisted mean, and why is someone blocklisted?</h2>
+<p>Blocklisted is the subscriber status that stops all email. It applies to the person, not to a list or a brand, so a blocklisted person gets nothing from any brand. The app's own wording is "Blocklisted subscribers will never receive any e-mails."</p>
+<p>A person becomes blocklisted in one of these ways:</p>
+<ul class="plain">
+  <li>A hard bounce.</li>
+  <li>A spam complaint.</li>
+  <li>The address verifier rejected the address at sign-up.</li>
+  <li>Someone set the status to Blocklisted by hand.</li>
+</ul>
+<p>The <b>Blocklist composition</b> card shows how many blocklisted people fall under each cause. It is on the Amazon SES dashboard for the whole account and on each brand's detail on the Brands page for that brand's lists. Each person is counted once, under the first cause that matches.</p>
+<div class="warn"><b>Signing up again does not lift a blocklist.</b><p>If a blocklisted person signs up for a brand again, their record is updated but they are not added to the list, and they still get nothing. The person's own way back is in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>.</p></div>
+
+<h2 id="language">Did the campaign's language leave the person out?</h2>
+<p>A campaign set to a language is sent only to subscribers of that language. The rules for matching are short:</p>
+<ul class="plain">
+  <li>A subscriber with no language on record counts as English.</li>
+  <li>A subscriber whose language is French, German, Spanish or Italian gets only the campaign in that language. If the brand sent the campaign in English only, they did not get it.</li>
+  <li>A subscriber with a language value the system does not recognise gets no language-scoped broadcast at all. The Lists page counts these people in a list's Other row, and a warning pops up on the campaign page when you save or start a campaign whose list has any.</li>
+</ul>
+<p>To check, compare the Lang column on the Subscribers page with the campaign's language. How to set a campaign's language is in <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>.</p>
+
+<h2 id="list">Was the person on the list the campaign was sent to?</h2>
+<p>A campaign targets exactly one list, so a person who is only on another list of the same brand was not in the audience; see <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>. A campaign whose Audience is not the whole list also leaves out every list member outside that audience, and they are not counted as skipped; see <a href="/admin/docs/audience" target="_blank" rel="noopener">Audience</a>.</p>
+<p>Check the timing as well. The Subscriptions tab shows when the person joined each list. Someone who joined after the campaign went out was not in its audience.</p>
+
+<h2 id="skips">Did a skip rule leave the person out of the send?</h2>
+<p>Three skip rules can leave a subscribed, enabled person out of one broadcast. Each is decided when the campaign starts sending, applies to that send only, and changes nothing on the person's record.</p>
+<div class="tablewrap"><table>
+  <tr><th>Skip</th><th>Who is skipped</th><th>When it applies</th></tr>
+  <tr><td>Journey ±24h (Smart Sending)</td><td>Anyone who got a journey email from this brand in the last 24 hours, or has a journey step due in the next 24 hours</td><td>On unless the campaign's Smart Sending switch is off</td></tr>
+  <tr><td>Unengaged 60d</td><td>Gmail and Yahoo/AOL addresses that were sent at least 3 of the brand's broadcasts in 60 days and opened and clicked nothing</td><td>Only when the campaign's Unengaged 60d switch is on</td></tr>
+  <tr><td>Series purchase</td><td>Anyone with a paid order in the last 60 days that carries one of the campaign's Purchase tags</td><td>Steps 2 and 3 of a promo series with Purchase tags</td></tr>
+</table></div>
+<p>Where the skip counts show:</p>
+<ul class="plain">
+  <li><b>Before the send,</b> on the campaign page: the Journey ±24h, Unengaged 60d and Series purchase rows show how many people each rule would skip if the campaign went out now. The count is taken again at send time.</li>
+  <li><b>After the send,</b> on the campaign page, the All campaigns page and the Analytics page: a <b>Skipped</b> figure, shown when anyone was skipped. A campaign sent with Smart Sending switched off carries a "Smart Sending off" tag.</li>
+  <li><b>In the Campaign Matrix:</b> the Skipped column, which expands to show the count by reason.</li>
+</ul>
+<p>A person who matches more than one rule is counted once, in this order: Journey ±24h, Series purchase, Unengaged 60d. The app shows counts, not names, so to confirm that one particular person was skipped, check whether they fit a rule: for example, a journey email from the same brand within a day of the send.</p>
+<p>The reasoning behind these rules, and the difference between Unengaged 60d and a hold, is in <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a>. A campaign that finished with fewer sent than intended is a different thing, a shortfall, covered in <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a>.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The send rules as built on Dec 6, 2026: who a campaign's audience includes by subscriber status, subscription status and language, and how the three skips are recorded when a campaign starts.</li>
+  <li><span class="pill">Internal</span> The bounce handling rules: the action for each kind of bounce, the address check at sign-up, and the soft-bounce hold rule and its current report-only state.</li>
+  <li><span class="pill">Internal</span> The app's own labels and help text on the Subscribers, Lists, Campaigns, Brands and dashboard pages.</li>
+  <li><span class="pill">External</span> Kickbox, the email address verification service, described here in general terms only.</li>
+</ul>
+</div>
+</body>
+</html>

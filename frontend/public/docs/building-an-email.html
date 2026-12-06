@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Building an Email: what Marketing needs to know in the visual editor: templates are copied, official footers, columns on mobile, the media library and alt text, the preheader, dark mode and buttons, and the emoji, attribute and product-link pickers. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Building an Email</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Campaigns · The visual editor · How it behaves</div>
+  <h1>Building an Email</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">How the visual editor behaves when you build an email: templates, the official footers, columns, images and alt text, the preheader, dark mode, and the pickers for emoji, names and personalized links.</p>
+<p class="meta">Related: <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> · <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> · <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a> · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>A template is a copy</h3><p>Importing a template copies its design into the campaign. Later template edits do not reach it.</p></div>
+  <div class="card"><h3>The footer is locked</h3><p>Every new visual campaign starts with two official footer blocks, chosen by its brand and language.</p></div>
+  <div class="card"><h3>Columns stay side by side</h3><p>A Columns block has two or three columns and never stacks on a phone.</p></div>
+  <div class="card"><h3>What sends is what you saved</h3><p>The email that goes out is the last saved version, preheader included.</p></div>
+</div>
+
+<h2 id="templates">Why didn't my template change show up in the visual campaign?</h2>
+<p>Because a visual campaign holds its own copy of the design. (In the other formats the campaign uses the live template until it first starts sending, then keeps that copy.) In a visual campaign, <b>Import visual template</b> lets you pick a template and press <b>Import</b>. The editor asks "This will overwrite all content. Continue?" and then copies the template's design into the campaign. From then on the two are separate.</p>
+<ul class="plain">
+  <li><b>Editing a template changes future imports only.</b> A campaign already built from it keeps the design it was given.</li>
+  <li><b>To bring a template change into an existing campaign,</b> import the template again, then Save. The import replaces everything in the campaign's body. Unless the campaign has started, it also sets the campaign's language to the template's.</li>
+  <li><b>A campaign changes only when it is saved.</b> The email that is sent is the version stored at the last Save.</li>
+  <li><b>An imported template gets the official footers.</b> If it has none, the editor adds them at the end. Official footers are the one kind of template whose changes do reach existing campaigns.</li>
+</ul>
+
+<h2 id="official-footers">What are the official footer blocks, and why can't I edit them?</h2>
+<p>Every new visual campaign opens with two locked blocks at the bottom: the <b>Brand footer</b>, then the <b>Corporate footer</b>. They hold the brand's and the company's standard footer, including the unsubscribe link and the link to the preferences page (see <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>). They are locked: they can be moved but not edited or deleted, and to change a footer you edit its official footer template, not the campaign.</p>
+<p>A footer block stores no content of its own. It shows the official footer template that matches the campaign's brand and language, found by the template's name:</p>
+<div class="tablewrap"><table>
+  <tr><th>Block</th><th>Template it uses</th><th>If there is none</th></tr>
+  <tr><td>Corporate footer</td><td>"Official Footer" plus the campaign's language, for example Official Footer EN</td><td>The block shows as missing and the footer is empty</td></tr>
+  <tr><td>Brand footer</td><td>"Official &lt;Brand&gt; Footer" plus the language if one exists, otherwise the brand's footer for every language, "Official &lt;Brand&gt; Footer"</td><td>The block shows as missing and the footer is empty</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>The brand comes from the campaign's list.</b> Until a list is chosen the brand block reads "Choose a list to resolve the brand footer".</li>
+  <li><b>A campaign cannot be started or scheduled without an unsubscribe link.</b> Leave the footer blocks in place and this never comes up.</li>
+</ul>
+<div class="callout"><p><b>Changing an official footer.</b> Edit the official footer template itself. When you save it, the app asks you to confirm and then re-saves everything that carries that footer: draft, scheduled and paused campaigns, templates, and running automations (each is paused, saved and resumed, and only if you are allowed to send campaigns). A campaign that is sending or has finished is not changed. The result message names anything it could not re-save.</p></div>
+
+<h2 id="columns">Do columns stack on a phone?</h2>
+<p>No. A <b>Columns block</b> has two or three columns, never more, and they stay side by side at every screen width. On a phone they stay side by side and get narrower; a column given a fixed width does not shrink. No setting makes them stack.</p>
+<ul class="plain">
+  <li><b>Plan for the narrow version.</b> Three columns on a phone are each a third of a small screen. Short labels, icons and product images work. Paragraphs and long button labels wrap.</li>
+  <li><b>Want one item per row on a phone?</b> Do not use columns for it. Place the blocks one under the other at full width.</li>
+</ul>
+
+<h2 id="media">How do the media library and media tags work?</h2>
+<p>Images are uploaded to the media library and picked from it in the editor. Every upload is prepared for email: an image wider than 1,200 pixels is scaled down, and a file is recompressed when that makes it smaller. An animated GIF over 1.5 MB is refused, and you are asked to re-export it.</p>
+<h3>Tags</h3>
+<ul class="plain">
+  <li><b>Tags keep each brand's images together.</b> A tag is lowercase letters, digits, hyphens and underscores.</li>
+  <li><b>The picker opens already filtered.</b> Inside a campaign it starts on the campaign's brand plus anything in the campaign's Tags field. On the Media page it starts from the brand selected at the top of the app.</li>
+  <li><b>Selected tags narrow the list.</b> With two tags on, you see only images that carry both. <b>All</b> shows everything.</li>
+  <li><b>An upload takes the tags of the current filter.</b> You can change them before uploading.</li>
+  <li><b>Picking an image never changes its tags.</b> To change them, use <b>Edit tags</b> under the image.</li>
+</ul>
+<h3>The dark-mode badge on each image</h3>
+<p>Mail apps do not recolor large images in dark mode, so a dark logo on a transparent background can vanish on a dark screen. Each new upload is checked for this (older images may have no badge). Its tile shows the image over a light and a dark ground, with a badge:</p>
+<div class="tablewrap"><table>
+  <tr><th>Badge</th><th>Meaning</th></tr>
+  <tr><td>ok</td><td>No problem found</td></tr>
+  <tr><td>fixed</td><td>Repaired on upload: a black or grey mark on a transparent background is recolored to a mid grey that reads on light and dark, and a small ring icon with a see-through centre gets a white disc behind it</td></tr>
+  <tr><td>warn: dark-on-transparent</td><td>A colored dark mark on a transparent background. It is not repaired. Check it on the dark half of the tile</td></tr>
+  <tr><td>note</td><td>Kept as uploaded: a solid white background stays a white panel in dark mode. Upload a PNG with a transparent background if you want it to adapt</td></tr>
+</table></div>
+
+<h2 id="alt-text">Who writes the alt text, and what makes it good?</h2>
+<p>Alt text is what a reader gets when an image is not shown, and what a screen reader reads aloud.</p>
+<p>The editor writes it for you. In a draft or paused campaign, shortly after you place an image in an Image block or change the campaign's language, alt text is generated and filled into the block's <b>Alt text</b> field. It is stored at your next Save. The pre-send review generates it again for any image that still needs it (see <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a>). Alt text you wrote yourself is kept unless it is a placeholder, the brand name alone, starts with "image of", is over 125 characters, or is blank on a linked image.</p>
+<h3>The standard</h3>
+<ol class="flow">
+  <li><b>Say what the image communicates, briefly.</b><span>One short phrase, at most 125 characters, never "image of". A product photo gets the product name.</span></li>
+  <li><b>An image with text carries the message of that text.</b><span>Keep a headline or button label word for word. Summarise a paragraph.</span></li>
+  <li><b>A link does not change the alt text.</b><span>Describe what the image shows, not where the link goes. An image that is itself a button uses its label.</span></li>
+  <li><b>Decorative images get a blank alt, only when they are not linked.</b><span>A linked image always gets a description. To mark an image decorative, type in the Alt text field and clear it.</span></li>
+  <li><b>Never a placeholder.</b><span>Not "image", "photo", a file name, or the brand's name alone. A logo is "Thirsty Girl logo".</span></li>
+  <li><b>Always in the campaign's language.</b><span>Generated alt text is rewritten when the language changes.</span></li>
+  <li><b>The test.</b><span>Read the email with every image hidden. If it still carries the main message, the alt text is right.</span></li>
+</ol>
+
+<h2 id="preheader">What is the preheader, and where do I set it?</h2>
+<p>The preheader is the hidden preview text an inbox shows after the subject line. Set it in the <b>Preheader text</b> field on the campaign. The field accepts 500 characters, though the pre-send review warns well before that (see <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a>), and it works with every design because the app adds it to the email for you.</p>
+<ul class="plain">
+  <li><b>It is optional to save.</b> Left empty, the inbox previews whatever text comes first in the body, and both the pre-send review and the start message flag that none is set.</li>
+  <li><b>It can be personalized.</b> The preheader has the same emoji and attribute pickers as the subject.</li>
+  <li><b>Save after changing it.</b> The preheader that is sent is the last saved one.</li>
+</ul>
+<p class="note">Preheader length is one of the checks in <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a>.</p>
+
+<h2 id="dark-mode">How do I check dark mode, and what happens to buttons in Outlook?</h2>
+<p>The campaign preview has three views: <b>Light</b>, <b>Dark (Gmail-style)</b> and <b>Dark (Outlook-style)</b>. Check both dark views before sending.</p>
+<div class="warn"><b>The dark views are a simulation.</b><p>They do not show three things: the way Windows Outlook changes text only, the colors Outlook.com chooses, and the Gmail app on Android recoloring small transparent icons.</p></div>
+<h3>Buttons</h3>
+<p>A Button block has its own <b>Text color</b>, <b>Button color</b> and <b>Button border color</b>. The contrast a button needs on a dark background is checked by the pre-send review (see <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a>). A button built since the current editor keeps its colors in Windows Outlook when its label is plain text on one line; an older email needs a re-save first. Outlook falls back to a simpler button, with square corners and only the label clickable, when:</p>
+<ul class="plain">
+  <li>the label is empty;</li>
+  <li>the label contains emoji or unusual symbols;</li>
+  <li>the label of a Full width button is likely to run past one line;</li>
+  <li>the label is wider than the button's Custom button width.</li>
+</ul>
+<p>For text links, <b>Link color</b> in the editor's Global panel sets one color across the email. Left unset, each mail app uses its own.</p>
+
+<h2 id="pickers">How do I insert an emoji, a first name or a personalized link?</h2>
+<p>Use the pickers. They insert the exact form that works, so there is nothing to type by hand.</p>
+<div class="tablewrap"><table>
+  <tr><th>Picker</th><th>Where it is</th><th>What it inserts</th></tr>
+  <tr><td>Insert emoji</td><td>Subject, Preheader text, a Text block, a Heading block</td><td>The emoji you pick, at the cursor</td></tr>
+  <tr><td>Insert attribute (text)</td><td>Subject, Preheader text, a Text block, a Heading block</td><td>First name (or "there"), Last name, Full name, Email address</td></tr>
+  <tr><td>Insert attribute (links)</td><td>A Button's Url, an Image's Click through URL, and a Text block</td><td>Shop link, Personalize product link, Join link (use in win-back campaigns only)</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>First name (or "there").</b> A subscriber with no first name on record is greeted as "there".</li>
+  <li><b>Shop link.</b> Each subscriber's own link for the campaign's brand. The brand comes from the campaign's list, so the item is greyed out with the note "Choose a list first" until a list is set. How each person's link is chosen is in <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a>.</li>
+  <li><b>Personalize product link.</b> For a link to one product page. Paste the page's address into the field first, then pick this item. It turns the address into each subscriber's own link; see <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a>.</li>
+  <li><b>In a Text block, select the link first.</b> Select the whole link in the block's content box, in its [text](address) form with the brackets included, then pick Shop link or Personalize product link. Inserted with no link selected, the address shows as plain text and is not tracked.</li>
+</ul>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The visual editor, campaign form and media library as built on Dec 6, 2026.</li>
+  <li><span class="pill">Internal</span> The alt text standard Marketing is trained on, the same text the alt text generator follows.</li>
+  <li><span class="pill">External</span> W3C guidance on text alternatives for images (WCAG 1.1.1), in general terms only.</li>
+</ul>
+</div>
+</body>
+</html>

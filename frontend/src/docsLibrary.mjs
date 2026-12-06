@@ -19,12 +19,21 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'ai-journey-campaigns', label: 'docs.aiJourneys' }),
   Object.freeze({ slug: 'ai-inspect', label: 'docs.aiInspect' }),
   Object.freeze({ slug: 'audience', label: 'docs.audience' }),
+  Object.freeze({ slug: 'brand-access', label: 'docs.brandAccess' }),
   Object.freeze({ slug: 'brand-affiliates', label: 'docs.brandAffiliates' }),
+  Object.freeze({ slug: 'building-an-email', label: 'docs.buildingAnEmail' }),
+  Object.freeze({ slug: 'deliverability', label: 'docs.deliverability' }),
+  Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'lifecycle-sources', label: 'docs.journeyEvidence' }),
   Object.freeze({ slug: 'matrices', label: 'docs.matrices' }),
+  Object.freeze({ slug: 'campaign-analytics', label: 'docs.campaignAnalytics' }),
+  Object.freeze({ slug: 'sending-a-campaign', label: 'docs.sendingACampaign' }),
   Object.freeze({ slug: 'shop-link-attribution', label: 'docs.shopLinks' }),
+  Object.freeze({ slug: 'signing-in', label: 'docs.signingIn' }),
   Object.freeze({ slug: 'sms-admin', label: 'docs.smsAdmin' }),
   Object.freeze({ slug: 'sunset-policy', label: 'docs.sunsetPolicy' }),
+  Object.freeze({ slug: 'unsubscribes', label: 'docs.unsubscribes' }),
+  Object.freeze({ slug: 'not-receiving', label: 'docs.notReceiving' }),
 ]);
 
 export const ANALYSIS_PREFIX = 'analysis-';

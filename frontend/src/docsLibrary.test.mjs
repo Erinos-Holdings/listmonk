@@ -15,8 +15,11 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 test('the roster: the Analysis hub first, then the names the user gave, alphabetical; the upstream manual last', () => {
   const labels = DOC_PAGES.map((d) => en[d.label]);
   assert.deepEqual(labels, [
-    'Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Affiliates', 'Journey Evidence Brief',
-    'Matrices', 'Shop Link Attribution', 'SMS Admin', 'Sunset Policy',
+    'Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
+    'Building an Email', 'Deliverability and Brand Health', 'How Automations Run', 'Journey Evidence Brief',
+    'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
+    'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
+    "Why Didn't They Get It?",
   ]);
   assert.equal(DOC_PAGES[0].slug, ANALYSIS_HUB, 'the hub is first');
   labels.forEach((l) => assert.ok(!l.startsWith('_'), `${l}: no label sorts by a prefix`));

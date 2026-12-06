@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Unsubscribes and Manage Preferences: what an unsubscribe covers (the brand, not the list), what the subscriber sees on the preferences page, what a spam complaint does, and what happens when a held person unsubscribes. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Unsubscribes and Manage Preferences</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Subscribers · Consent · The rules</div>
+  <h1>Unsubscribes and Manage Preferences</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">When a person unsubscribes, they leave the brand, not one list. This page says exactly what an unsubscribe covers, what the person sees on the Manage Preferences page, what a spam complaint does, and what happens when someone who is on an inactivity hold unsubscribes.</p>
+<p class="meta">Related: <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (holds and the 365-day rule) · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a> (every other reason an email did not arrive) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> (where unsubscribes are counted per campaign).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Unsubscribe means the brand</h3><p>One unsubscribe takes the person off every marketing list of that brand. Transactional lists and other brands are not touched.</p></div>
+  <div class="card"><h3>Manage Preferences</h3><p>One page for every brand, with an Email box and an SMS box per brand. Unticking a brand's Email box is the same brand-wide unsubscribe.</p></div>
+  <div class="card"><h3>A spam complaint</h3><p>One complaint blocklists the person. A blocklisted person gets no email from any brand, on any list.</p></div>
+  <div class="card"><h3>A held person</h3><p>If someone on an inactivity hold unsubscribes, the hold ends and it becomes a real opt-out. Engagement no longer brings them back.</p></div>
+</div>
+
+<h2 id="what-an-unsubscribe-covers">What does an unsubscribe cover?</h2>
+<p>An unsubscribe made by the person themselves means the brand. It does not matter which email they unsubscribed from or which list that email was sent to.</p>
+<div class="tablewrap"><table>
+  <tr><th>Lists</th><th>What an unsubscribe does</th></tr>
+  <tr><td>Every marketing list of that brand</td><td>Unsubscribed. This is every list that carries the brand and is not marked transactional: the newsletter list, journey and series step lists, purchase-trigger lists, the re-engagement lists, and imported or private segment lists</td></tr>
+  <tr><td>The brand's transactional lists</td><td>Not touched. These are lists with <b>Transactional (not promotional or marketing)</b> ticked on the list form, meant for order, shipping and account email</td></tr>
+  <tr><td>The list the email was sent to</td><td>Always unsubscribed when they use the footer link or the mail app's button, even if it is transactional or has no brand</td></tr>
+  <tr><td>Every other brand</td><td>Not touched. The person keeps every other brand's emails</td></tr>
+</table></div>
+<p>The person is only ever marked <b>Unsubscribed</b> on lists they were already on. An unsubscribe never adds them to a list.</p>
+<p class="note">One exception: if a campaign's list has no brand, the system cannot tell which brand the person means, so the unsubscribe covers only that campaign's list.</p>
+<div class="callout"><p><b>Why brand-wide.</b> A person who clicks Unsubscribe in a journey email does not know that journey has its own list. They mean "stop this brand's marketing". If the unsubscribe covered only that one list, the brand's newsletter would keep arriving, and that is how complaints start.</p></div>
+
+<h2 id="three-ways-to-unsubscribe">What are the three ways a person can unsubscribe?</h2>
+<p>All three unsubscribe the person from every marketing list of the brand. The footer link and the mail app's button also unsubscribe the list the email was sent to; Manage Preferences covers the brand's marketing lists only.</p>
+<ol class="flow">
+  <li><b>The Unsubscribe link in the email footer.</b><span>The link opens a page that shows the person's email address and an <b>Unsubscribe</b> button. Nothing changes until they press the button. They then see an <b>Unsubscribed</b> page with their address and "You have unsubscribed successfully." When the list has no brand, the page names the lists instead.</span></li>
+  <li><b>The mail app's own Unsubscribe button.</b><span>Mail apps such as Gmail can show their own unsubscribe button on our emails. Pressing it unsubscribes at once, with no page to confirm.</span></li>
+  <li><b>Unticking the brand on Manage Preferences.</b><span>The person opens Manage Preferences from the email footer, unticks the brand's Email box and saves.</span></li>
+</ol>
+<p>The Campaign Matrix counts each campaign's unsubscribes by these routes, as <b>Footer</b>, <b>One-click</b> and <b>ManPrf</b>. See <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a>.</p>
+<p class="note">A change staff make by hand on the Subscribers page is different: it changes only the lists you pick.</p>
+
+<h2 id="the-preferences-page">What does the subscriber see on the Manage Preferences page?</h2>
+<p>Manage Preferences is one page for all brands, reached from the link in every email's footer. The link is personal to the recipient, so the page opens on their own preferences with no login.</p>
+<ul class="plain">
+  <li><b>Heading.</b> "Manage Preferences, for Curated brand emails and texts", with the person's email address under it.</li>
+  <li><b>Mobile number.</b> A field to add or change the number used for texts.</li>
+  <li><b>Language.</b> A picker for the language they want their emails in.</li>
+  <li><b>The brands.</b> One row per brand, with an <b>Email</b> box and an <b>SMS</b> box. Curated is first and the rest follow by name. Brands that have not launched yet sit under a <b>Waitlist</b> heading. A box above each column ticks or unticks that column for its section.</li>
+  <li><b>The button.</b> <b>save preferences</b>. Nothing changes until it is pressed. The page then says "Your preferences have been saved."</li>
+</ul>
+<p>A ticked Email box means the person is subscribed to that brand's newsletter. The page shows brands, not lists: journey, series and purchase lists never appear on it.</p>
+<div class="tablewrap"><table>
+  <tr><th>What they do</th><th>What happens</th></tr>
+  <tr><td>Untick a brand's Email box and save</td><td>The brand-wide unsubscribe: every marketing list of that brand</td></tr>
+  <tr><td>Tick a brand's Email box and save</td><td>They are subscribed to that brand's newsletter list only. Journey and purchase lists they were unsubscribed from stay unsubscribed</td></tr>
+  <tr><td>Untick the box above the Email column and save</td><td>A brand-wide unsubscribe for each brand in that section. It is not a blocklist</td></tr>
+  <tr><td>Leave a brand as it was</td><td>Nothing changes for that brand</td></tr>
+</table></div>
+<p>A brand that the sunset policy has paused shows unticked with a short note under its name, starting "Paused" or "Stopped". The note never says "unsubscribed", because the person did not unsubscribe. Ticking the box and saving resumes that brand's emails. The pause itself is explained in <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a>.</p>
+<p class="note">The SMS boxes are separate from email. Unticking Email never changes texts, and the reverse. A dotted SMS box, keyed "Text messaging pending" at the bottom of the page, is a brand that does not send texts yet.</p>
+
+<h2 id="spam-complaints">What happens when someone marks an email as spam?</h2>
+<p>When a mailbox provider tells us a person marked one of our emails as spam, that is a complaint. A single complaint blocklists the person.</p>
+<ul class="plain">
+  <li><b>It is everywhere, not per brand.</b> A blocklisted person receives no email from any brand, on any list, transactional lists included. A complaint about one brand's email stops all the others too.</li>
+  <li><b>What you see.</b> On the Subscribers page the person's status is <b>Blocklisted</b>. The complaint itself is listed on the <b>Bounces</b> page.</li>
+  <li><b>Signing up again does not undo it.</b> A new sign-up on a brand's form does not subscribe a blocklisted person.</li>
+  <li><b>What the person sees.</b> If they later click an Unsubscribe link in an old email, the page says "Permanently unsubscribed."</li>
+  <li><b>The way back is the person's own.</b> If they open Manage Preferences from an old email and save, the block is lifted in the app and the brands ticked at that save are subscribed again. The same is true of a block set for any other reason. After a complaint, delivery may still be blocked at the mail service until staff clear it.</li>
+</ul>
+<div class="warn"><b>Why so strict.</b><p>Mailbox providers judge us on complaint rates, and a person who complains about one brand is likely to complain about the next. Losing that one person for every brand is the cheaper outcome. How complaint rates affect a brand is in <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a>.</p></div>
+<p class="note">The same <b>Blocklisted</b> status is used for a hard bounce, and staff with permission can set it by hand with <b>Blocklist</b> on the Subscribers page. See <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a>.</p>
+
+<h2 id="held-person-unsubscribes">What happens when a held person unsubscribes?</h2>
+<p>A person on an inactivity hold has not unsubscribed. The sunset policy paused the brand's regular emails because they stopped engaging, and they can still receive the brand's re-engagement emails. <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> explains holds.</p>
+<p>If that person clicks Unsubscribe in a re-engagement email or uses the mail app's button, it is a real opt-out. On Manage Preferences a held brand already shows unticked, so there is nothing to untick there. After the opt-out:</p>
+<ul class="plain">
+  <li>The hold ends and the record becomes an ordinary unsubscribe, across every marketing list of the brand like any other.</li>
+  <li>This applies at every stage, including after the 365-day inactivity suppression.</li>
+  <li>A later click, open or purchase no longer brings them back. Only holds are lifted by engagement, and this is not a hold any more.</li>
+  <li>On Manage Preferences the brand now shows as plain unticked, with no "Paused" or "Stopped" note.</li>
+</ul>
+<p>Other kinds of hold, such as a hold for an address that failed verification, end the same way when the person unsubscribes.</p>
+
+<h2 id="coming-back">Can someone come back after unsubscribing?</h2>
+<p>Yes, but only by their own action. Nothing we send and nothing they buy re-subscribes a person who unsubscribed from a brand.</p>
+<ul class="plain">
+  <li><b>Manage Preferences.</b> Ticking the brand's Email box and saving subscribes them to the brand's newsletter list again.</li>
+  <li><b>Signing up again.</b> A new sign-up for the brand, made after the unsubscribe, subscribes them to the newsletter list again and is treated as a new sign-up.</li>
+  <li><b>Purchases.</b> A purchase does not undo an unsubscribe. A purchase-triggered marketing journey is skipped for a buyer who is not subscribed to the brand's newsletter. Transactional lists skip that check, unless the person unsubscribed from that list itself. See <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</li>
+</ul>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The brand unsubscribe rule as built on Nov 9, 2026: one definition of a brand's marketing lists, used by the footer link, the mail app's one-click button and the Manage Preferences page.</li>
+  <li><span class="pill">Internal</span> The Manage Preferences page as built on Dec 6, 2026: its layout, wording, and what a save writes.</li>
+  <li><span class="pill">Internal</span> The complaint setting (blocklist on the first complaint), in effect since August 2026.</li>
+  <li><span class="pill">Internal</span> The public Unsubscribe pages and the app's own labels, read from the application as released.</li>
+  <li><span class="pill">External</span> RFC 8058, the one-click unsubscribe standard that mail apps use for their Unsubscribe button, described here in general terms only.</li>
+</ul>
+</div>
+</body>
+</html>

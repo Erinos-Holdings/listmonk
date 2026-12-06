@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Brand Access and Roles: how a brand role grants access by brand, what a brand creator's analytics login sees, and why the top bar's brand selector is a view and never a permission. Part of the documentation library, served to a logged-in user. Refresh by editing this file and releasing the fork. -->
+<title>Brand Access and Roles</title>
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Access · Roles · The rule</div>
+  <h1>Brand Access and Roles</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">What you can see and change in this app is decided by two roles on your login: a user role and a brand role. This page explains how a brand role grants access by brand, what a brand creator's analytics login can and cannot see, and why the brand selector at the top of the screen is only a view of what you already have.</p>
+<p class="meta">Related: <a href="/admin/docs/signing-in" target="_blank" rel="noopener">Signing In and Account Security</a> (passwords, two-factor, and the extra check before a role change) · <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a> (what the numbers mean) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Two roles per login</h3><p>The user role says which kinds of work you can do. The brand role says which brands' lists that work reaches.</p></div>
+  <div class="card"><h3>Access is by brand</h3><p>A brand role names brands, never single lists. It covers every list of each brand, including lists added later.</p></div>
+  <div class="card"><h3>Creators see one brand</h3><p>A brand creator's analytics login shows the analytics pages for their own brand and nothing else.</p></div>
+  <div class="card"><h3>The selector is a view</h3><p>The Brand dropdown in the top bar narrows what you look at. It never gives or removes access.</p></div>
+</div>
+
+<h2 id="two-roles">What decides what I can see in the app?</h2>
+<p>Every login has a <b>User role</b> and, optionally, a <b>Brand role</b>. Both are set on the user's form under Users.</p>
+<div class="tablewrap"><table>
+  <tr><th>Role</th><th>What it decides</th><th>Where it is managed</th></tr>
+  <tr><td>User role</td><td>The kinds of work you can do: for example viewing campaigns, sending them, reading analytics, importing subscribers, or changing settings. It also decides which items appear in the left menu.</td><td>Users, then User roles</td></tr>
+  <tr><td>Brand role</td><td>Which brands' lists that work reaches, and at what level: read/write or read-only analytics.</td><td>Users, then Brand roles</td></tr>
+</table></div>
+<p>The two work together. A user role that lets you view campaigns shows you only the campaigns of the brands your brand role covers. A menu item you do not have is simply not shown.</p>
+<p>Some logins are not limited by a brand role at all: a Super Admin, and anyone whose user role grants every list, every subscriber or every campaign, sees those across all brands whatever their brand role says. The Bounces page is not narrowed by brand.</p>
+<p class="note">Creating or changing a role asks you to confirm who you are first. See <a href="/admin/docs/signing-in" target="_blank" rel="noopener">Signing In and Account Security</a>.</p>
+
+<h2 id="brand-roles">How does a brand role grant access by brand?</h2>
+<p>A brand role is a name plus two pick lists of brands. You open it from Users, then Brand roles, then <b>New brand role</b>.</p>
+<div class="tablewrap"><table>
+  <tr><th>Pick list</th><th>What the holder gets for each brand picked</th></tr>
+  <tr><td>Read/write brands</td><td>Every list of the brand, to view, edit and delete (standard journey lists stay locked). Creating a list needs a user role that manages all lists. As far as their user role allows, they can also work with those lists' campaigns and with the people on those lists. A person is one record shared by all brands, so editing, blocklisting or deleting a person changes that person for every brand. The brand's analytics are included.</td></tr>
+  <tr><td>Read-only (analytics) brands</td><td>The analytics pages for the brand, and nothing else. The holder cannot open or edit the brand's lists, subscribers or campaign content.</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>A brand role covers the whole brand.</b> It reaches every list of each brand, including lists added later. There is no way to grant a single list.</li>
+  <li><b>A brand sits at one level only.</b> A brand picked as read/write is not offered as read-only, and the reverse.</li>
+  <li><b>All brands (including brands added later)</b> is the first choice in the read-only pick list. It exists at the read-only analytics level only. Choosing it clears the other read-only picks, because it already includes them.</li>
+  <li><b>Access follows the list's brand.</b> A list belongs to a brand role because of the brand set on the list.</li>
+  <li><b>A list with no brand is not covered by any brand role.</b> Only people who can see every list will see it.</li>
+</ul>
+<div class="warn"><b>Pick only the brands the person should see.</b><p>Every brand added to a brand role is shown to everyone who holds that role. A role made for one brand's creator should hold that one brand.</p></div>
+
+<h2 id="other-brands">Why can't I see another brand's lists or campaigns?</h2>
+<p>Because your brand role does not include that brand. The app shows you the lists of the brands in your brand role, and the campaigns sent to those lists. Other brands' lists and campaigns are left out of every page, every picker and the Brand dropdown in the top bar, and you see only people who are on one of your brands' lists.</p>
+<p>Things to check, in order:</p>
+<ol class="flow">
+  <li><b>Is a brand selected in the top bar?</b><span>If the Brand dropdown is set to one brand, every page is narrowed to it. Set it to All brands and look again.</span></li>
+  <li><b>Does the brand show in the Brand dropdown at all?</b><span>Set the launch filter next to it to All first, because it starts on Launched. The dropdown offers only brands you have access to. A brand that is still missing is not in your brand role, or has no active list.</span></li>
+  <li><b>Is the brand marked "analytics only"?</b><span>Then your brand role holds it as read-only. You can read its numbers on the analytics pages, but you cannot open its lists or campaigns.</span></li>
+  <li><b>Does the list have a brand?</b><span>A list with no brand set is not reached by any brand role.</span></li>
+</ol>
+<p>If you need a brand you do not have, ask an administrator to add it to your brand role. Changing the Brand dropdown will not do it.</p>
+
+<h2 id="brand-analytics">What does a brand creator's Brand Analytics login see?</h2>
+<p>A brand creator can be given a login that reads the analytics for their own brand only. It is built from two parts: a user role that allows reading analytics and nothing more, and a brand role that holds the creator's brand under <b>Read-only (analytics) brands</b>.</p>
+<h3>What they can see</h3>
+<ul class="plain">
+  <li><b>Dashboards.</b> The counts and charts are worked out over their brand's lists only.</li>
+  <li><b>Analytics.</b> Both the Matrix and the Campaign views, for their brand's campaigns only. A campaign appears once it has started sending. Drafts and scheduled campaigns that have not started are not listed.</li>
+  <li><b>The Brand dropdown</b>, showing their brand.</li>
+</ul>
+<h3>What they cannot see or do</h3>
+<ul class="plain">
+  <li>Any other brand's numbers, lists or campaigns.</li>
+  <li>The Campaigns menu: no campaign list, no campaign content, no creating or sending, no Media, no Templates.</li>
+  <li>Forms and the Documentation library are not offered in the menu.</li>
+  <li>The lists themselves. The Lists page opens, but a read-only brand's lists are not shown on it.</li>
+  <li>Subscribers, Users and Settings, unless their user role separately allows them. An analytics login does not.</li>
+</ul>
+<div class="callout"><p><b>Use read-only, never read/write, for a creator.</b> Read/write lets the holder open and edit the brand's lists. A creator who should only read numbers gets the brand under Read-only (analytics) brands.</p></div>
+<p>For what each number means, see <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a>. For the Matrix layout, see <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a>.</p>
+
+<h2 id="analytics-only">What does "analytics only" next to a brand mean?</h2>
+<p>In the Brand dropdown in the top bar, a brand can appear greyed out with the words <b>analytics only</b> after its name. It means your brand role holds that brand as read-only analytics, and the page you are on is not an analytics page.</p>
+<ul class="plain">
+  <li>On the analytics pages (Dashboards and Analytics) the brand can be selected as usual.</li>
+  <li>On every other page the brand cannot be selected, because you have nothing to open for it there.</li>
+  <li>If that brand was selected and you move to a non-analytics page, the page shows All brands instead. Your choice is kept, and comes back when you return to an analytics page.</li>
+</ul>
+<p>A brand you hold as read/write never shows this label.</p>
+
+<h2 id="brand-selector">Does choosing a brand in the top bar change my access?</h2>
+<p>No. The Brand dropdown in the top bar is a view. It narrows the pages to one brand so you are not looking at everything at once. It never grants access to a brand, and it never takes access away.</p>
+<p>What the Brand dropdown offers:</p>
+<ul class="plain">
+  <li><b>All brands</b>: everything you have access to.</li>
+  <li><b>Incubating</b> and <b>Established</b>: two groups of brands. A group is offered whole or not at all, and only to people who can open the Brands page.</li>
+  <li><b>Each brand</b> you have access to, by name.</li>
+  <li><b>No brand</b>: lists with no brand set, offered only if you can see such a list.</li>
+</ul>
+<p>How the Brand dropdown behaves:</p>
+<ul class="plain">
+  <li><b>It only narrows.</b> Whatever you pick, each page shows the part of that brand you already have access to. Picking a brand never shows more than All brands does.</li>
+  <li><b>It only offers what you have.</b> The choices are built from your own lists, so two people can see different dropdowns.</li>
+  <li><b>It is remembered.</b> Your choice stays as you move between pages. If the brand you chose is no longer available to you, the app falls back to All brands.</li>
+  <li><b>One brand means no choice.</b> If you have access to exactly one brand and no unbranded list, the dropdown is fixed on that brand.</li>
+  <li><b>A record of another brand you have access to still opens.</b> If you open a campaign or list of a brand other than the one selected, it opens with a notice saying which brand is selected.</li>
+</ul>
+<p>Next to the Brand dropdown, the launch filter (All, Launched, Waitlist, Pre-send) narrows which brands the dropdown offers and the tables on the Brands page. It starts on Launched. It is also a view only.</p>
+<p>One thing does depend on the selection: creating a campaign needs exactly one brand selected, and a group counts as several brands. See <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The brand role rules as built: brand roles grant by brand at two levels, and the read-only level reaches the analytics pages only.</li>
+  <li><span class="pill">Internal</span> The brand analytics access rules: what an analytics-only login is shown in the menu, the Dashboards page and the Analytics page.</li>
+  <li><span class="pill">Internal</span> The global brand selector rules, including brand groups and the launch filter: a presentation filter, always combined with the user's own access.</li>
+  <li><span class="pill">Internal</span> The app's own screens and labels (the Brand roles form, the user form, the left menu and the top bar), checked against the running code on Dec 6, 2026.</li>
+</ul>
+</div>
+</body>
+</html>

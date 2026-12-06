@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Deliverability and Brand Health: reputation per sending domain, the complaint and bounce limits, the six inputs of Brand health and how the overall status is decided, the Gmail gap, and Google Postmaster data and its lag. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Deliverability and Brand Health</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Deliverability · Reputation · How to read it</div>
+  <h1>Deliverability and Brand Health</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">Deliverability is whether our email reaches the inbox. Each brand earns its own reputation on its own sending domain, and the Brands page turns the signals we can read into one Health status per brand. This page explains the two limits to stay under, the six inputs behind Brand health, and the two reads we have on Gmail: Google Postmaster data and the Gmail gap.</p>
+<p class="meta">Related: <a href="/admin/brands" target="_blank" rel="noopener">Brands</a> (the Health pane) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> (the per-brand and per-campaign columns) · <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (how we stop mailing people who stopped responding).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Reputation is per domain</h3><p>Each brand sends from its own domain and is judged on it. Brand health is one row per brand for that reason.</p></div>
+  <div class="card"><h3>Two limits</h3><p>Keep the complaint rate under 0.1% and the bounce rate under 2%. At or above either, with enough volume to rate, the brand reads <b>Needs attention</b> or worse.</p></div>
+  <div class="card"><h3>Worst of six</h3><p>Brand health is the worst of six inputs: Configuration, Gmail verdict, Gmail spam rate, Engagement, Blocklists and SES.</p></div>
+  <div class="card"><h3>Gmail placement</h3><p>The Gmail gap is the only read we have on whether Gmail put a campaign in the inbox. It is not part of Brand health.</p></div>
+</div>
+
+<h2 id="per-domain">Why does each brand have its own reputation?</h2>
+<p>Each brand sends from its own domain, and the signals we can read arrive per domain. Google Postmaster reports on one sending domain at a time, the blocklist checks look up the brand's domain, and bounce and complaint rates are counted per brand. So Brand health is one row per brand, and the <b>Domain</b> column on the Brands page shows which domain that row is about.</p><div class="callout"><p><b>One thing is shared.</b> All brands send through one Amazon SES account, and that account has its own bounce and complaint rates across every brand. Those are on Dashboards › SES under <b>Account-wide reputation</b>, with the lines at which SES reviews or pauses sending. That pane has no per-brand figures. The Brands page is the per-brand home.</p></div>
+
+<h2 id="limits">What are the limits for complaints and bounces?</h2>
+<p>Two rates matter most for a brand. Both are measured for the brand over the last 30 days, ending yesterday, and shown in the <b>SES</b> box on the brand's detail page.</p>
+<div class="tablewrap"><table>
+  <tr><th>Rate</th><th>How it is counted</th><th>Stay under</th><th>Needs attention</th><th>Issues</th></tr>
+  <tr><td>Complaint rate</td><td>Spam complaints ÷ emails delivered</td><td>0.1%</td><td>0.1% or more</td><td>0.5% or more</td></tr>
+  <tr><td>Bounce rate</td><td>Bounces ÷ emails sent</td><td>2%</td><td>2% or more</td><td>5% or more</td></tr>
+</table></div>
+<p>A rate is only judged once there is enough volume. The bounce rate needs 200 sends in the window. The complaint rate needs 1,000 deliveries or at least 2 complaints. Below that the box says <b>not enough volume to rate</b> and the rate does not count for or against the brand.</p>
+<p>0.1% is one complaint in every 1,000 delivered emails, so on a small send, two complaints are enough to cross it. A person who complains is blocked from all further mail, which is covered in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>. What happens to an address that bounces is in <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a>.</p>
+
+<h2 id="where">Where do I see Brand health?</h2>
+<ul class="plain">
+  <li><b>Brands › Health.</b> One row per brand with its domain, a Health chip for the overall status and for each input, and an As of date. Click a brand to open its detail page.</li>
+  <li><b>The brand's detail page.</b> A <b>Recommended actions</b> list when something is wrong, a <b>Last 30 days</b> strip of the daily status, and one box per input with the numbers behind it and links to where they came from.</li>
+  <li><b>Lists.</b> The <b>Health</b> column shows the chip of the brand that owns each list.</li>
+</ul>
+<p>The chip has four values:</p>
+<div class="tablewrap"><table>
+  <tr><th>Chip</th><th>Colour</th><th>Meaning</th></tr>
+  <tr><td>No issues</td><td>Green</td><td>Nothing is flagged, and at least one input based on real sending has data.</td></tr>
+  <tr><td>Needs attention</td><td>Amber</td><td>At least one input is past its warning line. Nothing is at the Issues line.</td></tr>
+  <tr><td>Issues</td><td>Red</td><td>At least one input is past its Issues line.</td></tr>
+  <tr><td>Insuf data</td><td>Grey</td><td>Not enough data to judge.</td></tr>
+</table></div>
+<p>Brand health is recomputed at the top of every hour. The top bar shows the last and next brand health sync.</p>
+
+<h2 id="six-inputs">What are the six inputs of Brand health?</h2>
+<p>Brand health is the worst of six inputs. Each input has its own chip on the Brands page and its own box on the brand's detail page.</p>
+<div class="tablewrap"><table>
+  <tr><th>Input</th><th>What it means in plain words</th><th>When it turns</th></tr>
+  <tr><td>Configuration</td><td>Does the brand's domain meet Gmail's sender requirements, including one-click unsubscribe and honouring unsubscribes? Read from Google Postmaster.</td><td>Issues when Google marks any requirement as needing work.</td></tr>
+  <tr><td>Gmail verdict</td><td>Gmail's own overall judgement of the domain's mail.</td><td>Issues when Gmail's verdict is that the domain needs work. Needs attention when Gmail says it is compliant but sees little positive feedback from recipients. Insuf data when Gmail says volume is too low.</td></tr>
+  <tr><td>Gmail spam rate</td><td>The share of the domain's mail that Gmail users reported as spam, per day. Brand health uses the worst day of the past week.</td><td>Needs attention at 0.1% or more. Issues at 0.3% or more.</td></tr>
+  <tr><td>Engagement</td><td>The view rate (views ÷ sent) across the brand's last 3 finished broadcasts of at least 100 emails to its list. Automations are not counted.</td><td>Needs attention below 20%. Issues below 10%. The 3 broadcasts, 20% and 10% are the defaults; a brand can be given its own.</td></tr>
+  <tr><td>Blocklists</td><td>Is the brand's domain listed on a public domain blocklist?</td><td>Issues when listed. A lookup that was refused or timed out reads unknown, not listed.</td></tr>
+  <tr><td>SES</td><td>The brand's own bounce rate and complaint rate over the last 30 days, from the service that sends our mail.</td><td>Complaints: Needs attention at 0.1%, Issues at 0.5%. Bounces: Needs attention at 2%, Issues at 5%.</td></tr>
+</table></div>
+<h2 id="how-decided">How is the overall Brand health status decided?</h2>
+<p>The overall Brand health status is the worst of the six inputs. One input at Issues makes the brand read <b>Issues</b>, even when the other five are fine. If nothing is at Issues, one input at Needs attention makes the brand read <b>Needs attention</b>.</p>
+<ul class="plain">
+  <li><b>An input with no data never hides a known one.</b> A brand with five grey inputs and one red input is red.</li>
+  <li><b>Green needs proof from real sending.</b> A brand reads <b>No issues</b> only when at least one of Gmail verdict, Gmail spam rate, Engagement or SES has data. Configuration and Blocklists alone are not enough: a brand that is set up correctly but has not sent reads <b>Insuf data</b>, with a note that it is configured but has no send data yet.</li>
+  <li><b>A domain Google reports under its parent is capped.</b> When Google rolls a sending domain up to a parent domain, the data is the parent's, so a failing Configuration or Gmail verdict reads Needs attention at worst.</li>
+</ul>
+
+<h2 id="red">What does a red Brand health mean, and what do I do?</h2>
+<p>A red <b>Issues</b> chip means at least one of the six Brand health inputs is past its Issues line. It does not say which, so open the brand from Brands › Health.</p>
+<ol class="flow">
+  <li><b>Find the red input.</b><span>On the Brands page each input has its own chip. On the brand's detail page each box carries the same chip beside its name.</span></li>
+  <li><b>Read Recommended actions.</b><span>The detail page lists what to do for each flagged input, for example narrowing sends to engaged subscribers when the complaint or spam rate is high, or finding the list or import that carried bad addresses when the bounce rate is high.</span></li>
+  <li><b>Check the date.</b><span>Every input that has data shows an "as of" date. Gmail data is a day or more old, and the Gmail spam rate keeps the colour of its worst day for about a week.</span></li>
+  <li><b>Look at the Last 30 days strip.</b><span>It shows whether the status is new today or has been there for a while.</span></li>
+</ol>
+<p>The rules that stop us mailing people who no longer open are in the <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a>.</p>
+
+<h2 id="postmaster">What is Google Postmaster Tools, and how late is its data?</h2>
+<p>Google Postmaster Tools is Google's own report on mail sent to Gmail addresses. Three Brand health inputs come from it: Configuration, Gmail verdict and Gmail spam rate. You do not need to open Postmaster. The Brands page reads it for every brand, and each of those boxes links to the Postmaster page it came from.</p>
+<p>Know these limits when you read Postmaster data:</p>
+<ul class="plain">
+  <li><b>It is Gmail only.</b> It says nothing about Yahoo, Outlook or any other provider.</li>
+  <li><b>It lands a day late.</b> The Brands page says so at the top: "Gmail data is Gmail-only and lands a day late." Today's send is not in today's numbers.</li>
+  <li><b>A day with no Gmail data is missing, not zero.</b> When Google returns nothing for the window, the Gmail spam rate box says "No Gmail data in the window" and the input reads Insuf data.</li>
+  <li><b>The spam rate looks back about a week.</b> Brand health takes the worst day of the past week, so one bad day colours the input for about a week and then drops out.</li>
+  <li><b>It is per domain.</b> The numbers cover all mail Gmail sees from that domain.</li>
+</ul>
+<div class="warn"><b>The spam rate counts complaints. It does not say where the mail landed.</b><p>For inbox or spam folder placement, use the Gmail gap.</p></div>
+
+<h2 id="gmail-gap">What is the Gmail gap?</h2>
+<p>The Gmail gap is the only read we have on Gmail inbox placement for a campaign. Gmail loads an email's images through its own proxy only when a person opens the email. So the share of a campaign's Gmail recipients who opened through that proxy is a real open rate. Yahoo is measured the same way on the same campaign and is the control.</p>
+<div class="callout"><p><b>Gmail gap = Gmail open rate ÷ Yahoo open rate.</b> Healthy is about 1. Well below 1 means Gmail recipients are opening far less than Yahoo recipients of the same email, which points to Gmail putting it in spam.</p></div>
+<p>You see the Gmail gap in two places under Analytics:</p>
+<ul class="plain">
+  <li><b>Matrix pane.</b> The <b>Gmail gap</b> group has three columns: Gmail, Yahoo and Gap. The Gap is amber at 0.9 or below and red at 0.5 or below.</li>
+  <li><b>Campaign pane.</b> A <b>Gmail gap</b> line shows the ratio with the Gmail and Yahoo open rates and counts for the campaigns you selected.</li>
+</ul>
+<p>How to read it:</p>
+<ul class="plain">
+  <li><b>Wait about two days.</b> Opens keep arriving, and a fresh campaign reads low.</li>
+  <li><b>Compare with the same brand's previous campaigns first.</b> Each brand's Yahoo audience is different, so its usual gap is the best yardstick.</li>
+  <li><b>No gap is shown</b> for a journey (its recipients are not a fixed set), for a campaign with fewer than 200 Yahoo/AOL recipients, when the campaign has no Gmail recipients, or when no Yahoo recipient has opened yet. Hover the cell and it says which.</li>
+  <li><b>It is a prompt to look, not a verdict.</b> The Gmail gap is not one of the six Brand health inputs and does not change any chip.</li>
+</ul>
+<p>The other columns and rates on these pages are explained in <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> and <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a>.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The brand health rules as built on Dec 6, 2026: the six inputs, their thresholds and the worst-of-six rule, and the Brands, Lists and Dashboard pages that show them.</li>
+  <li><span class="pill">Internal</span> The Gmail gap as built in the Analytics Matrix and Campaign panes, with its colour lines and its minimum Yahoo audience.</li>
+  <li><span class="pill">External</span> Google's published sender guidance for Gmail: keep the reported spam rate below 0.1%, and never reach 0.3%.</li>
+  <li><span class="pill">External</span> Amazon SES account reputation: the bounce and complaint rates at which SES reviews or pauses an account.</li>
+</ul>
+</div>
+</body>
+</html>

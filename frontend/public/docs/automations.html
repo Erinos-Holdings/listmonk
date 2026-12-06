@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- How Automations Run: what an automation is, who it sends to, entry triggers, the Active switch, purchase joins, SKU journeys, the welcome hold and skip, imports, standard journey lists and the journey preview. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>How Automations Run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li b{display:block}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Journeys · Lists · How it works</div>
+  <h1>How Automations Run</h1>
+  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+</header>
+<p class="lede">An automation is a campaign that never finishes. It is attached to one list and sends to each person as they join that list. This page says who an automation sends to, how lists fill themselves from orders, what the list's Active switch does, and why a welcome or a purchase email sometimes does not go out.</p>
+<p class="meta">Related: <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (what each journey email says) · <a href="/admin/docs/lifecycle-sources" target="_blank" rel="noopener">Journey Evidence Brief</a> (the case for the intervals) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> (broadcasts, language, naming).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>One list, each joiner</h3><p>An automation sends to people who join its list after it was started. People already on the list when it started get nothing from it.</p></div>
+  <div class="card"><h3>The Active switch</h3><p>A list with an entry trigger joins nobody until its <b>Active</b> switch is on. The switch turns on only while an automation on the list is running.</p></div>
+  <div class="card"><h3>Opt-in comes first</h3><p>A purchase joins a buyer to a marketing journey list only if they are subscribed to the brand's newsletter. Without that subscription, no journey email is sent.</p></div>
+  <div class="card"><h3>Imports don't welcome</h3><p>An import treats its people as not new by default, so no automation fires for them.</p></div>
+</div>
+
+<h2 id="what-is-an-automation">What is an automation, and who does it send to?</h2>
+<p>On the campaign page, switching on <b>Automation</b> turns a campaign into one that runs until you cancel it. On the Campaigns page, automations are under the <b>Journeys</b> pill and one-off sends are under <b>Broadcasts</b>.</p>
+<ul class="plain">
+  <li><b>One list.</b> An automation must target exactly one list. It cannot be scheduled: it starts sending when you start it.</li>
+  <li><b>New joiners only.</b> It sends to each person who joins the list after it was started. Nobody who was already on the list is emailed.</li>
+  <li><b>The delay.</b> The days field (labelled <b>Days after joining this list</b>, <b>Days after signup</b> or <b>Days after first order</b>, depending on the list) sets how long after the join it sends. 0 sends on join.</li>
+  <li><b>One automation email per join.</b> Each time a person joins a list, they get at most one automation email from that list. This is why every step of a series has its own list.</li>
+  <li><b>Still subscribed to the brand.</b> An automation on a brand's journey list sends only to people who are subscribed on that brand's main newsletter list at the moment it sends. Someone who has unsubscribed from the brand or is on hold gets no journey email while that lasts; if they come back, a pending one can still send. The newsletter list itself, the re-engagement lists, transactional lists and lists with no brand are exempt from this check. A blocklisted person is never sent.</li>
+  <li><b>Language.</b> An automation with a language sends only to joiners of that language, as explained in <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>.</li>
+</ul>
+
+<h2 id="welcome-hold-and-skip">Why did a new subscriber get the welcome late, or not at all?</h2>
+<p>A welcome is an automation on a brand's newsletter list (a public list). Two extra rules apply there and nowhere else.</p>
+<div class="tablewrap"><table>
+  <tr><th>Rule</th><th>What happens</th><th>Why</th></tr>
+  <tr><td>The hold</td><td>The welcome waits at least 10 minutes after each join, even with the delay set to 0</td><td>So an order placed with the sign-up has time to arrive before the welcome is chosen</td></tr>
+  <tr><td>The skip</td><td>A person whose sign-up was also their first order of the brand gets no welcome</td><td>They join the brand's first-order list at the same time, and the thank-you email there takes over</td></tr>
+</table></div>
+<p>The skip applies only when the first order lands around the sign-up: from an hour before it to 10 minutes after it.</p>
+<p class="note">For every other reason a person might miss an email (bounces, blocklist, language, skips), see <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a></p>
+
+<h2 id="imports-and-backfills">Do imports and bulk adds trigger automations?</h2>
+<p>Not unless you ask for it. An automation fires for a new join, and the app lets you say that the people you are adding are not new.</p>
+<ul class="plain">
+  <li><b>Import.</b> The Import page has the switch <b>These subscribers are not new (skip automations)</b>. It is on by default. Turn it off only when the file holds genuinely new sign-ups who should get the welcome.</li>
+  <li><b>Bulk add on the Subscribers page.</b> The add-to-lists dialog has the same option as a checkbox. It is off by default there, so tick it when the people are not new.</li>
+  <li><b>Adding one person by hand.</b> This counts as a new join, and a running automation on that list will send to them.</li>
+</ul>
+
+<h2 id="entry-triggers">What is an entry trigger, and which lists fill themselves?</h2>
+<p>On the list form, <b>List type</b> is either <b>Broadcast</b> or <b>Journey</b>. A Broadcast list fills from sign-ups and imports, and can still host an automation such as a welcome. A Journey list fills automatically from orders or a series step, according to its <b>Entry trigger</b>.</p>
+<div class="tablewrap"><table>
+  <tr><th>Entry trigger</th><th>Who joins</th><th>When</th></tr>
+  <tr><td>Post-purchase series day 0 (first order)</td><td>A customer placing their first order of the brand, if subscribed to the brand's newsletter at the time</td><td>Within minutes of the order</td></tr>
+  <tr><td>No-purchase series step</td><td>Each member of the brand's newsletter list who still has no paid order of the brand</td><td>N days after they join the newsletter (or after the brand's launch, if they joined before it), at the daily run</td></tr>
+  <tr><td>Post-purchase series step</td><td>Each customer on the brand's first-order list who is still subscribed to the newsletter. The 30-day step skips anyone who has ordered again</td><td>Timed from the delivery of their first order, at the daily run</td></tr>
+  <tr><td>Replenish</td><td>A buyer of any of the listed SKUs who is subscribed to the brand's newsletter</td><td>N days after their most recent purchase, at the daily run</td></tr>
+  <tr><td>First purchase of SKUs</td><td>The same, once per person</td><td>N days after their first purchase, at the daily run</td></tr>
+</table></div>
+<p class="note">The daily run is at 9:10 AM Mountain in summer and 8:10 AM in winter. A saved trigger takes effect within about five minutes.</p>
+<p>Lists filled by the daily run (the series steps and the two SKU kinds) are always private, and nobody can be added to them or imported into them by hand. Their automation always sends on join: the list's own days setting decides when each person comes due, and the campaign page shows that timing without letting you edit it.</p>
+
+<h2 id="active-switch">What does a list's Active switch do?</h2>
+<p>The <b>Active</b> switch on the list form is the go-live for a list's entry trigger. While it is off, the trigger is saved but nobody joins. The Lists page shows Active or Inactive under each of these lists.</p>
+<ol class="flow">
+  <li><b>Save the entry trigger.</b><span>A new trigger is always saved Inactive.</span></li>
+  <li><b>Build and start the list's automation.</b><span>The switch can be turned on only while an Automation campaign on the list is running. Otherwise the form says "Start this list's automation first".</span></li>
+  <li><b>Switch the list Active.</b><span>Joins start from that moment on the daily-run lists, and within about five minutes on a first-order list. Earlier purchases and sign-ups are not included, except on a SKU list (see the SKU section of this page).</span></li>
+</ol>
+<div class="warn"><b>Some edits turn Active off again.</b><p>Changing the entry trigger, the brand or the Transactional setting of an Active list turns the switch off, and the form says so before you save. Archiving the list also turns it off, and restoring the list does not turn it back on. Switch it Active again when you are ready.</p></div>
+
+<h2 id="why-did-a-buyer-not-join">Why did a buyer not join the first-order or SKU list?</h2>
+<p>A purchase join is skipped silently when any of these is true. Check them in this order.</p>
+<ul class="plain">
+  <li><b>The list is not Active.</b> An inactive list joins nobody, and orders placed before it was switched on are not picked up later.</li>
+  <li><b>They were not subscribed to the brand's newsletter.</b> A marketing join needs the checkout opt-in: the buyer must be subscribed on the brand's newsletter list at the time of the order (an opt-in within an hour of it counts). A buyer who is not subscribed to the brand's newsletter (they left the box unticked and were not already subscribed), who has unsubscribed, or who is on hold is not joined.</li>
+  <li><b>It was not their first order of the brand.</b> The first-order list is for first-time customers. Returning customers get nothing from it.</li>
+  <li><b>The order was not paid, or was an employee order.</b> Only paid orders count.</li>
+  <li><b>They unsubscribed from that journey list before.</b> A purchase never undoes a list's own unsubscribe.</li>
+  <li><b>An opt-out from the previous email system is on record.</b> It blocks marketing joins until the person signs up again themselves.</li>
+</ul>
+<div class="callout"><p><b>The Transactional exception.</b> A list marked <b>Transactional (not promotional or marketing)</b> skips the newsletter check, so every first-time buyer joins, unless they unsubscribed from that list. It is only for lists whose emails are truly transactional (order, shipping, account), and changing the setting needs a separate permission.</p></div>
+<p class="note">What unsubscribing covers is in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>. Holds are in <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a>.</p>
+
+<h2 id="sku-journeys">How do Replenish and First purchase of SKUs work?</h2>
+<p>These are the two SKU journeys. Marketing sets them up on the list form: choose Journey, pick the trigger, list the SKUs one per line, and set <b>Days after the purchase (1–179)</b>.</p>
+<p>Replenish joins a buyer N days after their most recent purchase of any of the SKUs, and again after each later purchase (one reminder per purchase). First purchase of SKUs joins a buyer once, N days after their first purchase.</p>
+<ul class="plain">
+  <li><b>Opt-in is required.</b> Only buyers subscribed to the brand's newsletter are joined.</li>
+  <li><b>180 days is the limit.</b> A buyer whose purchase is more than 180 days old is left to win-back.</li>
+  <li><b>The live count.</b> As you type, the form shows how many people bought the SKUs in the last 180 days, how many can be emailed, and how many are due at the next daily run. A SKU that is not the brand's own is not counted, and the form may suggest the one you meant.</li>
+  <li><b>Switching Active includes people already due.</b> Unlike the other triggers, a SKU list picks up buyers who are already past N days. The confirmation says how many people the next daily run will email. Read that number before you agree.</li>
+</ul>
+
+<h2 id="standard-journey-lists">What is a standard journey list, and why can't I edit it?</h2>
+<p>Every brand has a standard set of journey lists: its first-order list, its No-purchase series and Post-purchase series step lists, and its re-engagement lists. They are system-generated for the brand, and they are locked.</p>
+<ul class="plain">
+  <li><b>What you can do.</b> Switch the list Active (the re-engagement lists have no switch), build its automations, and unsubscribe members.</li>
+  <li><b>What needs a separate permission.</b> Editing or deleting the list, and adding or removing its members by hand or by import.</li>
+  <li><b>On the list form.</b> A locked list opens read-only. The First order, No-purchase and Post-purchase options cannot be chosen for a new list. Only a SKU journey is set up there.</li>
+</ul>
+<p>SKU journey lists are not locked. They are Marketing's to create and edit.</p>
+
+<h2 id="journey-preview">How do I preview a brand's journey emails?</h2>
+<p>On <b>Brands › Usage</b>, the icon at the far right of a brand's row ("Preview this brand's journey campaigns") opens the <b>Journey preview</b> page. It shows the brand's journey steps by series and day, with each step's campaign rendered as the email.</p>
+<ul class="plain">
+  <li><b>Status</b> filters the previews: All, Running, Paused, Draft/scheduled or System-generated.</li>
+  <li>With a single language selected, a step with no campaign in that language says "None in this language". It does not show the English one in its place.</li>
+  <li>The icon is greyed when the brand has no journey campaign to preview in the selected language.</li>
+</ul>
+
+<h2 id="changing-an-automation">How do I change, pause or retire an automation?</h2>
+<ul class="plain">
+  <li><b>To edit, pause first.</b> A running automation cannot be edited. People who join while it is paused are not lost: they receive the updated email when you resume.</li>
+  <li><b>The list is fixed once started.</b> The Automation setting and the target list cannot be changed after a campaign has started. Cancel it and create a new one.</li>
+  <li><b>Retire by cancelling, not deleting.</b> A cancelled automation keeps its record of who it emailed, which stops a replacement automation on the same list from emailing those people again. Start the replacement straight away: a replacement sends only to people who join after it starts, so people who join in between get neither email. To change the email only, pause and edit instead.</li>
+</ul>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The automation rules as built on Dec 6, 2026: who an automation selects, the welcome hold and skip, and the main-list check (the listmonk fork).</li>
+  <li><span class="pill">Internal</span> The list form's entry triggers, Active switch and standard journey list lock, and the wording the app shows for each (the listmonk fork).</li>
+  <li><span class="pill">Internal</span> The purchase join and SKU journey rules, including the checkout opt-in requirement.</li>
+</ul>
+</div>
+</body>
+</html>
