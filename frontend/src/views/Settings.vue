@@ -74,6 +74,7 @@ import PrivacySettings from './settings/privacy.vue';
 import SecuritySettings from './settings/security.vue';
 import SmtpSettings from './settings/smtp.vue';
 import stepUp, { stepUpError } from '../stepUp';
+import { settingsTabIndex } from '../paneState.mjs'; // eslint-disable-line import/extensions
 
 export default Vue.extend({
   components: {
@@ -332,7 +333,17 @@ export default Vue.extend({
   },
 
   mounted() {
-    this.tab = this.$utils.getPref('settings.tab') || 0;
+    // DOCS-ASK-V2 R1: ?tab=<name> on entry wins over the stored tab; an unknown name is ignored.
+    // Re-review F3/F4: the link is consumed like a click -- the tab stored, the query removed.
+    const q = settingsTabIndex(this.$route.query.tab);
+    if (q >= 0) {
+      this.$utils.setPref('settings.tab', q);
+    }
+    if (this.$route.query.tab !== undefined) {
+      const { tab, ...query } = this.$route.query; // eslint-disable-line no-unused-vars
+      this.$router.replace({ query });
+    }
+    this.tab = q >= 0 ? q : (this.$utils.getPref('settings.tab') || 0);
     this.getSettings();
   },
 

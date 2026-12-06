@@ -523,7 +523,8 @@ export default Vue.extend({
       // Fork (campaign matrix, CAMPAIGN-MATRIX-SPEC D1; MATRIX-POLISH-SPEC D1) -- the list view's
       // pane (sessionStorage brands.pane, matrix by default).
       panes: BRANDS_PANES,
-      pane: initialBrandsPane(readPane(sessionStore(window), BRANDS_PANE_PREF)),
+      // DOCS-ASK-V2 R1: ?pane= on entry wins over the stored choice.
+      pane: initialBrandsPane(readPane(sessionStore(window), BRANDS_PANE_PREF), this.$route.query.pane),
       // BRAND-PICKER-SPEC D7: the brands rows (GET /api/brands), by slug.
       brandRows: {},
       // LOGO-APPROVAL-SPEC D6: a logo Remove in flight.
@@ -927,6 +928,13 @@ export default Vue.extend({
   },
 
   mounted() {
+    // DOCS-ASK-V2 re-review F3/F4: a ?pane= link is consumed like a click -- the pane is stored,
+    // then the query leaves the address, so a later click, Back or reload is not undone by it.
+    if (!this.brandParam && this.$route.query.pane !== undefined) {
+      this.onPaneChange();
+      const { pane, ...query } = this.$route.query; // eslint-disable-line no-unused-vars
+      this.$router.replace({ query });
+    }
     this.fetchRows();
     this.fetchHistory();
   },

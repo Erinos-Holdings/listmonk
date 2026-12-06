@@ -12,8 +12,24 @@
 export const BRANDS_PANES = Object.freeze(['matrix', 'usage', 'health']);
 export const BRANDS_PANE_PREF = 'brands.pane';
 
-export function initialBrandsPane(stored) {
+// Fork (integrations DOCS-ASK-V2-SPEC, review R1) -- a ?pane= query on entry (an "In the app" source
+// link) wins over the stored choice; an unknown value is ignored.
+export function initialBrandsPane(stored, query) {
+  if (BRANDS_PANES.includes(query)) {
+    return query;
+  }
   return BRANDS_PANES.includes(stored) ? stored : 'matrix';
+}
+
+// Fork (integrations DOCS-ASK-V2-SPEC, review R1) -- the Settings tabs by name, in Settings.vue's tab
+// order (docsCorpus.test.mjs checks the order against the view). ?tab=<name> on entry opens that tab
+// over the stored one; settingsTabIndex returns -1 for an unknown name.
+export const SETTINGS_TABS = Object.freeze([
+  'general', 'performance', 'privacy', 'security', 'media', 'smtp', 'bounces', 'messengers', 'appearance',
+]);
+
+export function settingsTabIndex(name) {
+  return SETTINGS_TABS.indexOf(name);
 }
 
 // D2: the Analytics panes, in pill order; `matrix` is the default, and a URL carrying ?id= always

@@ -761,6 +761,12 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
       margin-bottom: 0.5rem;
     }
 
+    // A fixed-height question box: a drag would resize the answer pane without a scroll, leaving
+    // the fades and thumb on the old geometry (DOCS-ASK-V2 review R6).
+    textarea {
+      resize: none;
+    }
+
     .help {
       color: var(--doc-ink-3);
     }

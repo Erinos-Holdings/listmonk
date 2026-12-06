@@ -9,15 +9,67 @@
 // shapes (integrations lambda/campaign-review/docs-ask.ts parseApp -- APP_ROUTE_RE is one literal
 // on both sides).
 
-// A key is help-type when its LAST segment ends in one of these.
-export const HELP_SUFFIX = /(Help|Hint|Desc|Tooltip|Info|Note)$/;
+import { BRANDS_PANES, SETTINGS_TABS } from './paneState.mjs'; // eslint-disable-line import/extensions
+
+// A key is help-type when its LAST segment ends in one of these (optionally followed by a variant,
+// "rateHelpTotal"), or is exactly note / hint / help (review R5). The suffix and any variant are
+// stripped to find the label key; a whole-segment note/hint/help pairs with its parent key.
+export const HELP_SUFFIX = /(Help|Hint|Desc|Tooltip|Info|Note)([A-Z]\w*)?$/;
+// The plain suffix is stripped first (re-review F1: `overwriteUserInfoHelp` is the label
+// `overwriteUserInfo` + Help, never `overwriteUser` + Info + a variant).
+const PLAIN_SUFFIX = /(Help|Hint|Desc|Tooltip|Info|Note)$/;
+// A whole note / hint / help segment, optionally with a variant ("noteListmonk", re-review F2).
+const HELP_SEGMENT = /^(note|hint|help)([A-Z]\w*)?$/i;
+
+export const isHelpKey = (key) => {
+  const last = key.split('.').pop();
+  return HELP_SUFFIX.test(last) || HELP_SEGMENT.test(last);
+};
+
+export const labelKeyOf = (key) => {
+  const parts = key.split('.');
+  if (HELP_SEGMENT.test(parts[parts.length - 1])) {
+    return parts.slice(0, -1).join('.');
+  }
+  return PLAIN_SUFFIX.test(key) ? key.replace(PLAIN_SUFFIX, '') : key.replace(HELP_SUFFIX, '');
+};
+
+// Help-type keys that are not on-screen help (review R3, R5): unused strings, a server validation
+// error, a label caught by the suffix rule, the pre-login two-factor pages; re-review F2: a caption,
+// an as-of stamp and the decision note's placeholder and validation messages.
+export const EXCLUDED_KEYS = Object.freeze(new Set([
+  'campaigns.contentHelp',
+  'campaigns.smartSendingHelp',
+  'dashboard.matrix.noteListmonkShort',
+  'dashboard.usage.noteAsOf',
+  'decisions.acceptNote',
+  'decisions.notePlaceholder',
+  'decisions.noteRequired',
+  'decisions.noteTooLong',
+  'import.overwriteUserInfo',
+  'media.embedHelp',
+  'settings.bounces.folderHelp',
+  'settings.media.upload.extensionsHelp',
+  'settings.messengers.skipTLSHelp',
+  'users.totpCodeHelp',
+  'users.twoFAEnrollHelp',
+]));
 
 // An in-app path that opens a screen: no scheme, no host, no hash.
 export const APP_ROUTE_RE = /^\/[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&_-]*)?$/;
 
-// Brands › Usage. The pane is the Brands page's (its choice is kept per browser session, not in the
-// address), so the route opens the Brands page.
-export const USAGE_ROUTE = '/brands';
+// The query values the views accept (review R1): Brands.vue reads ?pane= (paneState.mjs
+// BRANDS_PANES), Settings.vue ?tab= (paneState.mjs SETTINGS_TABS), both on entry.
+export const ROUTE_QUERY_VALUES = Object.freeze({
+  '/brands': { pane: BRANDS_PANES },
+  '/settings': { tab: SETTINGS_TABS },
+});
+
+const brandsPane = (p) => `/brands?pane=${p}`;
+const settingsTab = (t) => `/settings?tab=${t}`;
+
+// Brands › Usage.
+export const USAGE_ROUTE = brandsPane('usage');
 
 // The screen table (hand-kept): a help key takes the row with the LONGEST matching dot-prefix. A help
 // key matching no row fails the build -- place a new help string here before it ships. `exclude`
@@ -32,10 +84,12 @@ export const APP_SCREENS = Object.freeze([
   screen('analytics', 'Analytics', 'Campaign', '/analytics'),
   screen('analytics.matrix', 'Analytics', 'Matrix', '/analytics'),
   screen('analytics.conversions', 'Analytics', 'Matrix › Conversions', '/analytics'),
-  screen('brands', 'Brands', 'Health', '/brands'),
-  screen('composition', 'Brands', 'Blocklist composition', '/brands'),
+  screen('analytics.conversions.hint', 'Analytics', 'Campaign › Conversions', '/analytics'),
+  screen('brands', 'Brands', 'Health', brandsPane('health')),
+  // Shown on a brand's own page, opened from the Health pane.
+  screen('composition', 'Brands', 'Blocklist composition', brandsPane('health')),
   screen('dashboard', 'Dashboard', 'Overview', '/'),
-  screen('dashboard.matrix', 'Brands', 'Matrix', '/brands'),
+  screen('dashboard.matrix', 'Brands', 'Matrix', brandsPane('matrix')),
   screen('dashboard.usage', 'Brands', 'Usage', USAGE_ROUTE),
   screen('decisions', 'Brands', 'Usage › Decisions', USAGE_ROUTE),
   screen('docs', 'Documentation', 'Ask the docs', '/documentation'),
@@ -47,16 +101,17 @@ export const APP_SCREENS = Object.freeze([
   screen('lists.grid', 'Lists', 'Language grid', '/lists'),
   screen('maintenance', 'Settings', 'Maintenance', '/settings/maintenance'),
   screen('media', 'Campaigns', 'Media', '/campaigns/media'),
-  screen('settings.appearance', 'Settings', 'Appearance', '/settings'),
-  screen('settings.bounces', 'Settings', 'Bounces', '/settings'),
-  screen('settings.general', 'Settings', 'General', '/settings'),
-  screen('settings.mailserver', 'Settings', 'SMTP', '/settings'),
-  screen('settings.media', 'Settings', 'Media', '/settings'),
-  screen('settings.messengers', 'Settings', 'Messengers', '/settings'),
-  screen('settings.performance', 'Settings', 'Performance', '/settings'),
-  screen('settings.privacy', 'Settings', 'Privacy', '/settings'),
-  screen('settings.security', 'Settings', 'Security', '/settings'),
-  screen('settings.smtp', 'Settings', 'SMTP', '/settings'),
+  screen('naming', 'Campaigns', 'Name', '/campaigns'),
+  screen('settings.appearance', 'Settings', 'Appearance', settingsTab('appearance')),
+  screen('settings.bounces', 'Settings', 'Bounces', settingsTab('bounces')),
+  screen('settings.general', 'Settings', 'General', settingsTab('general')),
+  screen('settings.mailserver', 'Settings', 'SMTP', settingsTab('smtp')),
+  screen('settings.media', 'Settings', 'Media', settingsTab('media')),
+  screen('settings.messengers', 'Settings', 'Messengers', settingsTab('messengers')),
+  screen('settings.performance', 'Settings', 'Performance', settingsTab('performance')),
+  screen('settings.privacy', 'Settings', 'Privacy', settingsTab('privacy')),
+  screen('settings.security', 'Settings', 'Security', settingsTab('security')),
+  screen('settings.smtp', 'Settings', 'SMTP', settingsTab('smtp')),
   screen('sms', 'SMS Admin', 'Short links and promo codes', '/sms'),
   screen('subscribers', 'Subscribers', 'Subscriber', '/subscribers'),
   screen('subscribers.backfillHelp', 'Subscribers', 'Import', '/subscribers/import'),
@@ -65,8 +120,6 @@ export const APP_SCREENS = Object.freeze([
   screen('users', 'Users', 'User', '/users'),
   screen('users.brandsHelp', 'Users', 'List roles', '/users/roles/lists'),
   screen('users.twoFAEnabledDesc', 'My profile', 'Two-factor authentication', '/user/profile'),
-  screen('users.totpCodeHelp', 'My profile', 'Two-factor authentication', '/user/profile'),
-  screen('users.twoFAEnrollHelp', 'My profile', 'Two-factor authentication', '/user/profile'),
   screen('campaigns', 'Campaigns', 'Campaign', '/campaigns'),
   screen('campaigns.review', 'Campaigns', 'Inspect', '/campaigns'),
 ].map((r) => Object.freeze(r)));
@@ -112,6 +165,18 @@ export function neutralise(text) {
   return s.replace(/[{}]/g, '…').replace(/\s+/g, ' ').trim();
 }
 
+// The field name from a label (review R4): the first plural form of a "a | b" label, trailing
+// punctuation, ellipses and whitespace trimmed; the humanised key segment for a label carrying a
+// placeholder (it reads wrongly with its values gone: "Sent of", "only") or when nothing is left.
+export function fieldOf(label, fallbackSeg) {
+  const s = String(label == null ? '' : label).split(' | ')[0];
+  if (/[{}]/.test(s)) {
+    return humanise(fallbackSeg);
+  }
+  const t = s.replace(/\s+/g, ' ').replace(/[\s.,:;!?…]+$/u, '').trim();
+  return t || humanise(fallbackSeg);
+}
+
 // A translator over the flat en.json: {name} params filled, an unknown key returned as itself.
 export function translator(en) {
   return (k, p = {}) => {
@@ -130,8 +195,7 @@ export function helpEntries(en, screens = APP_SCREENS) {
   const out = [];
   const unmapped = [];
   Object.keys(en).forEach((key) => {
-    const last = key.split('.').pop();
-    if (!HELP_SUFFIX.test(last)) {
+    if (!isHelpKey(key) || EXCLUDED_KEYS.has(key)) {
       return;
     }
     const row = screenOf(key, screens);
@@ -142,9 +206,10 @@ export function helpEntries(en, screens = APP_SCREENS) {
     if (row.exclude) {
       return;
     }
-    const labelKey = key.replace(HELP_SUFFIX, '');
+    const labelKey = labelKeyOf(key);
+    const seg = labelKey.split('.').pop();
     const label = Object.prototype.hasOwnProperty.call(en, labelKey) && typeof en[labelKey] === 'string'
-      ? en[labelKey] : humanise(labelKey.split('.').pop());
+      ? fieldOf(en[labelKey], seg) : humanise(seg);
     out.push({
       ref: key, page: row.page, section: row.section, field: neutralise(label), route: row.route, text: neutralise(en[key]),
     });
