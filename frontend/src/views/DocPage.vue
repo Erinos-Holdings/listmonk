@@ -10,11 +10,10 @@
        breaks the divider, so it reads as joined to the page on its right (style.scss, "Documentation
        library"). -->
   <!-- integrations DOCS-ASK-SPEC §3.4, DOCS-ASK-V2-SPEC §3.4: three columns -- the contents, the page,
-       and "Ask the docs" on the right at two-thirds of the page's width (3:2, the user 2026-12-06):
+       and "Ask the docs" on the right at 60% of the page's width (5:3, the user 2026-12-06):
        the prompt pinned at the top; below it the answer and then its Sources, scrolling as one. The
-       article and the answer each carry ~70px fades and a display-only 2px scroll thumb (native
-       scrollbars hidden), drawn from one measurement per pane (docsAsk.mjs scrollState). Hidden
-       below 1280px. -->
+       article and the answer each carry ~70px fades and the browser's own scrollbar, shown only
+       when the pane overflows (the user 2026-12-06). Hidden below 1280px. -->
   <section class="doc-page">
     <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
       <p class="doc-toc-title">{{ $t('docs.title') }}</p>
@@ -22,6 +21,7 @@
         <template v-for="d in docPages">
           <li :key="d.slug">
             <router-link :to="{ name: 'doc', params: { slug: d.slug } }" :data-cy="`docs-${d.slug}`"
+              :data-label="$t(d.label)"
               :class="{ 'is-current': page && page.slug === d.slug, 'is-section': d.slug === analysisHub && onAnalysis }"
               :aria-current="page && page.slug === d.slug ? 'page' : null">
               {{ $t(d.label) }}
@@ -56,15 +56,15 @@
         </li>
       </ul>
     </nav>
-    <!-- The article scrolls inside its same-origin frame: its fades and thumb are drawn over the frame
-         from the frame window's scroll/resize (onLoad). -->
+    <!-- The article scrolls inside its same-origin frame with the browser's own scrollbar: its fades
+         are drawn over the frame, short of the bar, from the frame window's scroll/resize (onLoad). -->
     <div class="doc-frame-wrap">
       <iframe v-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
         data-cy="doc-frame" @load="onLoad" />
-      <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.article.fade.top }" />
-      <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.article.fade.bottom }" />
-      <span v-if="scroll.article.thumb" class="doc-thumb" aria-hidden="true"
-        :style="{ top: `${scroll.article.thumb.top}px`, height: `${scroll.article.thumb.height}px` }" />
+      <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.article.fade.top }"
+        :style="{ right: `${scroll.article.gutter}px` }" />
+      <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.article.fade.bottom }"
+        :style="{ right: `${scroll.article.gutter}px` }" />
     </div>
     <aside class="doc-ask" :aria-label="$t('docs.askTitle')" data-cy="doc-ask">
       <form class="doc-ask-prompt" @submit.prevent="ask">
@@ -136,10 +136,10 @@
             </div>
           </template>
         </div>
-        <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.answer.fade.top }" />
-        <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.answer.fade.bottom }" />
-        <span v-if="scroll.answer.thumb" class="doc-thumb" aria-hidden="true"
-          :style="{ top: `${scroll.answer.thumb.top}px`, height: `${scroll.answer.thumb.height}px` }" />
+        <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.answer.fade.top }"
+          :style="{ right: `${scroll.answer.gutter}px` }" />
+        <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.answer.fade.bottom }"
+          :style="{ right: `${scroll.answer.gutter}px` }" />
       </div>
     </aside>
   </section>
@@ -152,18 +152,14 @@ import {
 } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { docLinkAction } from '../docFrame.mjs'; // eslint-disable-line import/extensions
 import {
-  MAX_QUESTION, appRoute, appWhere, askOutcome, isCurrentSource, isSubmitKey, scrollState, sourceRoute,
+  MAX_QUESTION, appRoute, appWhere, askOutcome, isCurrentSource, isSubmitKey, scrollFade, scrollGutter, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
 import { askDocs } from '../api';
 
 const LANG_RE = /^[a-z]{2}(-[A-Za-z]{2})?$/;
 
-// A pane with nothing measured: no fades, no thumb.
-const UNSCROLLED = () => ({ fade: { top: false, bottom: false }, thumb: null });
-
-// V2 §3.4: the framed article's native scrollbar hidden -- injected on load, so a page opened on its
-// own keeps its scrollbar; the thumb drawn over the frame replaces it.
-const FRAME_SCROLLBAR_CSS = 'html,body{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}';
+// A pane with nothing measured: no fades, no scrollbar.
+const UNSCROLLED = () => ({ fade: { top: false, bottom: false }, gutter: 0 });
 
 export default Vue.extend({
   data() {
@@ -347,10 +343,41 @@ export default Vue.extend({
       }
     },
 
-    // One measurement → the pane's fades and thumb together.
+    // One measurement → the pane's fades, and the native scrollbar's width they stop short of.
     measure(pane) {
       const el = this.scrollBox(pane);
-      this.scroll[pane] = el ? scrollState(el) : UNSCROLLED();
+      if (!el) {
+        this.scroll[pane] = UNSCROLLED();
+        return;
+      }
+      const outer = pane === 'article' ? this.$refs.frame && this.$refs.frame.clientWidth : el.offsetWidth;
+      this.scroll[pane] = { fade: scrollFade(el), gutter: scrollGutter(outer, el.clientWidth) };
+    },
+
+    // The article's eyebrow level with the side columns' titles (the user 2026-12-06): every library
+    // page opens with <header><p class="eyebrow">, at the column titles' size, under its own 48px
+    // header padding. The frame's header padding is set so the two text lines start at the same
+    // height -- measured, line-height included -- and only inside the frame (a page opened on its own
+    // keeps its padding).
+    alignHeader(doc) {
+      const header = doc.querySelector('header');
+      const eyebrow = header && header.querySelector('.eyebrow');
+      const title = this.$el.querySelector('.doc-toc .doc-toc-title');
+      const { frame } = this.$refs;
+      if (!eyebrow || !title || !frame) {
+        return;
+      }
+      const textTop = (el, win) => {
+        const cs = win.getComputedStyle(el);
+        const lead = (parseFloat(cs.lineHeight) - parseFloat(cs.fontSize)) / 2;
+        return el.getBoundingClientRect().top + (Number.isFinite(lead) ? lead : 0);
+      };
+      const want = textTop(title, window) - frame.getBoundingClientRect().top;
+      const have = textTop(eyebrow, doc.defaultView) + (doc.scrollingElement ? doc.scrollingElement.scrollTop : 0);
+      const pad = parseFloat(doc.defaultView.getComputedStyle(header).paddingTop) + (want - have);
+      if (Number.isFinite(pad) && pad >= 0) {
+        header.style.paddingTop = `${Math.round(pad)}px`;
+      }
     },
 
     measureAll() {
@@ -371,11 +398,7 @@ export default Vue.extend({
       if (!doc) {
         return;
       }
-      if (doc.head) {
-        const style = doc.createElement('style');
-        style.textContent = FRAME_SCROLLBAR_CSS;
-        doc.head.appendChild(style);
-      }
+      this.alignHeader(doc);
       const win = doc.defaultView;
       if (win) {
         const onScroll = () => this.measure('article');
@@ -410,7 +433,7 @@ export default Vue.extend({
 <style scoped>
 /* The page draws its own margins and background, so the library fills .main edge to edge (.main's
    30px padding; its slim bottom padding too) and the frame scrolls inside itself below the 4.5rem
-   navbar. The columns' look (the 3:2 frame:ask ratio, the side columns' shared text offset, the
+   navbar. The columns' look (the 5:3 frame:ask ratio, the side columns' shared text offset, the
    fades and thumbs) is style.scss's "Documentation library" block. */
 .doc-page {
   display: flex;

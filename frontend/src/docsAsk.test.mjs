@@ -1,12 +1,12 @@
 // Fork (integrations DOCS-ASK-SPEC, DOCS-ASK-V2-SPEC). Run: node --test src/docsAsk.test.mjs
 // V7 (I7): model output reaches the DOM only escaped; links only to roster slugs and appRoute paths.
-// V8 (I11): the thumb and fade rules.
+// V8 (I11): the fade rule and the scrollbar gutter.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, scrollState,
-  scrollThumb, sourceRoute,
+  appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, scrollGutter,
+  sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -90,36 +90,25 @@ test('I11: the fades -- top while scrolled down, bottom while more is below, 1px
   assert.deepEqual(scrollFade({ scrollTop: 1.5, scrollHeight: 800, clientHeight: 500 }), { top: true, bottom: true });
 });
 
-test('V8: the scroll thumb -- none without overflow, a minimum height, proportional, clamped at both ends', () => {
-  // No overflow (or within 1px): no thumb.
-  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 500, clientHeight: 500 }), null);
-  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 501, clientHeight: 500 }), null);
-  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 0, clientHeight: 0 }), null);
-  // Height = clientHeight² / scrollHeight: 500² / 1000 = 250; the top travels clientHeight − height.
-  assert.deepEqual(scrollThumb({ scrollTop: 0, scrollHeight: 1000, clientHeight: 500 }), { top: 0, height: 250 });
-  assert.deepEqual(scrollThumb({ scrollTop: 500, scrollHeight: 1000, clientHeight: 500 }), { top: 250, height: 250 });
-  // Proportional mid-scroll: halfway down the range → halfway down the travel.
-  assert.deepEqual(scrollThumb({ scrollTop: 250, scrollHeight: 1000, clientHeight: 500 }), { top: 125, height: 250 });
-  // The minimum height (default 24; a long page): 500² / 100000 = 2.5 → 24.
-  assert.deepEqual(scrollThumb({ scrollTop: 0, scrollHeight: 100000, clientHeight: 500 }), { top: 0, height: 24 });
-  assert.equal(scrollThumb({ scrollTop: 0, scrollHeight: 100000, clientHeight: 500 }, 40).height, 40);
-  assert.deepEqual(scrollThumb({ scrollTop: 99500, scrollHeight: 100000, clientHeight: 500 }), { top: 476, height: 24 });
-  // Clamped at both ends (an elastic overscroll past either edge).
-  assert.equal(scrollThumb({ scrollTop: -40, scrollHeight: 1000, clientHeight: 500 }).top, 0);
-  assert.equal(scrollThumb({ scrollTop: 900, scrollHeight: 1000, clientHeight: 500 }).top, 250);
-  // One measurement → fades and thumb together.
-  const m = { scrollTop: 250, scrollHeight: 1000, clientHeight: 500 };
-  assert.deepEqual(scrollState(m), { fade: scrollFade(m), thumb: scrollThumb(m) });
-  // The page: the thumbs are display-only and the fades are the V2 classes (the v1 3rem ones are gone).
+test('V8 (amended 2026-12-06): the browser scrollbar, shown only on overflow; the fades stop short of it', () => {
+  // The gutter is the bar's width: outer less content width, never negative, whole pixels.
+  assert.equal(scrollGutter(400, 400), 0);
+  assert.equal(scrollGutter(400, 383), 17);
+  assert.equal(scrollGutter(400, 383.4), 17);
+  assert.equal(scrollGutter(380, 400), 0);
+  assert.equal(scrollGutter(undefined, 0), 0);
   const page = read('./views/DocPage.vue');
-  const thumbs = [...page.matchAll(/<span v-if="scroll\.(\w+)\.thumb" class="doc-thumb" aria-hidden="true"/g)].map((x) => x[1]);
-  // The Sources scroll with the answer (the user 2026-12-06): two scrolling panes, two thumbs.
-  assert.deepEqual(thumbs, ['article', 'answer']);
+  // No display-only thumb and no hidden scrollbar any more (the user brought the native bar back).
+  assert.doesNotMatch(page, /doc-thumb|scrollbar-width|FRAME_SCROLLBAR_CSS/);
   assert.doesNotMatch(page, /doc-ask-fade/);
+  // Both panes' fades are inset by their gutter.
+  const insets = [...page.matchAll(/:style="\{ right: `\$\{scroll\.(\w+)\.gutter\}px` \}"/g)].map((x) => x[1]);
+  assert.deepEqual(insets, ['article', 'article', 'answer', 'answer']);
   const scss = read('./assets/style.scss');
   assert.match(scss, /\.doc-fade-top,\s*\.doc-fade-bottom \{\s*left: 0;\s*right: 0;\s*height: 70px;/);
-  assert.match(scss, /\.doc-thumb \{[^}]*width: 2px;[^}]*pointer-events: none;/);
-  assert.match(scss, /\.doc-ask-scroll \{[^}]*scrollbar-width: none;[\s\S]*?&::-webkit-scrollbar \{\s*display: none;/);
+  assert.doesNotMatch(scss, /\.doc-thumb/);
+  assert.match(scss, /\.doc-ask-scroll \{[^}]*overflow-y: auto;/);
+  assert.doesNotMatch(scss, /\.doc-ask-scroll \{[^}]*scrollbar-width/);
 });
 
 test('the outcome: ok / timeout / unavailable / 502 / 503 / a client timeout, each one line', () => {

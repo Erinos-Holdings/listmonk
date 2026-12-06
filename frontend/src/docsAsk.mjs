@@ -1,6 +1,6 @@
 // Fork (integrations DOCS-ASK-SPEC §3.4, DOCS-ASK-V2-SPEC §3.4) -- the Documentation page's "Ask the
 // docs" column, its pure parts (docsAsk.test.mjs): the answer renderer, the source links, the fades'
-// pixel rule, the scroll thumb's geometry and the outcome of one request. Model output reaches the
+// pixel rule, the scrollbar gutter and the outcome of one request. Model output reaches the
 // DOM only through renderAnswer (escaped first, then only paragraphs, `- ` bullets and **bold** are
 // recognised -- no HTML, no model links, I7); the only links are router links to roster slugs and
 // in-app paths that pass appRoute (V7).
@@ -95,24 +95,9 @@ export function scrollFade({ scrollTop, scrollHeight, clientHeight }) {
   return { top: scrollTop > 1, bottom: below > 1 };
 }
 
-// The display-only scroll thumb (V2 §3.4): null without overflow (within 1px); else its height --
-// the visible share of the track, at least `min` -- and its top, proportional to the scroll and
-// clamped to the track.
-export function scrollThumb({ scrollTop, scrollHeight, clientHeight }, min = 24) {
-  const range = scrollHeight - clientHeight;
-  if (!(range > 1) || !(clientHeight > 0)) {
-    return null;
-  }
-  const height = Math.min(clientHeight, Math.max(min, (clientHeight * clientHeight) / scrollHeight));
-  const travel = clientHeight - height;
-  const top = Math.min(travel, Math.max(0, (scrollTop / range) * travel));
-  return { top, height };
-}
-
-// One measurement → the fades and the thumb together (one handler per pane, V2 §3.4).
-export function scrollState(m) {
-  return { fade: scrollFade(m), thumb: scrollThumb(m) };
-}
+// The native scrollbar's width (the user 2026-12-06: the browser's own bar, shown only when the pane
+// overflows): the box's outer width less its content width, so the fades stop short of the bar.
+export const scrollGutter = (outer, inner) => Math.max(0, Math.round((outer || 0) - (inner || 0)));
 
 // One request's outcome as the column shows it: {kind:'ok', ...} or {kind:'message', key} (an i18n
 // key). `err` is the axios error (502/503/timeout/network) when the request failed.

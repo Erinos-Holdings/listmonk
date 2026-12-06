@@ -203,11 +203,16 @@ test('the page: contents | frame | ask column; the frame carries the route hash'
   assert.ok(t.indexOf('class="doc-frame"') < t.indexOf('class="doc-ask"'));
   assert.match(page, /docHref\(this\.page\.slug\) \+ \(/, 'src = docHref(slug) + hash');
   const scss = read('./assets/style.scss');
-  // The user 2026-12-06: the Ask column is two-thirds of the article's width (flex 2 against the
-  // frame's 3); the article's paper starts at the column top (no offset); the side columns' text
-  // shares one offset (level with the nav's "Dashboards" item); the contents use the nav's text size.
-  assert.match(scss, /\.doc-ask \{\s*--doc-fade: [^;]+;\s*display: flex;\s*flex: 2 1 0;/);
-  assert.match(scss, /\.doc-frame-wrap \{[^}]*flex: 3 1 0;[^}]*background: var\(--doc-bg\);/);
+  // The user 2026-12-06: the Ask column is 60% of the article's width (flex 3 against the frame's 5);
+  // the article's paper starts at the column top (no offset) and DocPage aligns its eyebrow with the
+  // side columns' titles; the side columns' text shares one offset (level with the nav's "Dashboards"
+  // item); the contents use the nav's text size and size to the longest entry with equal side padding.
+  assert.match(scss, /\.doc-ask \{\s*--doc-fade: [^;]+;\s*display: flex;\s*flex: 3 1 0;/);
+  assert.match(scss, /\.doc-frame-wrap \{[^}]*flex: 5 1 0;[^}]*background: var\(--doc-bg\);/);
+  assert.match(page, /alignHeader\(doc\)/);
+  assert.match(scss, /\.doc-toc \{[^}]*width: max-content;/);
+  assert.match(scss, /\.doc-toc \{[^]*?\n {2}a \{[^}]*padding: 0\.5rem 1\.5rem 0\.5rem calc\(1\.5rem - 3px\);/);
+  assert.match(page, /:data-label="\$t\(d\.label\)"/);
   assert.doesNotMatch(scss, /\.doc-frame-wrap \{[^}]*margin-top/);
   assert.match(scss, /\$doc-column-top: 1\.5rem \+ 0\.4 \* \$control-font;/);
   assert.match(scss, /\.doc-toc \{[^}]*padding: \$doc-column-top 0 2rem;\s*font-size: \$control-font;/);

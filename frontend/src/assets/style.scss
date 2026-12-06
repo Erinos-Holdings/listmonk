@@ -625,11 +625,13 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 }
 
 .doc-toc {
-  // The left navigation's text size ($control-font, the .b-sidebar .menu rule; the user 2026-12-06),
-  // and wide enough that the longest label -- "AI-generated Journey Campaigns", under 232px in
-  // Inter 600 at this size (232px measured at 14px from fonts/Inter-Bold.woff2) -- fits on one line
-  // beside the entry's 1.5rem left and 1.25rem right padding, inside 20rem.
-  flex: 0 0 20rem;
+  // The left navigation's text size ($control-font, the .b-sidebar .menu rule), and as wide as the
+  // longest entry with the same 1.5rem on its right as on its left (the user 2026-12-06): the column
+  // sizes to its content, entries never wrap, and each entry reserves its bold (current) width
+  // (a::after) so the column does not move as the current page changes. The analyses under the hub
+  // never widen it (.doc-toc-sub).
+  flex: 0 0 auto;
+  width: max-content;
   overflow-y: auto;
   padding: $doc-column-top 0 2rem;
   font-size: $control-font;
@@ -637,7 +639,7 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
   border-right: 1px solid var(--doc-line);
 
   .doc-toc-title {
-    padding: 0 1.25rem 0.75rem 1.5rem;
+    padding: 0 1.5rem 0.75rem;
     font-size: 0.74rem;
     font-weight: 600;
     letter-spacing: 0.12em;
@@ -649,10 +651,21 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     display: block;
     // The right margin pulls the entry over the column's divider; only the current one paints it.
     margin-right: -1px;
-    padding: 0.5rem 1.25rem 0.5rem calc(1.5rem - 3px);
+    padding: 0.5rem 1.5rem 0.5rem calc(1.5rem - 3px);
     border-left: 3px solid transparent;
     line-height: 1.3;
+    white-space: nowrap;
     color: var(--doc-ink-2);
+
+    // The entry's bold width, reserved (zero height, invisible): DocPage sets data-label.
+    &[data-label]::after {
+      content: attr(data-label);
+      display: block;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      font-weight: 600;
+    }
 
     &:hover {
       color: var(--doc-accent);
@@ -681,10 +694,13 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 
   // The analyses under their hub: a brand caption, then its analyses a step in and a size down.
   .doc-toc-sub {
+    // Takes no part in the column's width (width 0, then stretched to it): long analysis titles wrap.
+    width: 0;
+    min-width: 100%;
     padding-bottom: 0.25rem;
 
     .doc-toc-brand {
-      padding: 0.4rem 1.25rem 0.1rem 2.5rem;
+      padding: 0.4rem 1.5rem 0.1rem 2.5rem;
       font-size: 0.7rem;
       font-weight: 600;
       letter-spacing: 0.08em;
@@ -693,7 +709,8 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     }
 
     a {
-      padding: 0.35rem 1.25rem 0.35rem calc(2.5rem - 3px);
+      padding: 0.35rem 1.5rem 0.35rem calc(2.5rem - 3px);
+      white-space: normal;
       font-size: 0.9286em; // a size down from the entries
     }
   }
@@ -701,12 +718,12 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
   // The ONE divider (integrations DOCS-ASK-SPEC §3.6): below the Analysis hub and its analyses, and
   // above the upstream manual -- its own list item, so no entry's link rules change.
   .doc-toc-rule {
-    margin: 0.75rem 1.25rem 0.75rem 1.5rem;
+    margin: 0.75rem 1.5rem;
     border-top: 1px solid var(--doc-line);
   }
 
   .doc-toc-external {
-    margin: 0 1.25rem 0 1.5rem;
+    margin: 0 1.5rem;
 
     a {
       margin-right: 0;
@@ -718,26 +735,27 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
   }
 }
 
-// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 3 against the Ask column's 2 (Ask at
-// two-thirds of the article, the user 2026-12-06); a position:relative wrapper that the article's
-// fades and thumb are drawn in, over the frame. The frame starts at the column top like the other two
-// (the user 2026-12-06: its paper reaches the navbar's line); the page's own padding places its text.
+// integrations DOCS-ASK-V2-SPEC §3.4 -- the article frame: flex 5 against the Ask column's 3 (Ask at
+// 60% of the article, the user 2026-12-06); a position:relative wrapper that the article's
+// fades are drawn in, over the frame. The frame starts at the column top like the other two (the
+// user 2026-12-06: its paper reaches the navbar's line); DocPage's alignHeader sets the framed page's
+// header padding so its eyebrow sits level with the side columns' titles.
 .doc-frame-wrap {
   --doc-fade: var(--doc-bg-fade);
   position: relative;
-  flex: 3 1 0;
+  flex: 5 1 0;
   min-width: 0;
   background: var(--doc-bg);
 }
 
 // integrations DOCS-ASK-SPEC §3.4 -- "Ask the docs", the right-most column: the contents column's
 // surface and divider; the prompt pinned at the top; below it the answer and then its Sources in one
-// scrolling pane (the user 2026-12-06), in a non-scrolling position:relative wrapper whose fades and
-// thumb are pinned to its edges. Two-thirds of the article's width (flex 2 against the frame's 3).
+// scrolling pane (the user 2026-12-06), in a non-scrolling position:relative wrapper whose fades are
+// pinned to its edges. 60% of the article's width (flex 3 against the frame's 5).
 .doc-ask {
   --doc-fade: var(--doc-surface-fade);
   display: flex;
-  flex: 2 1 0;
+  flex: 3 1 0;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -790,18 +808,13 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
     border-top: 1px solid var(--doc-line);
   }
 
-  // The native scrollbar hidden; the pane's .doc-thumb shows the position instead.
+  // The browser's own scrollbar, shown only when the answer overflows (overflow-y: auto).
   .doc-ask-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     padding: 1rem 1.25rem;
     color: var(--doc-ink-2);
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
   // The answer: the site's body size (14px).
@@ -882,20 +895,6 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
   background: linear-gradient(to bottom, transparent, var(--doc-fade));
 }
 
-// V2 §3.4 -- the display-only scroll thumb replacing the hidden native scrollbars: a 2px grey line on
-// the right edge, no track, never catching a pointer; DocPage shows it only while the content
-// overflows and places it from docsAsk.mjs scrollThumb.
-.doc-thumb {
-  position: absolute;
-  right: 0;
-  z-index: 6;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--doc-ink-3);
-  opacity: 0.5;
-  pointer-events: none;
-}
-
 // Under 1280px the ask column is hidden (the article keeps the room).
 @media screen and (max-width: 1279px) {
   .doc-ask {
@@ -911,6 +910,7 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 
   .doc-toc {
     flex: 0 0 auto;
+    width: auto;
     max-height: 40vh;
     padding-top: 1rem;
     border-right: 0;
