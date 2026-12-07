@@ -631,7 +631,7 @@ $doc-answer-font: 1rem;
   // longest entry with the same 1.5rem on its right as on its left (the user 2026-12-06): the column
   // sizes to its content, entries never wrap, and each entry reserves its bold (current) width
   // (a::after) so the column does not move as the current page changes. The analyses under the hub
-  // never widen it (.doc-toc-sub).
+  // never widen it (.doc-toc-sub). No title: the page header names the page (DOCS-TABS-SPEC D1).
   flex: 0 0 auto;
   width: max-content;
   overflow-y: auto;
@@ -640,13 +640,17 @@ $doc-answer-font: 1rem;
   background: var(--doc-surface);
   border-right: 1px solid var(--doc-line);
 
-  .doc-toc-title {
-    padding: 0 1.5rem 0.75rem;
-    font-size: 0.74rem;
+  // DOCS-TABS-SPEC D3: one column width on both tabs -- every guide's bold label is reserved here
+  // (zero height, invisible), so the Analysis tab is as wide as Guides and the column does not move
+  // as the tab changes.
+  .doc-toc-reserve {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    padding: 0 1.5rem;
+    line-height: 1.3;
+    white-space: nowrap;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--doc-ink-3);
   }
 
   a {
@@ -717,8 +721,8 @@ $doc-answer-font: 1rem;
     }
   }
 
-  // The ONE divider (integrations DOCS-ASK-SPEC §3.6): below the Analysis hub and its analyses, and
-  // above the upstream manual -- its own list item, so no entry's link rules change.
+  // The ONE divider: above the upstream manual on the Guides tab (DOCS-TABS-SPEC D3; the tabs now
+  // separate Analysis) -- its own list item, so no entry's link rules change.
   .doc-toc-rule {
     margin: 0.75rem 1.5rem;
     border-top: 1px solid var(--doc-line);

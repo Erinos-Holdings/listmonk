@@ -1,19 +1,18 @@
 // Fork (the documentation library; user 2026-11-29). The ONE roster of the internal documentation
 // pages (frontend/public/docs/<slug>.html, served to a logged-in user by /admin/docs/:page --
-// cmd/handlers.go AdminDoc), in the order the library's contents column (views/DocPage.vue) shows
-// them: the Analysis hub first, then the rest alphabetical by English label (integrations
-// DOCS-ASK-SPEC §3.6; docsLibrary.test.mjs asserts it). The
-// column, the Usage guide's links and every <doc-link> read this list, so a page is named once.
-// `label` is an i18n key. The column's last entry, the upstream manual, is EXTERNAL_DOCS. The left
-// navigation carries one Documentation item and lists no page (user 2026-12-04); it opens the
-// first entry here.
+// cmd/handlers.go AdminDoc): the Analysis hub first, then the guides alphabetical by English label
+// (docsLibrary.test.mjs asserts it). The contents column, the Usage guide's links and every
+// <doc-link> read this list, so a page is named once. `label` is an i18n key. The library page has
+// two tabs (integrations DOCS-TABS-SPEC D2): Guides lists guidePages() then the upstream manual
+// (EXTERNAL_DOCS), Analysis lists the hub then its analyses -- only the column's display splits, the
+// roster stays one. The left navigation carries one Documentation item and lists no page (user
+// 2026-12-04); it opens the first guide.
 
 //
 // The `analysis` page is the hub of decision analyses (user 2026-12-01): each analysis is its own
 // page, public/docs/analysis-<brand>-<topic>.html, listed only in the hub's brand-grouped table of
 // contents, never here -- ANALYSIS_PREFIX names them (docsLibrary.test.mjs keeps the hub and the
-// files in step). It is listed first, labelled "Analysis", with a divider below it and its analyses
-// (DOCS-ASK-SPEC §3.6: the user asked for the divider in place of the underscore).
+// files in step). It is labelled "Analysis" and heads the Analysis tab (DOCS-TABS-SPEC D3).
 export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'analysis', label: 'docs.analysis' }),
   Object.freeze({ slug: 'ai-journey-campaigns', label: 'docs.aiJourneys' }),
@@ -38,8 +37,8 @@ export const DOC_PAGES = Object.freeze([
 
 export const ANALYSIS_PREFIX = 'analysis-';
 
-// The analyses (user 2026-12-04): the contents column lists them under _Analysis, grouped by brand,
-// while the hub or one of them is open, and each has its own address (/documentation/<slug>), so
+// The analyses (user 2026-12-04): the Analysis tab's contents column lists them under the hub,
+// grouped by brand, always expanded (DOCS-TABS-SPEC D3), and each has its own address (/documentation/<slug>), so
 // Back, reload and a shared link land on it. Same order as the hub: brands A-Z, newest first
 // within a brand. `title` is the short name the column shows (the pages are English-only, so it is
 // plain text, not an i18n key). docsLibrary.test.mjs keeps this list, the files and the hub in step.
@@ -76,6 +75,28 @@ export const analysisPage = (slug) => ANALYSIS_PAGES.find((d) => d.slug === slug
 
 // Whether the library can show a slug at its own address: a roster page or an analysis.
 export const isDocSlug = (slug) => !!(docPage(slug) || analysisPage(slug));
+
+// integrations DOCS-TABS-SPEC D2 -- the library's tab for a slug, from the address only: the hub
+// and every analysis → 'analysis', every other roster page → 'guides', an unknown slug → null.
+export const docTab = (slug) => {
+  if (slug === ANALYSIS_HUB || analysisPage(slug)) {
+    return 'analysis';
+  }
+  return docPage(slug) ? 'guides' : null;
+};
+
+// The Guides tab's pages: the roster minus the hub, in roster order (alphabetical by English
+// label). The first is the /documentation landing page and the Guides tab's target.
+export const guidePages = () => DOC_PAGES.filter((d) => d.slug !== ANALYSIS_HUB);
+
+// DOCS-TABS-SPEC D2 -- the Guides tab opens the last guide viewed in this browser session: each guide
+// shown writes its slug to sessionStorage under LAST_GUIDE_PREF (the only stored value; the tab
+// itself is never stored). The /documentation redirect ignores it.
+export const LAST_GUIDE_PREF = 'docs.lastGuide';
+
+// The Guides tab's target: the stored slug when it is a guide, else the first guide (the hub, an
+// analysis, a stale or unknown value, or nothing stored).
+export const guideTarget = (stored) => (docTab(stored) === 'guides' ? stored : guidePages()[0].slug);
 
 // The contents column's analyses, grouped by brand in roster order: [{ brand, pages }].
 export const analysisGroups = () => ANALYSIS_PAGES.reduce((out, p) => {

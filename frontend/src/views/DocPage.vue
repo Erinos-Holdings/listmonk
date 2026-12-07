@@ -4,7 +4,7 @@
        stay in place. The page itself is the static file the server serves at /admin/docs/:page
        (cmd/handlers.go AdminDoc), same origin, so the login carries into the frame. A <doc-link>
        elsewhere still opens the bare page in a new tab. -->
-  <!-- The contents column (user 2026-12-04): every roster page, then the upstream manual, listed
+  <!-- The contents column (user 2026-12-04): the current tab's pages (DOCS-TABS-SPEC D3), listed
        beside the page for as long as the library is open -- the left navigation carries one
        Documentation item only. The selected entry takes the page's own paper colour and accent and
        breaks the divider, so it reads as joined to the page on its right (style.scss, "Documentation
@@ -14,22 +14,41 @@
        the prompt pinned at the top; below it the answer and then its Sources, scrolling as one. The
        article and the answer each carry ~70px fades and the browser's own scrollbar, shown only
        when the pane overflows (the user 2026-12-06). Hidden below 1280px. -->
-  <section class="doc-page">
-    <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
-      <p class="doc-toc-title">{{ $t('docs.title') }}</p>
-      <ul>
-        <template v-for="d in docPages">
-          <li :key="d.slug">
+  <!-- integrations DOCS-TABS-SPEC D1-D3: the shared page header (title "Documentation", tabs Guides |
+       Analysis) above the three columns. The tab comes from the address only (docTab) -- never stored
+       -- so Back, reload and a shared link land on the right tab. -->
+  <section class="doc-library">
+    <page-head :title="$t('docs.title')" :value="tab" :tabs="tabs" data-cy="docs-head" @input="selectTab" />
+    <div class="doc-page">
+      <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
+        <!-- Guides: the guides A-Z, the divider, then the upstream manual (Guides only). -->
+        <ul v-if="tab === 'guides'">
+          <li v-for="d in guidePages" :key="d.slug">
             <router-link :to="{ name: 'doc', params: { slug: d.slug } }" :data-cy="`docs-${d.slug}`"
               :data-label="$t(d.label)"
-              :class="{ 'is-current': page && page.slug === d.slug, 'is-section': d.slug === analysisHub && onAnalysis }"
+              :class="{ 'is-current': page && page.slug === d.slug }"
               :aria-current="page && page.slug === d.slug ? 'page' : null">
               {{ $t(d.label) }}
             </router-link>
-            <!-- The analyses, by brand, under their hub -- open while the hub or one of them shows,
-                 so the column stays short as analyses are added. The hub then reads as the section
-                 (is-section) and the analysis as the current page. -->
-            <ul v-if="d.slug === analysisHub && inAnalysis" class="doc-toc-sub" data-cy="doc-toc-analyses">
+          </li>
+          <li class="doc-toc-rule" aria-hidden="true" />
+          <li class="doc-toc-external">
+            <a :href="externalDocs.href" target="_blank" rel="noopener noreferrer" data-cy="docs-listmonk">
+              {{ $t(externalDocs.label) }}
+            </a>
+          </li>
+        </ul>
+        <!-- Analysis: the hub, then its analyses by brand, always expanded (the tab is the section).
+             While an analysis is open the hub reads as the section (is-section). -->
+        <ul v-else>
+          <li>
+            <router-link :to="{ name: 'doc', params: { slug: analysisHub } }" :data-cy="`docs-${analysisHub}`"
+              :data-label="$t(hubPage.label)"
+              :class="{ 'is-current': page && page.slug === analysisHub, 'is-section': onAnalysis }"
+              :aria-current="page && page.slug === analysisHub ? 'page' : null">
+              {{ $t(hubPage.label) }}
+            </router-link>
+            <ul class="doc-toc-sub" data-cy="doc-toc-analyses">
               <li v-for="g in analysisGroups" :key="g.brand">
                 <p class="doc-toc-brand">{{ g.brand }}</p>
                 <ul>
@@ -44,18 +63,12 @@
               </li>
             </ul>
           </li>
-          <!-- DOCS-ASK-SPEC §3.6: Analysis set apart -- the same divider as above the manual. -->
-          <li v-if="d.slug === analysisHub" :key="`${d.slug}-rule`" class="doc-toc-rule" aria-hidden="true"
-            data-cy="doc-toc-analysis-rule" />
-        </template>
-        <li class="doc-toc-rule" aria-hidden="true" />
-        <li class="doc-toc-external">
-          <a :href="externalDocs.href" target="_blank" rel="noopener noreferrer" data-cy="docs-listmonk">
-            {{ $t(externalDocs.label) }}
-          </a>
-        </li>
-      </ul>
-    </nav>
+        </ul>
+        <!-- One column width on both tabs: the guides' labels, reserved (style.scss .doc-toc-reserve). -->
+        <div v-for="d in guidePages" :key="`reserve-${d.slug}`" class="doc-toc-reserve" aria-hidden="true">
+          {{ $t(d.label) }}
+        </div>
+      </nav>
     <!-- The article scrolls inside its same-origin frame with the browser's own scrollbar: its fades
          are drawn over the frame, short of the bar, from the frame window's scroll/resize (onLoad). -->
     <div class="doc-frame-wrap">
@@ -142,14 +155,18 @@
           :style="{ right: `${scroll.answer.gutter}px` }" />
       </div>
     </aside>
+    </div>
   </section>
 </template>
 
 <script>
 import Vue from 'vue';
 import {
-  ANALYSIS_HUB, DOC_PAGES, EXTERNAL_DOCS, analysisGroups, analysisPage, docHref, docPage,
+  ANALYSIS_HUB, EXTERNAL_DOCS, LAST_GUIDE_PREF, analysisGroups, analysisPage, docHref, docPage, docTab, guidePages,
+  guideTarget,
 } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
+import { readPane, writePane } from '../paneState.mjs'; // eslint-disable-line import/extensions
+import { sessionStore } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 import { docLinkAction } from '../docFrame.mjs'; // eslint-disable-line import/extensions
 import {
   MAX_QUESTION, appRoute, appWhere, askOutcome, isCurrentSource, isSubmitKey, scrollFade, scrollGutter, sourceRoute,
@@ -175,9 +192,25 @@ export default Vue.extend({
   },
 
   computed: {
-    // The contents column's entries (docsLibrary.mjs): the roster, then the upstream manual.
-    docPages() {
-      return DOC_PAGES;
+    // DOCS-TABS-SPEC D2: the tab the address names (never stored) -- 'guides' | 'analysis'.
+    tab() {
+      return this.page ? docTab(this.page.slug) : null;
+    },
+
+    tabs() {
+      return [
+        { value: 'guides', label: this.$t('docs.guides'), cy: 'docs-tab-guides' },
+        { value: 'analysis', label: this.$t('docs.analysis'), cy: 'docs-tab-analysis' },
+      ];
+    },
+
+    // The Guides tab's entries (docsLibrary.mjs): the roster minus the hub, A-Z.
+    guidePages() {
+      return guidePages();
+    },
+
+    hubPage() {
+      return docPage(ANALYSIS_HUB);
     },
 
     externalDocs() {
@@ -208,11 +241,6 @@ export default Vue.extend({
       return !!this.page && !!analysisPage(this.page.slug);
     },
 
-    // The hub or an analysis is open: the analyses show under the hub.
-    inAnalysis() {
-      return this.onAnalysis || (!!this.page && this.page.slug === ANALYSIS_HUB);
-    },
-
     // DOCS-ASK-SPEC §3.4 deep links: the route's hash (a section id) goes into the frame.
     src() {
       const { hash } = this.$route;
@@ -226,6 +254,9 @@ export default Vue.extend({
       handler(p) {
         if (!p) {
           this.$router.replace({ name: '404_page' });
+        } else if (docTab(p.slug) === 'guides') {
+          // DOCS-TABS-SPEC D2: the Guides tab's target for the rest of this browser session.
+          writePane(sessionStore(window), LAST_GUIDE_PREF, p.slug);
         }
         // A new frame: nothing measured until it loads.
         this.scroll.article = UNSCROLLED();
@@ -251,6 +282,13 @@ export default Vue.extend({
   },
 
   methods: {
+    // DOCS-TABS-SPEC D2: Guides opens the last guide viewed this session (guideTarget: else the first
+    // guide), Analysis the hub -- the address carries the tab.
+    selectTab(t) {
+      const slug = t === 'analysis' ? ANALYSIS_HUB : guideTarget(readPane(sessionStore(window), LAST_GUIDE_PREF));
+      this.$router.push({ name: 'doc', params: { slug } });
+    },
+
     // One question → one answer; a new question replaces the previous answer.
     async ask() {
       const q = this.question.trim();
@@ -358,13 +396,15 @@ export default Vue.extend({
     // page opens with <header><p class="eyebrow">, at the column titles' size, under its own 48px
     // header padding. The frame's header padding is set so the two text lines start at the same
     // height -- measured, line-height included -- and only inside the frame (a page opened on its own
-    // keeps its padding).
+    // keeps its padding). The contents column has no title since the page header names the page
+    // (DOCS-TABS-SPEC D1), so the reference is the Ask column's title, at the same column top; while
+    // the Ask column is hidden (under 1280px) nothing is measured and the page keeps its padding.
     alignHeader(doc) {
       const header = doc.querySelector('header');
       const eyebrow = header && header.querySelector('.eyebrow');
-      const title = this.$el.querySelector('.doc-toc .doc-toc-title');
+      const title = this.$el.querySelector('.doc-ask .doc-toc-title');
       const { frame } = this.$refs;
-      if (!eyebrow || !title || !frame) {
+      if (!eyebrow || !title || !title.offsetParent || !frame) {
         return;
       }
       const textTop = (el, win) => {
@@ -431,14 +471,24 @@ export default Vue.extend({
 </script>
 
 <style scoped>
-/* The page draws its own margins and background, so the library fills .main edge to edge (.main's
-   30px padding; its slim bottom padding too) and the frame scrolls inside itself below the 4.5rem
-   navbar. The columns' look (the 2:1 frame:ask ratio, the side columns' shared text offset, the
-   fades and thumbs) is style.scss's "Documentation library" block. */
+/* The page header sits in .main's padding like every page's (DOCS-TABS-SPEC D1); below it the
+   columns draw their own margins and background, so they fill .main edge to edge (its 30px side
+   padding; its slim bottom padding too) and the frame scrolls inside itself down to the window's
+   edge (the 4.5rem navbar and .main's 30px top padding above). The columns' look (the 2:1 frame:ask
+   ratio, the side columns' shared text offset, the fades and thumbs) is style.scss's
+   "Documentation library" block. */
+.doc-library {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: -0.5rem;
+  height: calc(100vh - 4.5rem - 30px);
+}
+
 .doc-page {
   display: flex;
-  margin: -30px -30px -0.5rem;
-  height: calc(100vh - 4.5rem);
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -30px;
 }
 
 .doc-frame {

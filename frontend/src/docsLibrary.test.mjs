@@ -4,30 +4,106 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
   ANALYSIS_HUB, ANALYSIS_PAGES, ANALYSIS_PREFIX, DOC_PAGES, DOC_TYPE_SCALE, EXTERNAL_DOCS, analysisGroups, analysisPage, docHref,
-  docPage, isDocSlug,
+  docPage, docTab, guidePages, guideTarget, isDocSlug, LAST_GUIDE_PREF,
 } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// integrations DOCS-ASK-SPEC I12 (§3.6): the Analysis hub first and unprefixed, the rest alphabetical
-// by English label, the upstream manual last.
-test('the roster: the Analysis hub first, then the names the user gave, alphabetical; the upstream manual last', () => {
-  const labels = DOC_PAGES.map((d) => en[d.label]);
+// The contents column's two lists in DocPage.vue (integrations DOCS-TABS-SPEC D3).
+const tocOf = (page) => page.slice(page.indexOf('class="doc-toc"'), page.indexOf('</nav>'));
+const guidesListOf = (toc) => toc.slice(toc.indexOf('<ul v-if="tab === \'guides\'">'), toc.indexOf('<ul v-else>'));
+const analysisListOf = (toc) => toc.slice(toc.indexOf('<ul v-else>'));
+
+// integrations DOCS-TABS-SPEC I2 (replaces DOCS-ASK-SPEC I12's "hub first" column order): Guides lists
+// the roster minus the hub, alphabetical by English label, then the upstream manual; Analysis lists
+// the hub then analysisGroups(); DOC_PAGES still holds the hub (one roster).
+test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the hub then its analyses; one roster', () => {
+  const labels = guidePages().map((d) => en[d.label]);
   assert.deepEqual(labels, [
-    'Analysis', 'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
+    'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
     'Building an Email', 'Deliverability and Brand Health', 'How Automations Run', 'Journey Evidence Brief',
     'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
     'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
     "Why Didn't They Get It?",
   ]);
-  assert.equal(DOC_PAGES[0].slug, ANALYSIS_HUB, 'the hub is first');
+  assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
   labels.forEach((l) => assert.ok(!l.startsWith('_'), `${l}: no label sorts by a prefix`));
-  const rest = labels.slice(1);
-  assert.deepEqual(rest, [...rest].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
+  assert.ok(guidePages().every((d) => d.slug !== ANALYSIS_HUB), 'the hub is not a guide');
+  // One roster: DOC_PAGES is the guides plus the hub, nothing else.
+  assert.ok(DOC_PAGES.some((d) => d.slug === ANALYSIS_HUB), 'DOC_PAGES still holds the hub');
+  assert.deepEqual(DOC_PAGES.filter((d) => d.slug !== ANALYSIS_HUB), guidePages());
   assert.equal(en[EXTERNAL_DOCS.label], 'Listmonk docs');
   assert.equal(EXTERNAL_DOCS.href, 'https://listmonk.app/docs');
   assert.equal(en['docs.title'], 'Documentation');
+  assert.equal(en['docs.guides'], 'Guides');
+  assert.equal(en['docs.analysis'], 'Analysis');
+
+  const toc = tocOf(read('./views/DocPage.vue'));
+  const guides = guidesListOf(toc);
+  const analysis = analysisListOf(toc);
+  assert.match(guides, /v-for="d in guidePages"/, 'Guides lists guidePages()');
+  assert.ok(guides.indexOf('v-for="d in guidePages"') < guides.indexOf('data-cy="docs-listmonk"'), 'the manual is last on Guides');
+  assert.doesNotMatch(analysis, /docs-listmonk|externalDocs|doc-toc-rule/, 'no manual and no divider on Analysis');
+  assert.ok(analysis.indexOf('params: { slug: analysisHub }') > 0, 'Analysis starts with the hub');
+  assert.ok(analysis.indexOf('params: { slug: analysisHub }') < analysis.indexOf('v-for="g in analysisGroups"'), 'then its analyses');
+});
+
+// integrations DOCS-TABS-SPEC I1: every roster page and every analysis maps to exactly one tab.
+test('docTab: the hub and every analysis are on Analysis, every other roster page on Guides, an unknown slug nowhere', () => {
+  assert.equal(docTab(ANALYSIS_HUB), 'analysis');
+  ANALYSIS_PAGES.forEach((a) => assert.equal(docTab(a.slug), 'analysis', a.slug));
+  DOC_PAGES.filter((d) => d.slug !== ANALYSIS_HUB).forEach((d) => assert.equal(docTab(d.slug), 'guides', d.slug));
+  guidePages().forEach((d) => assert.equal(docTab(d.slug), 'guides', d.slug));
+  ['nope', '', undefined, null, 'analysis-nope', `${ANALYSIS_PREFIX}`].forEach((s) => assert.equal(docTab(s), null, String(s)));
+  // Every page the library can show at its own address has a tab.
+  [...DOC_PAGES.map((d) => d.slug), ...ANALYSIS_PAGES.map((a) => a.slug)].forEach((s) => {
+    assert.ok(isDocSlug(s) && ['guides', 'analysis'].includes(docTab(s)), s);
+  });
+});
+
+// integrations DOCS-TABS-SPEC I3: the first guide is the /documentation landing page and the Guides
+// tab's target; the router redirect's source is guidePages()[0].
+test('the first guide is the landing page and the Guides tab\'s target', () => {
+  assert.equal(docTab(guidePages()[0].slug), 'guides');
+  const router = read('./router/index.js');
+  assert.match(router, /path: '\/documentation',\s*redirect: \{ name: 'doc', params: \{ slug: guidePages\(\)\[0\]\.slug \} \}/);
+  assert.match(router, /import \{ guidePages \} from '\.\.\/docsLibrary\.mjs'/);
+  // The stored last guide steers the tab click only, never the redirect.
+  assert.doesNotMatch(router, /lastGuide|LAST_GUIDE_PREF|guideTarget/);
+  assert.equal(guideTarget(null), guidePages()[0].slug);
+});
+
+// integrations DOCS-TABS-SPEC I7: the Guides tab's target is the stored slug only when it is a guide,
+// else the first guide.
+test('guideTarget: a stored guide opens itself; the hub, an analysis, an unknown value or nothing opens the first guide', () => {
+  assert.equal(LAST_GUIDE_PREF, 'docs.lastGuide');
+  guidePages().forEach((d) => assert.equal(guideTarget(d.slug), d.slug, d.slug));
+  const first = guidePages()[0].slug;
+  [ANALYSIS_HUB, ...ANALYSIS_PAGES.map((a) => a.slug), 'nope', '', null, undefined]
+    .forEach((s) => assert.equal(guideTarget(s), first, String(s)));
+  const page = read('./views/DocPage.vue');
+  const click = /const slug = t === 'analysis' \? ANALYSIS_HUB : guideTarget\(readPane\(sessionStore\(window\), LAST_GUIDE_PREF\)\);/;
+  assert.match(page, click, 'Guides opens the stored guide through guideTarget, Analysis the hub');
+  const store = /else if \(docTab\(p\.slug\) === 'guides'\) \{[^}]*writePane\(sessionStore\(window\), LAST_GUIDE_PREF, p\.slug\);/;
+  assert.match(page, store, 'each guide shown is stored');
+});
+
+// integrations DOCS-TABS-SPEC D1/D2 (I4 is the G3 headless pass; these pin the wiring a reviewer reads):
+// the shared header with the two tabs, the tab from the address, and the only stored value is
+// docs.lastGuide (the tab itself is never stored).
+test('the library page uses the shared page header; the tab comes from the address only', () => {
+  const page = read('./views/DocPage.vue');
+  assert.match(page, /<page-head :title="\$t\('docs\.title'\)" :value="tab" :tabs="tabs" data-cy="docs-head" @input="selectTab" \/>/);
+  assert.match(page, /value: 'guides', label: this\.\$t\('docs\.guides'\), cy: 'docs-tab-guides'/);
+  assert.match(page, /value: 'analysis', label: this\.\$t\('docs\.analysis'\), cy: 'docs-tab-analysis'/);
+  assert.match(page, /return this\.page \? docTab\(this\.page\.slug\) : null;/);
+  assert.doesNotMatch(page, /sessionStorage|localStorage|setItem|getItem/, 'storage only through the paneState helpers');
+  const keys = [...page.matchAll(/(?:readPane|writePane)\(sessionStore\(window\), ([A-Za-z_]+)/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 2);
+  assert.deepEqual([...new Set(keys)], ['LAST_GUIDE_PREF'], 'docs.lastGuide is the only stored value');
+  assert.doesNotMatch(tocOf(page), /doc-toc-title/, 'the contents column has no title of its own');
+  assert.match(page, /<p class="doc-toc-title">\{\{ \$t\('docs\.askTitle'\) \}\}<\/p>/, 'the Ask column keeps its title');
 });
 
 test('every roster page exists, every page file is on the roster, and the slug fits the route', () => {
@@ -63,8 +139,10 @@ test('every analysis page is linked from the Analysis hub, and every hub link ha
   assert.equal(docPage(ANALYSIS_HUB).label, 'docs.analysis');
   assert.equal(isDocSlug('nope'), false);
   assert.deepEqual(analysisGroups().map((g) => [g.brand, g.pages.length]), [['JoyBelle', 1]]);
+  // DOCS-TABS-SPEC D3: on the Analysis tab the analyses are always expanded (the tab is the section).
   const page = read('./views/DocPage.vue');
-  assert.match(page, /v-if="d\.slug === analysisHub && inAnalysis" class="doc-toc-sub"/, 'open only in the analysis section');
+  assert.match(analysisListOf(tocOf(page)), /<ul class="doc-toc-sub" data-cy="doc-toc-analyses">/, 'always expanded');
+  assert.doesNotMatch(page, /inAnalysis/);
   files.forEach((f) => {
     assert.match(f, /^[a-z0-9-]+$/, 'cmd/handlers.go reDocPage');
     assert.match(read(`../public/docs/${f}.html`), /href="\/admin\/docs\/analysis"/, `${f} links back to the hub`);
@@ -83,9 +161,9 @@ test('the navigation carries one Documentation item; the library page lists the 
   assert.match(item, /\/>$/, 'a single item, no children');
   assert.doesNotMatch(nav, /docPages|docsLibrary|docs-listmonk/, 'no page is listed in the navigation');
   const page = read('./views/DocPage.vue');
-  const toc = page.slice(page.indexOf('class="doc-toc"'), page.indexOf('</nav>'));
-  assert.ok(toc.indexOf('v-for="d in docPages"') > 0);
-  assert.ok(toc.indexOf('v-for="d in docPages"') < toc.indexOf('data-cy="docs-listmonk"'), 'the manual is last');
+  const toc = tocOf(page);
+  assert.ok(toc.indexOf('v-for="d in guidePages"') > 0);
+  assert.ok(toc.indexOf('v-for="d in guidePages"') < toc.indexOf('data-cy="docs-listmonk"'), 'the manual is last');
   assert.match(toc, /'is-current': page && page\.slug === d\.slug/, 'the selected page is marked');
 });
 
@@ -116,7 +194,7 @@ test('doc links are placed sparingly, each a page on the roster', () => {
 // User 2026-11-30: a roster page opened from the left navigation shows inside the app.
 test('the contents column opens a roster page in the app (route doc), the manual in a new tab', () => {
   const page = read('./views/DocPage.vue');
-  const at = page.indexOf('v-for="d in docPages"');
+  const at = page.indexOf('v-for="d in guidePages"');
   const item = page.slice(at, page.indexOf('</router-link>', at));
   assert.match(item, /<router-link :to="\{ name: 'doc', params: \{ slug: d\.slug \} \}"/);
   assert.doesNotMatch(item, /target="_blank"/);
@@ -124,24 +202,25 @@ test('the contents column opens a roster page in the app (route doc), the manual
   assert.match(manual, /target="_blank"/);
   const router = read('./router/index.js');
   assert.match(router, /path: '\/documentation\/:slug',\s*name: 'doc',\s*meta: \{ title: 'docs\.title' \}/);
-  // The navigation's item lands on the first roster page; the redirect has no name of its own.
-  assert.match(router, /path: '\/documentation',\s*redirect: \{ name: 'doc', params: \{ slug: DOC_PAGES\[0\]\.slug \} \}/);
+  // The navigation's item lands on the first guide (DOCS-TABS-SPEC I3); the redirect has no name of its own.
+  assert.match(router, /path: '\/documentation',\s*redirect: \{ name: 'doc', params: \{ slug: guidePages\(\)\[0\]\.slug \} \}/);
   assert.doesNotMatch(router, /path: '\/docs\//, '/admin/docs/:page is the server route for the bare page');
   // A <doc-link> elsewhere still opens the bare page in a new tab.
   assert.match(read('./components/DocLink.vue'), /target="_blank"/);
 });
 
-// integrations DOCS-ASK-SPEC §3.6 (S16): Analysis is set apart by the same divider as the manual --
-// one class (.doc-toc-rule), its own list item, so the entries' link rules (the current-page marker)
-// are untouched.
-test('one divider class below the Analysis hub and above the manual; no copy of its border', () => {
+// integrations DOCS-TABS-SPEC D3 (supersedes DOCS-ASK-SPEC §3.6's Analysis divider -- the tabs separate
+// them): one divider, on Guides, above the manual -- one class (.doc-toc-rule), its own list item, so
+// the entries' link rules (the current-page marker) are untouched.
+test('one divider, on Guides above the manual; no Analysis divider; no copy of its border', () => {
   const page = read('./views/DocPage.vue');
-  const toc = page.slice(page.indexOf('class="doc-toc"'), page.indexOf('</nav>'));
+  const toc = tocOf(page);
   const rules = [...toc.matchAll(/<li [^>]*class="doc-toc-rule"[^>]*\/>/g)].map((m) => m[0]);
-  assert.equal(rules.length, 2);
-  assert.match(rules[0], /v-if="d\.slug === analysisHub"/, 'the first follows the hub (and its analyses)');
-  assert.ok(toc.indexOf(rules[1]) < toc.indexOf('class="doc-toc-external"'), 'the second sits above the manual');
-  assert.ok(toc.indexOf('class="doc-toc-sub"') < toc.indexOf(rules[0]), 'below the analyses, not between the hub and them');
+  assert.equal(rules.length, 1);
+  const guides = guidesListOf(toc);
+  assert.ok(guides.indexOf(rules[0]) > guides.indexOf('v-for="d in guidePages"'), 'below the guides');
+  assert.ok(guides.indexOf(rules[0]) < guides.indexOf('class="doc-toc-external"'), 'above the manual');
+  assert.doesNotMatch(page, /doc-toc-analysis-rule/);
   const scss = read('./assets/style.scss');
   const block = scss.slice(scss.indexOf('.doc-toc {'), scss.indexOf('.doc-ask {'));
   assert.equal((block.match(/border-top: 1px solid var\(--doc-line\)/g) || []).length, 1, 'the divider is declared once');
