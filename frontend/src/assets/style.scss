@@ -592,13 +592,11 @@ $trigger-label-indent: calc(2rem - 1px);
    light and dark), so the selected entry -- the page's paper colour, its accent on a left bar,
    and no divider on its right -- reads as one piece with the page it opens. */
 
-// integrations DOCS-ASK-V2-SPEC §3.4 -- THE one top offset of the side columns' text: the contents
-// title and the Ask prompt start level with the left navigation's "Dashboards" item (all three
-// columns' backgrounds start at the navbar's line; the article's text keeps its page's own padding)
-// (components/Navigation.vue, the menu's first item). Measured from the nav markup: the sticky
-// .b-sidebar sits 1.5rem below the navbar (its `top` above), and the item's label starts its link's
-// 0.4em top padding further down, at the menu's $control-font. .doc-page starts at the navbar's
-// bottom edge (DocPage.vue cancels .main's padding).
+// integrations DOCS-ASK-V2-SPEC §3.4 -- THE one top padding of the side columns' text (the contents
+// list and the Ask prompt). It was measured so they started level with the left navigation's
+// "Dashboards" item when .doc-page began at the navbar's edge; since DOCS-TABS-SPEC D1 the columns
+// sit under the page header, so no longer level with it -- the value is kept as the columns' inner
+// top padding (1.5rem + the nav link's 0.4em at $control-font).
 $doc-column-top: 1.5rem + 0.4 * $control-font;
 // The Ask column's reading size: the answer and the question typed above it (the user 2026-12-06).
 $doc-answer-font: 1rem;
