@@ -1,9 +1,9 @@
 // Fork (integrations DOCS-ASK-SPEC §3.4, DOCS-ASK-V2-SPEC §3.4) -- the Documentation page's "Ask the
 // docs" column, its pure parts (docsAsk.test.mjs): the answer renderer, the source links, the fades'
 // pixel rule, the scrollbar gutter and the outcome of one request. Model output reaches the
-// DOM only through renderAnswer (escaped first, then only paragraphs, `- ` bullets and **bold** are
-// recognised -- no HTML, no model links, I7); the only links are router links to roster slugs and
-// in-app paths that pass appRoute (V7).
+// DOM only through renderAnswer (escaped first, then only paragraphs, `- ` bullets, numbered steps
+// and **bold** are recognised -- no HTML, no model links, I7); the only links are router links to
+// roster slugs and in-app paths that pass appRoute (V7).
 
 import { isDocSlug } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { APP_ROUTE_RE } from './docsCorpus.mjs'; // eslint-disable-line import/extensions
@@ -19,8 +19,8 @@ export const escapeHTML = (s) => String(s == null ? '' : s).replace(/[&<>"'`=/]/
 // **bold** on already-escaped text (escaping leaves `*` alone, so a marker can never wrap a tag).
 const inline = (escaped) => escaped.replace(/\*\*(\S(?:[^*]*?\S)?)\*\*/g, '<strong>$1</strong>');
 
-// The answer as HTML: blank lines separate blocks; a run of `- ` lines is a list; any other run of
-// lines is one paragraph. Every character of model text is escaped before any markup is added.
+// The answer as HTML: blank lines separate blocks; a run of `- ` lines is a list; a run of `1. `
+// lines is a numbered list; any other run of lines is one paragraph. Every character of model text is escaped before any markup is added.
 export function renderAnswer(text) {
   const blocks = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split(/\n\s*\n/);
   const out = [];
