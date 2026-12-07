@@ -967,6 +967,7 @@
     "docs.askDisagree": "The documentation and the in-app text disagree",
     "docs.askDocSide": "Documentation",
     "docs.askSources": "Sources",
+    "docs.askFullDetails": "Full details:",
     "docs.askNotCovered": "The documentation and the app's help text do not answer this. Try asking it another way.",
     "docs.askAppSource": "In the app: {where}",
     "docs.journeyEvidence": "Journey Evidence Brief",

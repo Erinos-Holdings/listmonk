@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, scrollGutter,
-  sourceRoute,
+  appRoute, appWhere, askOutcome, escapeHTML, fullDetails, isCurrentSource, isSubmitKey, renderAnswer, scrollFade,
+  scrollGutter, sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -14,6 +14,12 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 test('I7: the answer renderer escapes everything and knows only paragraphs, - bullets and **bold**', () => {
   assert.equal(renderAnswer('One line\nsame paragraph\n\nSecond **bold** para'), '<p>One line same paragraph</p><p>Second <strong>bold</strong> para</p>');
   assert.equal(renderAnswer('Steps:\n- open **Lists**\n- click New'), '<p>Steps:</p><ul><li>open <strong>Lists</strong></li><li>click New</li></ul>');
+  // DOCS-ASK-GROUNDING-SPEC D7: numbered steps keep the model's numbers, in one block or split by blank lines.
+  assert.equal(renderAnswer('1. Click **New**\n2. Fill in the form'), '<ol><li value="1">Click <strong>New</strong></li><li value="2">Fill in the form</li></ol>');
+  assert.equal(renderAnswer('1. First\n\n2. Second'), '<ol><li value="1">First</li></ol><ol><li value="2">Second</li></ol>');
+  assert.equal(renderAnswer('Do this:\n1) One\n- a point'), '<p>Do this:</p><ol><li value="1">One</li></ol><ul><li>a point</li></ul>');
+  assert.equal(renderAnswer('1. <b>x</b>'), '<ol><li value="1">&lt;b&gt;x&lt;&#47;b&gt;</li></ol>');
+  assert.equal(renderAnswer('2024. A year, not a step'), '<p>2024. A year, not a step</p>');
   const evil = renderAnswer('<script>alert(1)</script>\n\n- <img src=x onerror=alert(1)>\n\n**<b onclick=x>hi</b>** [link](javascript:alert(1)) <a href="https://evil.test">x</a>');
   assert.doesNotMatch(evil, /<script|<img|<a |<b |onerror=|onclick=/);
   assert.match(evil, /&lt;script&gt;alert\(1\)&lt;&#47;script&gt;/);
@@ -34,12 +40,19 @@ test('I7: quotes and notes render as text (interpolation, never v-html); the ans
   ['{{ s.quote }}', '{{ d.doc.quote }}', '{{ d.app.quote }}', '{{ d.note }}']
     .forEach((x) => assert.ok(page.includes(x), x));
   // Every link in the column is a router-link from route() (sourceRoute) or appRoute() -- no href,
-  // no model URL; an app link renders only under its own v-if on the same appRoute().
+  // no model URL; an app link renders only under its own v-if on the same appRoute(). The two Full
+  // details links (DOCS-ASK-GROUNDING D5) take `f.to`, which only fullDetails() builds -- from
+  // sourceRoute/appRoute (V13 below).
   const ask = page.slice(page.indexOf('class="doc-ask"'), page.indexOf('</aside>'));
   assert.doesNotMatch(ask, /<a\b|:href=|href=/);
   const links = [...ask.matchAll(/<router-link\b[^>]*>/g)].map((m) => m[0]);
-  assert.equal(links.length, 4, 'doc source, doc side, app source, app side');
-  links.forEach((l) => assert.match(l, /v-if="(route\((s|d\.doc)\)" :to="route\(\2\)|appRoute\((s\.route|d\.app\.route)\)" :to="appRoute\(\3\))"/, l));
+  const detailLinks = links.filter((l) => l.includes(':to="f.to"'));
+  assert.equal(detailLinks.length, 2, 'full details: doc, app');
+  const sourceLinks = links.filter((l) => !detailLinks.includes(l));
+  assert.equal(sourceLinks.length, 4, 'doc source, doc side, app source, app side');
+  sourceLinks.forEach((l) => assert.match(l, /v-if="(route\((s|d\.doc)\)" :to="route\(\2\)|appRoute\((s\.route|d\.app\.route)\)" :to="appRoute\(\3\))"/, l));
+  assert.match(ask, /v-for="\(f, i\) in details"/);
+  assert.match(page, /details\(\) \{\s*return this\.result && this\.result\.kind === 'ok' \? fullDetails\(this\.result\.sources\) : \[\];/);
   // The runbook is gone from the column (V2 D1).
   assert.doesNotMatch(page, /runbook/i);
 });
@@ -165,6 +178,46 @@ test('V8: docs.askNotCovered exists; the no-source key is deleted and named nowh
     .filter((f) => /\.(vue|m?js)$/.test(f));
   assert.ok(files.includes('docsAsk.mjs') && files.some((f) => f.endsWith('DocPage.vue')));
   files.forEach((f) => assert.ok(!read(`./${f}`).includes(gone), f));
+});
+
+// DOCS-ASK-GROUNDING-SPEC V13 (D5): the "read more" links come only from verified sources --
+// distinct, in source order, at most 3, none for a source without a valid location.
+test('V13: fullDetails -- distinct destinations from the sources, in order, at most 3', () => {
+  const doc = (slug, id) => ({
+    kind: 'doc', slug, id, heading: id, quote: 'q',
+  });
+  const app = (route) => ({
+    kind: 'app', ref: 'r', page: 'P', section: 'S', field: 'F', route, quote: 'q',
+  });
+  // Two sections of one page -> one link, the first cited section.
+  const one = fullDetails([doc('sunset-policy', 'pending'), doc('sunset-policy', 'holds')]);
+  assert.equal(one.length, 1);
+  assert.deepEqual(one[0].to, { name: 'doc', params: { slug: 'sunset-policy' }, hash: '#pending' });
+  assert.equal(one[0].kind, 'doc');
+  assert.equal(one[0].source.id, 'pending');
+  // A doc and an app source -> both, in source order.
+  const both = fullDetails([app('/brands'), doc('matrices', '')]);
+  assert.deepEqual(both.map((f) => [f.kind, f.to]), [['app', '/brands'], ['doc', { name: 'doc', params: { slug: 'matrices' } }]]);
+  // Two app sources on one screen -> one link.
+  assert.equal(fullDetails([app('/brands'), app('/brands')]).length, 1);
+  // A non-roster slug and a bad route are skipped.
+  assert.deepEqual(fullDetails([doc('not-a-page', 'x'), app('https://evil.test/'), app('//evil.test')]), []);
+  // Five destinations -> the first three.
+  const five = fullDetails([doc('matrices', ''), doc('sunset-policy', ''), app('/brands'), app('/lists'), doc('sms-admin', '')]);
+  assert.deepEqual(five.map((f) => (f.kind === 'doc' ? f.source.slug : f.to)), ['matrices', 'sunset-policy', '/brands']);
+  // Nothing in, nothing out.
+  assert.deepEqual(fullDetails([]), []);
+  assert.deepEqual(fullDetails(undefined), []);
+  // The template renders them from fullDetails under its i18n label, and en.json carries it.
+  const page = read('./views/DocPage.vue');
+  assert.match(page, /fullDetails/);
+  assert.match(page, /\$t\('docs\.askFullDetails'\)/);
+  const en = JSON.parse(read('../../i18n/en.json'));
+  assert.equal(en['docs.askFullDetails'], 'Full details:');
+  // The line sits under the answer text and above the Sources.
+  const at = (s) => page.indexOf(s);
+  assert.ok(at('data-cy="doc-ask-text"') < at('data-cy="doc-ask-details"'));
+  assert.ok(at('data-cy="doc-ask-details"') < at('data-cy="doc-ask-sources"'));
 });
 
 test('Enter asks, Shift+Enter is a new line', () => {

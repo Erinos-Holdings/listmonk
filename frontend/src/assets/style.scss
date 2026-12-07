@@ -828,7 +828,8 @@ $doc-answer-font: 1rem;
     line-height: 1.5;
 
     p,
-    ul {
+    ul,
+    ol {
       margin: 0 0 0.75rem;
     }
 
@@ -836,10 +837,23 @@ $doc-answer-font: 1rem;
       padding-left: 1.25rem;
       list-style: disc;
     }
+
+    // Numbered steps (DOCS-ASK-GROUNDING D7).
+    ol {
+      padding-left: 1.5rem;
+      list-style: decimal;
+    }
   }
 
   .doc-ask-line {
     color: var(--doc-ink-3);
+  }
+
+  // DOCS-ASK-GROUNDING D5: the "Full details:" links under the answer, at the answer's size.
+  .doc-ask-details {
+    margin: 0;
+    font-size: $doc-answer-font;
+    line-height: 1.5;
   }
 
   blockquote {

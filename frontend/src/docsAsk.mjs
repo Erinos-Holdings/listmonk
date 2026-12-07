@@ -36,18 +36,34 @@ export function renderAnswer(text) {
       if (items.length) out.push(`<ul>${items.map((i) => `<li>${inline(escapeHTML(i))}</li>`).join('')}</ul>`);
       items = [];
     };
+    // Numbered steps (integrations DOCS-ASK-GROUNDING-SPEC D7): each <li> carries the model's own
+    // number, so steps the model separates with blank lines (one <ol> each) still count 1, 2, 3.
+    // The number is digits only (the regex), never model text.
+    let steps = [];
+    const flushSteps = () => {
+      if (steps.length) out.push(`<ol>${steps.map((s) => `<li value="${s.n}">${inline(escapeHTML(s.text))}</li>`).join('')}</ol>`);
+      steps = [];
+    };
     lines.forEach((l) => {
       const m = l.match(/^[-*•]\s+(.*)$/);
+      const n = l.match(/^(\d{1,2})[.)]\s+(.*)$/);
       if (m) {
         flushPara();
+        flushSteps();
         items.push(m[1]);
+      } else if (n) {
+        flushPara();
+        flushList();
+        steps.push({ n: Number(n[1]), text: n[2] });
       } else {
         flushList();
+        flushSteps();
         para.push(l);
       }
     });
     flushPara();
     flushList();
+    flushSteps();
   });
   return out.join('');
 }
@@ -72,6 +88,37 @@ export function appRoute(route) {
     return null;
   }
   return route;
+}
+
+// The "Full details" line (integrations DOCS-ASK-GROUNDING-SPEC D5, §3.2): the answer's distinct
+// destinations, built from its VERIFIED sources only -- the model never writes a pointer. In source
+// order, at most 3: a doc source -> its page and section (sourceRoute; distinct by slug, the first
+// cited section of a page wins); an app source -> its screen (appRoute; distinct by route). A source
+// with no valid location is skipped.
+export const MAX_FULL_DETAILS = 3;
+export function fullDetails(sources) {
+  const out = [];
+  const slugs = new Set();
+  const routes = new Set();
+  (Array.isArray(sources) ? sources : []).forEach((s) => {
+    if (out.length >= MAX_FULL_DETAILS || !s) {
+      return;
+    }
+    if (s.kind === 'doc') {
+      const to = sourceRoute(s.slug, s.id);
+      if (to && !slugs.has(s.slug)) {
+        slugs.add(s.slug);
+        out.push({ kind: 'doc', to, source: s });
+      }
+    } else if (s.kind === 'app') {
+      const to = appRoute(s.route);
+      if (to && !routes.has(to)) {
+        routes.add(to);
+        out.push({ kind: 'app', to, source: s });
+      }
+    }
+  });
+  return out;
 }
 
 // "Page › Section › Field" -- where an in-app source's text appears.
