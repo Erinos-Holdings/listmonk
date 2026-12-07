@@ -849,13 +849,6 @@ $doc-answer-font: 1rem;
     color: var(--doc-ink-3);
   }
 
-  // DOCS-ASK-GROUNDING D5: the "Full details:" links under the answer, at the answer's size.
-  .doc-ask-details {
-    margin: 0;
-    font-size: $doc-answer-font;
-    line-height: 1.5;
-  }
-
   blockquote {
     margin: 0.25rem 0;
     padding-left: 0.75rem;

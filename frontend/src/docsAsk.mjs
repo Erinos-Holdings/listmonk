@@ -90,37 +90,6 @@ export function appRoute(route) {
   return route;
 }
 
-// The "Full details" line (integrations DOCS-ASK-GROUNDING-SPEC D5, §3.2): the answer's distinct
-// destinations, built from its VERIFIED sources only -- the model never writes a pointer. In source
-// order, at most 3: a doc source -> its page and section (sourceRoute; distinct by slug, the first
-// cited section of a page wins); an app source -> its screen (appRoute; distinct by route). A source
-// with no valid location is skipped.
-export const MAX_FULL_DETAILS = 3;
-export function fullDetails(sources) {
-  const out = [];
-  const slugs = new Set();
-  const routes = new Set();
-  (Array.isArray(sources) ? sources : []).forEach((s) => {
-    if (out.length >= MAX_FULL_DETAILS || !s) {
-      return;
-    }
-    if (s.kind === 'doc') {
-      const to = sourceRoute(s.slug, s.id);
-      if (to && !slugs.has(s.slug)) {
-        slugs.add(s.slug);
-        out.push({ kind: 'doc', to, source: s });
-      }
-    } else if (s.kind === 'app') {
-      const to = appRoute(s.route);
-      if (to && !routes.has(to)) {
-        routes.add(to);
-        out.push({ kind: 'app', to, source: s });
-      }
-    }
-  });
-  return out;
-}
-
 // "Page › Section › Field" -- where an in-app source's text appears.
 export const appWhere = (s) => [s && s.page, s && s.section, s && s.field].filter(Boolean).join(' › ');
 

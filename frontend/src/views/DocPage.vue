@@ -124,18 +124,6 @@
             </div>
             <!-- renderAnswer escapes every character of the model's text first (docsAsk.mjs, I7). -->
             <div class="doc-ask-text" data-cy="doc-ask-text" v-html="result.html" />
-            <!-- DOCS-ASK-GROUNDING D5: the "read more" links, built only from the verified sources
-                 (fullDetails); omitted when there is none. -->
-            <p v-if="details.length" class="doc-ask-details" data-cy="doc-ask-details">
-              {{ $t('docs.askFullDetails') }}
-              <template v-for="(f, i) in details">
-                <span v-if="i" :key="`sep-${i}`">, </span>
-                <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
-                <router-link v-if="f.kind === 'doc'" :key="`doc-${i}`" :to="f.to" @click.native="openSource(f.source)">{{ docName(f.source) }}</router-link>
-                <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
-                <router-link v-else :key="`app-${i}`" :to="f.to">{{ $t('docs.askAppSource', { where: appWhere(f.source) }) }}</router-link>
-              </template>
-            </p>
             <!-- The user 2026-12-06: the Sources follow the answer and scroll with it (only the
                  prompt stays pinned). -->
             <div class="doc-ask-sources" data-cy="doc-ask-sources">
@@ -181,8 +169,7 @@ import { readPane, writePane } from '../paneState.mjs'; // eslint-disable-line i
 import { sessionStore } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 import { docLinkAction } from '../docFrame.mjs'; // eslint-disable-line import/extensions
 import {
-  MAX_QUESTION, appRoute, appWhere, askOutcome, fullDetails, isCurrentSource, isSubmitKey, scrollFade, scrollGutter,
-  sourceRoute,
+  MAX_QUESTION, appRoute, appWhere, askOutcome, isCurrentSource, isSubmitKey, scrollFade, scrollGutter, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
 import { askDocs } from '../api';
 
@@ -205,11 +192,6 @@ export default Vue.extend({
   },
 
   computed: {
-    // DOCS-ASK-GROUNDING D5: the answer's "Full details" destinations (verified sources only).
-    details() {
-      return this.result && this.result.kind === 'ok' ? fullDetails(this.result.sources) : [];
-    },
-
     // DOCS-TABS-SPEC D2: the tab the address names (never stored) -- 'guides' | 'analysis'.
     tab() {
       return this.page ? docTab(this.page.slug) : null;

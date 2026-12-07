@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  appRoute, appWhere, askOutcome, escapeHTML, fullDetails, isCurrentSource, isSubmitKey, renderAnswer, scrollFade,
+  appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade,
   scrollGutter, sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
@@ -40,19 +40,13 @@ test('I7: quotes and notes render as text (interpolation, never v-html); the ans
   ['{{ s.quote }}', '{{ d.doc.quote }}', '{{ d.app.quote }}', '{{ d.note }}']
     .forEach((x) => assert.ok(page.includes(x), x));
   // Every link in the column is a router-link from route() (sourceRoute) or appRoute() -- no href,
-  // no model URL; an app link renders only under its own v-if on the same appRoute(). The two Full
-  // details links (DOCS-ASK-GROUNDING D5) take `f.to`, which only fullDetails() builds -- from
-  // sourceRoute/appRoute (V13 below).
+  // no model URL; an app link renders only under its own v-if on the same appRoute(). The Sources
+  // block is the answer's only reference (DOCS-ASK-GROUNDING D5 as amended: no separate line).
   const ask = page.slice(page.indexOf('class="doc-ask"'), page.indexOf('</aside>'));
   assert.doesNotMatch(ask, /<a\b|:href=|href=/);
   const links = [...ask.matchAll(/<router-link\b[^>]*>/g)].map((m) => m[0]);
-  const detailLinks = links.filter((l) => l.includes(':to="f.to"'));
-  assert.equal(detailLinks.length, 2, 'full details: doc, app');
-  const sourceLinks = links.filter((l) => !detailLinks.includes(l));
-  assert.equal(sourceLinks.length, 4, 'doc source, doc side, app source, app side');
-  sourceLinks.forEach((l) => assert.match(l, /v-if="(route\((s|d\.doc)\)" :to="route\(\2\)|appRoute\((s\.route|d\.app\.route)\)" :to="appRoute\(\3\))"/, l));
-  assert.match(ask, /v-for="\(f, i\) in details"/);
-  assert.match(page, /details\(\) \{\s*return this\.result && this\.result\.kind === 'ok' \? fullDetails\(this\.result\.sources\) : \[\];/);
+  assert.equal(links.length, 4, 'doc source, doc side, app source, app side');
+  links.forEach((l) => assert.match(l, /v-if="(route\((s|d\.doc)\)" :to="route\(\2\)|appRoute\((s\.route|d\.app\.route)\)" :to="appRoute\(\3\))"/, l));
   // The runbook is gone from the column (V2 D1).
   assert.doesNotMatch(page, /runbook/i);
 });
@@ -180,44 +174,20 @@ test('V8: docs.askNotCovered exists; the no-source key is deleted and named nowh
   files.forEach((f) => assert.ok(!read(`./${f}`).includes(gone), f));
 });
 
-// DOCS-ASK-GROUNDING-SPEC V13 (D5): the "read more" links come only from verified sources --
-// distinct, in source order, at most 3, none for a source without a valid location.
-test('V13: fullDetails -- distinct destinations from the sources, in order, at most 3', () => {
-  const doc = (slug, id) => ({
-    kind: 'doc', slug, id, heading: id, quote: 'q',
-  });
-  const app = (route) => ({
-    kind: 'app', ref: 'r', page: 'P', section: 'S', field: 'F', route, quote: 'q',
-  });
-  // Two sections of one page -> one link, the first cited section.
-  const one = fullDetails([doc('sunset-policy', 'pending'), doc('sunset-policy', 'holds')]);
-  assert.equal(one.length, 1);
-  assert.deepEqual(one[0].to, { name: 'doc', params: { slug: 'sunset-policy' }, hash: '#pending' });
-  assert.equal(one[0].kind, 'doc');
-  assert.equal(one[0].source.id, 'pending');
-  // A doc and an app source -> both, in source order.
-  const both = fullDetails([app('/brands'), doc('matrices', '')]);
-  assert.deepEqual(both.map((f) => [f.kind, f.to]), [['app', '/brands'], ['doc', { name: 'doc', params: { slug: 'matrices' } }]]);
-  // Two app sources on one screen -> one link.
-  assert.equal(fullDetails([app('/brands'), app('/brands')]).length, 1);
-  // A non-roster slug and a bad route are skipped.
-  assert.deepEqual(fullDetails([doc('not-a-page', 'x'), app('https://evil.test/'), app('//evil.test')]), []);
-  // Five destinations -> the first three.
-  const five = fullDetails([doc('matrices', ''), doc('sunset-policy', ''), app('/brands'), app('/lists'), doc('sms-admin', '')]);
-  assert.deepEqual(five.map((f) => (f.kind === 'doc' ? f.source.slug : f.to)), ['matrices', 'sunset-policy', '/brands']);
-  // Nothing in, nothing out.
-  assert.deepEqual(fullDetails([]), []);
-  assert.deepEqual(fullDetails(undefined), []);
-  // The template renders them from fullDetails under its i18n label, and en.json carries it.
+// DOCS-ASK-GROUNDING-SPEC V13 (D5 as amended): the Sources block is the answer's only reference --
+// the separate "Full details" line duplicated it and is gone, with its helper, style and string.
+test('V13: no Full details line -- every source carries its own link under Sources', () => {
   const page = read('./views/DocPage.vue');
-  assert.match(page, /fullDetails/);
-  assert.match(page, /\$t\('docs\.askFullDetails'\)/);
   const en = JSON.parse(read('../../i18n/en.json'));
-  assert.equal(en['docs.askFullDetails'], 'Full details:');
-  // The line sits under the answer text and above the Sources.
-  const at = (s) => page.indexOf(s);
-  assert.ok(at('data-cy="doc-ask-text"') < at('data-cy="doc-ask-details"'));
-  assert.ok(at('data-cy="doc-ask-details"') < at('data-cy="doc-ask-sources"'));
+  const gone = ['docs', 'askFullDetails'].join('.');
+  assert.equal(en[gone], undefined);
+  [page, read('./docsAsk.mjs'), read('./assets/style.scss')].forEach((src) => {
+    assert.doesNotMatch(src, /fullDetails|askFullDetails|doc-ask-details/);
+  });
+  // Each source in the Sources block renders with a link to its section or screen.
+  const sources = page.slice(page.indexOf('data-cy="doc-ask-sources"'));
+  assert.match(sources, /<router-link v-if="route\(s\)" :to="route\(s\)"/);
+  assert.match(sources, /<router-link v-if="appRoute\(s\.route\)" :to="appRoute\(s\.route\)"/);
 });
 
 test('Enter asks, Shift+Enter is a new line', () => {
