@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade,
-  scrollGutter, sourceRoute,
+  ASK_STATE_KEY, appRoute, appWhere, askOutcome, clearAsk, escapeHTML, isCurrentSource, isSubmitKey, loadAsk,
+  renderAnswer, saveAsk, scrollFade, scrollGutter, sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -188,6 +188,54 @@ test('V13: no Full details line -- every source carries its own link under Sourc
   const sources = page.slice(page.indexOf('data-cy="doc-ask-sources"'));
   assert.match(sources, /<router-link v-if="route\(s\)" :to="route\(s\)"/);
   assert.match(sources, /<router-link v-if="appRoute\(s\.route\)" :to="appRoute\(s\.route\)"/);
+});
+
+test('the last question and answer are kept in the tab until replaced; a restore is re-rendered, never stored HTML', () => {
+  const mem = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+    };
+  };
+  const store = mem();
+  assert.equal(loadAsk(store), null);
+  const source = {
+    kind: 'doc', slug: 'sending-a-campaign', id: 'steps', quote: 'q',
+  };
+  const data = { status: 'ok', answer: '1. Click <b>New</b>', sources: [source] };
+  saveAsk(store, 'How do I send a campaign?', data);
+  const kept = loadAsk(store);
+  assert.deepEqual(kept, { question: 'How do I send a campaign?', data });
+  // The store holds the server response; the HTML is built on restore, escaped (I7).
+  assert.doesNotMatch(store.getItem(ASK_STATE_KEY), /<ol>|<li/);
+  assert.equal(askOutcome(kept.data, null).html, '<ol><li value="1">Click &lt;b&gt;New&lt;&#47;b&gt;</li></ol>');
+  // A not-covered outcome is kept too, and a new question replaces what was kept.
+  saveAsk(store, 'DKIM?', { status: 'uncovered' });
+  assert.deepEqual(askOutcome(loadAsk(store).data, null), { kind: 'message', key: 'docs.askNotCovered' });
+  clearAsk(store);
+  assert.equal(loadAsk(store), null);
+  // Bad JSON, the wrong shape, a refused store and no store are all "nothing kept".
+  [['docs.ask', '{'], ['docs.ask', '"x"'], ['docs.ask', '{"question":"","data":{}}'], ['docs.ask', '{"question":"q","data":"html"}'],
+    ['docs.ask', JSON.stringify({ question: 'x'.repeat(1001), data: {} })]].forEach(([k, v]) => {
+    const s = mem();
+    s.setItem(k, v);
+    assert.equal(loadAsk(s), null);
+  });
+  const blocked = () => { throw new Error('blocked'); };
+  const refused = { getItem: blocked, setItem: blocked, removeItem: blocked };
+  assert.equal(loadAsk(refused), null);
+  assert.equal(loadAsk(null), null);
+  saveAsk(refused, 'q', {});
+  clearAsk(refused);
+  saveAsk(null, 'q', {});
+  // The page restores through loadAsk + askOutcome, stores only a response that arrived, and shows
+  // a message in place of an answer in red.
+  const page = read('./views/DocPage.vue');
+  assert.match(page, /result: kept \? askOutcome\(kept\.data, null\) : null/);
+  assert.match(page, /if \(!err && data\) \{\s*saveAsk\(sessionStore\(window\), q, data\);/);
+  assert.match(page, /class="doc-ask-line is-alert" data-cy="doc-ask-message"/);
 });
 
 test('Enter asks, Shift+Enter is a new line', () => {

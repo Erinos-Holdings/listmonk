@@ -847,6 +847,10 @@ $doc-answer-font: 1rem;
 
   .doc-ask-line {
     color: var(--doc-ink-3);
+
+    &.is-alert {
+      color: $danger;
+    }
   }
 
   blockquote {

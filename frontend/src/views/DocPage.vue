@@ -97,7 +97,9 @@
         <div ref="answer" class="doc-ask-scroll" data-cy="doc-ask-answer" @scroll="measure('answer')">
           <p v-if="busy" class="doc-ask-line">{{ $t('docs.askWorking') }}</p>
           <p v-else-if="!result" class="doc-ask-line">{{ $t('docs.askIntro') }}</p>
-          <p v-else-if="result.kind === 'message'" class="doc-ask-line" data-cy="doc-ask-message">
+          <!-- A message in place of an answer (not covered, unavailable, too long…) is red (the user
+               2026-12-07); the intro and the working line are not. -->
+          <p v-else-if="result.kind === 'message'" class="doc-ask-line is-alert" data-cy="doc-ask-message">
             {{ $t(result.key) }}
           </p>
           <template v-else>
@@ -169,7 +171,8 @@ import { readPane, writePane } from '../paneState.mjs'; // eslint-disable-line i
 import { sessionStore } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 import { docLinkAction } from '../docFrame.mjs'; // eslint-disable-line import/extensions
 import {
-  MAX_QUESTION, appRoute, appWhere, askOutcome, isCurrentSource, isSubmitKey, scrollFade, scrollGutter, sourceRoute,
+  MAX_QUESTION, appRoute, appWhere, askOutcome, clearAsk, isCurrentSource, isSubmitKey, loadAsk, saveAsk, scrollFade,
+  scrollGutter, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
 import { askDocs } from '../api';
 
@@ -180,11 +183,14 @@ const UNSCROLLED = () => ({ fade: { top: false, bottom: false }, gutter: 0 });
 
 export default Vue.extend({
   data() {
+    // The last question and answer of this browser tab (docsAsk.mjs::loadAsk): the view is rebuilt on
+    // every source link, and the answer stays until the next question replaces it.
+    const kept = loadAsk(sessionStore(window));
     return {
-      question: '',
+      question: kept ? kept.question : '',
       busy: false,
       // One question, one answer: the last outcome only (askOutcome), never a history.
-      result: null,
+      result: kept ? askOutcome(kept.data, null) : null,
       scroll: { article: UNSCROLLED(), answer: UNSCROLLED() },
       maxQuestion: MAX_QUESTION,
       seq: 0,
@@ -297,6 +303,7 @@ export default Vue.extend({
       }
       this.busy = true;
       this.result = null;
+      clearAsk(sessionStore(window));
       this.seq += 1;
       const { seq } = this;
       const locale = (this.$i18n && this.$i18n.locale) || 'en';
@@ -312,6 +319,9 @@ export default Vue.extend({
       }
       this.busy = false;
       this.result = askOutcome(data, err);
+      if (!err && data) {
+        saveAsk(sessionStore(window), q, data);
+      }
     },
 
     onKey(e) {

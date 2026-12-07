@@ -140,5 +140,40 @@ export function askOutcome(data, err) {
   };
 }
 
+// The last question and its answer, kept in this browser tab until the next question replaces them
+// (the user 2026-12-07): the page is rebuilt on every source link (App.vue keys the view by the
+// address), which used to drop the answer. What is stored is the SERVER's response, never rendered
+// HTML -- a restore goes through askOutcome and renderAnswer like a fresh answer (I7). A failed
+// request is not stored. `store` is window.sessionStorage (brandMatrix.mjs::sessionStore) or null.
+export const ASK_STATE_KEY = 'docs.ask';
+
+export function saveAsk(store, question, data) {
+  try {
+    if (store) store.setItem(ASK_STATE_KEY, JSON.stringify({ question, data }));
+  } catch (e) {
+    // A refused or full store simply does not remember.
+  }
+}
+
+export function clearAsk(store) {
+  try {
+    if (store) store.removeItem(ASK_STATE_KEY);
+  } catch (e) {
+    // Nothing to clear.
+  }
+}
+
+// { question, data } or null (nothing stored, a refused store, bad JSON or the wrong shape).
+export function loadAsk(store) {
+  try {
+    const v = JSON.parse(store ? store.getItem(ASK_STATE_KEY) : null);
+    const ok = v && typeof v.question === 'string' && v.question.trim() && v.question.length <= MAX_QUESTION
+      && v.data && typeof v.data === 'object';
+    return ok ? { question: v.question, data: v.data } : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 // Enter asks, Shift+Enter is a new line (and an IME composition's Enter is left alone).
 export const isSubmitKey = (e) => e.key === 'Enter' && !e.shiftKey && !e.isComposing;
