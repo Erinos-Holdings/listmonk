@@ -19,6 +19,14 @@ export const escapeHTML = (s) => String(s == null ? '' : s).replace(/[&<>"'`=/]/
 // **bold** on already-escaped text (escaping leaves `*` alone, so a marker can never wrap a tag).
 const inline = (escaped) => escaped.replace(/\*\*(\S(?:[^*]*?\S)?)\*\*/g, '<strong>$1</strong>');
 
+// A short paragraph in which a partly-covered answer names what the documentation does not cover
+// ("The documentation does not cover SPF setup for the sending domain.") -- shown in red like the
+// not-covered message (the user 2026-12-07). The model writes that sentence in its own words, so
+// this is a wording match on English: a miss is shown as ordinary text, never hidden. The class is
+// a fixed string; the text is escaped as everywhere else.
+const GAP_RE = /\b(documentation|docs|help text)\b[^.]{0,40}\b(does not|do not|doesn't|don't)\b[^.]{0,20}\b(cover|answer|address|describe|explain|include|mention|say|state)/i;
+export const isGap = (text) => text.split(/\s+/).length <= 40 && GAP_RE.test(text);
+
 // The answer as HTML: blank lines separate blocks; a run of `- ` lines is a list; a run of `1. `
 // lines is a numbered list; any other run of lines is one paragraph. Every character of model text is escaped before any markup is added.
 export function renderAnswer(text) {
@@ -29,7 +37,10 @@ export function renderAnswer(text) {
     let para = [];
     let items = [];
     const flushPara = () => {
-      if (para.length) out.push(`<p>${inline(escapeHTML(para.join(' ')))}</p>`);
+      if (para.length) {
+        const joined = para.join(' ');
+        out.push(`<p${isGap(joined) ? ' class="is-alert"' : ''}>${inline(escapeHTML(joined))}</p>`);
+      }
       para = [];
     };
     const flushList = () => {

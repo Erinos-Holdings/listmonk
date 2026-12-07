@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  ASK_STATE_KEY, appRoute, appWhere, askOutcome, clearAsk, escapeHTML, isCurrentSource, isSubmitKey, loadAsk,
+  ASK_STATE_KEY, appRoute, appWhere, askOutcome, clearAsk, escapeHTML, isCurrentSource, isGap, isSubmitKey, loadAsk,
   renderAnswer, saveAsk, scrollFade, scrollGutter, sourceRoute,
 } from './docsAsk.mjs'; // eslint-disable-line import/extensions
 
@@ -236,6 +236,24 @@ test('the last question and answer are kept in the tab until replaced; a restore
   assert.match(page, /result: kept \? askOutcome\(kept\.data, null\) : null/);
   assert.match(page, /if \(!err && data\) \{\s*saveAsk\(sessionStore\(window\), q, data\);/);
   assert.match(page, /class="doc-ask-line is-alert" data-cy="doc-ask-message"/);
+});
+
+test('the paragraph naming what the documentation does not cover is red; everything else is ordinary text', () => {
+  assert.equal(
+    renderAnswer('1. Click **New**\n\nThe documentation does not cover SPF setup for the sending domain.'),
+    '<ol><li value="1">Click <strong>New</strong></li></ol><p class="is-alert">The documentation does not cover SPF setup for the sending domain.</p>',
+  );
+  ['The docs don\'t say how to set up SPF.', 'SPF setup: the help text does not mention it.'].forEach((t) => assert.equal(isGap(t), true, t));
+  [
+    'Smart Sending does not send a campaign twice.',
+    'The documentation covers this under Sending a Campaign.',
+    'The sunset policy does not delete subscribers. The documentation lists three ways back.',
+    `The documentation does not cover it. ${'word '.repeat(40)}`,
+  ].forEach((t) => assert.equal(isGap(t), false, t));
+  // A list item or step is never coloured, and model text cannot add a class of its own.
+  assert.equal(renderAnswer('- The documentation does not cover SPF.'), '<ul><li>The documentation does not cover SPF.</li></ul>');
+  assert.doesNotMatch(renderAnswer('<p class="is-alert">x</p>'), /<p class="is-alert">x/);
+  assert.match(read('./assets/style.scss'), /\.doc-ask-text p\.is-alert \{\s*color: \$danger;/);
 });
 
 test('Enter asks, Shift+Enter is a new line', () => {
