@@ -101,6 +101,8 @@ export const scrollGutter = (outer, inner) => Math.max(0, Math.round((outer || 0
 
 // One request's outcome as the column shows it: {kind:'ok', ...} or {kind:'message', key} (an i18n
 // key). `err` is the axios error (502/503/timeout/network) when the request failed.
+// DOCS-ASK-GROUNDING-SPEC D1: no verified source, no answer -- `uncovered`, and an `ok` without at
+// least one source (a rolled-back Lambda), both show the fixed not-covered message.
 export function askOutcome(data, err) {
   if (err) {
     const status = err.response && err.response.status;
@@ -111,11 +113,13 @@ export function askOutcome(data, err) {
   }
   if (!data || data.status === 'unavailable') return { kind: 'message', key: 'docs.askUnavailable' };
   if (data.status === 'timeout') return { kind: 'message', key: 'docs.askTimeout' };
+  if (data.status === 'uncovered') return { kind: 'message', key: 'docs.askNotCovered' };
   if (data.status !== 'ok') return { kind: 'message', key: 'docs.askUnavailable' };
+  if (!Array.isArray(data.sources) || !data.sources.length) return { kind: 'message', key: 'docs.askNotCovered' };
   return {
     kind: 'ok',
     html: renderAnswer(data.answer),
-    sources: Array.isArray(data.sources) ? data.sources : [],
+    sources: data.sources,
     discrepancies: Array.isArray(data.discrepancies) ? data.discrepancies : [],
   };
 }

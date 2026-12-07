@@ -128,8 +128,8 @@
                  prompt stays pinned). -->
             <div class="doc-ask-sources" data-cy="doc-ask-sources">
               <p class="doc-toc-title">{{ $t('docs.askSources') }}</p>
-              <p v-if="!result.sources.length" class="doc-ask-line">{{ $t('docs.askNoSource') }}</p>
-              <ul v-else>
+              <!-- DOCS-ASK-GROUNDING-SPEC D1: an ok outcome always has a source (askOutcome). -->
+              <ul>
                 <li v-for="(s, i) in result.sources" :key="i">
                   <blockquote>{{ s.quote }}</blockquote>
                   <template v-if="s.kind === 'doc'">

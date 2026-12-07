@@ -1,9 +1,9 @@
-// Fork (integrations DOCS-ASK-SPEC, DOCS-ASK-V2-SPEC). Run: node --test src/docsAsk.test.mjs
+// Fork (integrations DOCS-ASK-SPEC, DOCS-ASK-V2-SPEC, DOCS-ASK-GROUNDING-SPEC). Run: node --test src/docsAsk.test.mjs
 // V7 (I7): model output reaches the DOM only escaped; links only to roster slugs and appRoute paths.
 // V8 (I11): the fade rule and the scrollbar gutter.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   appRoute, appWhere, askOutcome, escapeHTML, isCurrentSource, isSubmitKey, renderAnswer, scrollFade, scrollGutter,
   sourceRoute,
@@ -112,23 +112,59 @@ test('V8 (amended 2026-12-06): the browser scrollbar, shown only on overflow; th
 });
 
 test('the outcome: ok / timeout / unavailable / 502 / 503 / a client timeout, each one line', () => {
+  const src = {
+    kind: 'doc', slug: 'sunset-policy', id: 'holds', heading: 'Holds', quote: 'A hold is lifted after 90 days',
+  };
   const ok = askOutcome({
-    status: 'ok', answer: 'Hi', sources: [], discrepancies: [],
+    status: 'ok', answer: 'Hi', sources: [src], discrepancies: [],
   });
   assert.deepEqual(Object.keys(ok).sort(), ['discrepancies', 'html', 'kind', 'sources']);
   assert.equal(ok.kind, 'ok');
   assert.equal(ok.html, '<p>Hi</p>');
-  assert.deepEqual(ok.sources, []);
+  assert.deepEqual(ok.sources, [src]);
   assert.deepEqual(askOutcome({ status: 'timeout' }), { kind: 'message', key: 'docs.askTimeout' });
   assert.deepEqual(askOutcome({ status: 'unavailable' }), { kind: 'message', key: 'docs.askUnavailable' });
   assert.deepEqual(askOutcome(null, { response: { status: 502 } }), { kind: 'message', key: 'docs.askUnavailable' });
   assert.deepEqual(askOutcome(null, { response: { status: 503 } }), { kind: 'message', key: 'docs.askNotConfigured' });
   assert.deepEqual(askOutcome(null, { code: 'ECONNABORTED' }), { kind: 'message', key: 'docs.askTimeout' });
   const en = JSON.parse(read('../../i18n/en.json'));
-  ['docs.askTimeout', 'docs.askUnavailable', 'docs.askNotConfigured', 'docs.askTooLong', 'docs.askNoSource', 'docs.askDisagree']
+  ['docs.askTimeout', 'docs.askUnavailable', 'docs.askNotConfigured', 'docs.askTooLong', 'docs.askNotCovered', 'docs.askDisagree']
     .forEach((k) => assert.ok(en[k], k));
-  assert.equal(en['docs.askNoSource'], 'No source could be verified for this answer.');
   assert.equal(en['docs.askDisagree'], 'The documentation and the in-app text disagree');
+});
+
+// DOCS-ASK-GROUNDING-SPEC V2 (D1): an answer is shown only when the status is ok AND there is at
+// least one source -- the page enforces it too, so a rolled-back Lambda never shows an unsourced answer.
+test('V2: uncovered, and ok without a source, show the not-covered message; ok with one source is an answer', () => {
+  const notCovered = { kind: 'message', key: 'docs.askNotCovered' };
+  const ok = (extra) => ({ status: 'ok', answer: 'Hi', ...extra });
+  assert.deepEqual(askOutcome({ status: 'uncovered' }), notCovered);
+  assert.deepEqual(askOutcome(ok({ sources: [], discrepancies: [] })), notCovered);
+  assert.deepEqual(askOutcome(ok({ discrepancies: [] })), notCovered);
+  assert.deepEqual(askOutcome(ok({ sources: 'x', discrepancies: [] })), notCovered);
+  assert.deepEqual(askOutcome(ok({ sources: { 0: 'x', length: 1 } })), notCovered);
+  const src = {
+    kind: 'doc', slug: 'matrices', id: '', heading: 'M', quote: 'q',
+  };
+  const one = askOutcome(ok({ sources: [src] }));
+  assert.equal(one.kind, 'ok');
+  assert.equal(one.sources.length, 1);
+  assert.deepEqual(one.discrepancies, []);
+});
+
+// DOCS-ASK-GROUNDING-SPEC V8: the not-covered string exists; the no-source string is gone from
+// en.json and from every source file (this one names it only in pieces).
+test('V8: docs.askNotCovered exists; the no-source key is deleted and named nowhere', () => {
+  const en = JSON.parse(read('../../i18n/en.json'));
+  assert.equal(en['docs.askNotCovered'], "The documentation and the app's help text do not answer this. Try asking it another way.");
+  const intro = "Answers come from these documentation pages and the app's own help text, with the passages they drew on under Sources.";
+  assert.equal(en['docs.askIntro'], `${intro} A question they do not answer gets no answer.`);
+  const gone = ['docs', 'askNoSource'].join('.');
+  assert.equal(en[gone], undefined);
+  const files = readdirSync(new URL('./', import.meta.url), { recursive: true })
+    .filter((f) => /\.(vue|m?js)$/.test(f));
+  assert.ok(files.includes('docsAsk.mjs') && files.some((f) => f.endsWith('DocPage.vue')));
+  files.forEach((f) => assert.ok(!read(`./${f}`).includes(gone), f));
 });
 
 test('Enter asks, Shift+Enter is a new line', () => {
