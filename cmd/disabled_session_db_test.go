@@ -195,6 +195,33 @@ func TestAbsoluteCapSevenDays(t *testing.T) {
 	}
 }
 
+// I8b -- Amendment A (D4), stage 4 review F2: a session idle for 3 days + 1 minute is refused
+// (the store's TTL, postgres.Opt{TTL: sessTTL}); one idle for 2 days 23 hours passes. Both signed
+// in an hour ago, so only the idle limit decides.
+func TestIdleLimitThreeDays(t *testing.T) {
+	h := newTwofaHarness(t)
+	idle := h.user("idlesess", h.writerRole)
+	active := h.user("activesess", h.writerRole)
+	idleCl := h.sessionClient(idle)
+	activeCl := h.sessionClient(active)
+
+	age := func(cl *twofaClient, idleFor time.Duration) {
+		t.Helper()
+		h.db.MustExec(`UPDATE sessions SET created_at = NOW() - make_interval(secs => $2),
+			data = data || jsonb_build_object('login_at', EXTRACT(EPOCH FROM NOW())::BIGINT - 3600) WHERE id = $1`,
+			cl.jar["session"], float64(idleFor/time.Second))
+	}
+	age(idleCl, 3*24*time.Hour+time.Minute)
+	age(activeCl, 2*24*time.Hour+23*time.Hour)
+
+	if rec := idleCl.do(http.MethodGet, "/api/profile", "", ""); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "invalid session") {
+		t.Fatalf("idle 3 days + 1 minute: want 403 invalid session, got %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := activeCl.do(http.MethodGet, "/api/profile", "", ""); rec.Code != http.StatusOK {
+		t.Fatalf("idle 2 days 23 hours: want 200, got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 // I9 -- Amendment A (D6): GET / answers 302 to /admin, with and without a session cookie.
 func TestHomeRedirectsToAdmin(t *testing.T) {
 	h := newTwofaHarness(t)
