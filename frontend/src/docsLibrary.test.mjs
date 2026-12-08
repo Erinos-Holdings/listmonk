@@ -95,8 +95,8 @@ test('guideTarget: a stored guide opens itself; the hub, an analysis, an unknown
 test('the library page uses the shared page header; the tab comes from the address only', () => {
   const page = read('./views/DocPage.vue');
   assert.match(page, /<page-head :title="\$t\('docs\.title'\)" :value="tab" :tabs="tabs" data-cy="docs-head" @input="selectTab" \/>/);
-  assert.match(page, /value: 'guides', label: this\.\$t\('docs\.guides'\), cy: 'docs-tab-guides'/);
-  assert.match(page, /value: 'analysis', label: this\.\$t\('docs\.analysis'\), cy: 'docs-tab-analysis'/);
+  assert.match(page, /value: 'guides', label: this\.\$t\('docs\.guides'\), icon: 'book-open-outline', cy: 'docs-tab-guides'/);
+  assert.match(page, /value: 'analysis', label: this\.\$t\('docs\.analysis'\), icon: 'chart-line', cy: 'docs-tab-analysis'/);
   assert.match(page, /return this\.page \? docTab\(this\.page\.slug\) : null;/);
   assert.doesNotMatch(page, /sessionStorage|localStorage|setItem|getItem/, 'storage only through the paneState helpers');
   const keys = [...page.matchAll(/(?:readPane|writePane)\(sessionStore\(window\), ([A-Za-z_]+)/g)].map((m) => m[1]);
