@@ -108,8 +108,9 @@ test('V8 (amended 2026-12-06): the browser scrollbar, shown only on overflow; th
   // No display-only thumb and no hidden scrollbar any more (the user brought the native bar back).
   assert.doesNotMatch(page, /doc-thumb|scrollbar-width|FRAME_SCROLLBAR_CSS/);
   assert.doesNotMatch(page, /doc-ask-fade/);
-  // Both panes' fades are inset by their gutter.
-  const insets = [...page.matchAll(/:style="\{ right: `\$\{scroll\.(\w+)\.gutter\}px` \}"/g)].map((x) => x[1]);
+  // Both panes' fades are inset by their gutter (the article's top fade also carries the Call-outs
+  // pinned head's offset, DOC-CALLOUTS D12 follow-up).
+  const insets = [...page.matchAll(/:style="\{ right: `\$\{scroll\.(\w+)\.gutter\}px`/g)].map((x) => x[1]);
   assert.deepEqual(insets, ['article', 'article', 'answer', 'answer']);
   const scss = read('./assets/style.scss');
   assert.match(scss, /\.doc-fade-top,\s*\.doc-fade-bottom \{\s*left: 0;\s*right: 0;\s*height: 70px;/);

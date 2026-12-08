@@ -7,6 +7,10 @@
        is docCallouts.mjs; every state is the server's (GET /api/docs/callouts). -->
   <div class="doc-callouts" :class="{ 'has-end-room': shownGroups.length > 1 }" data-cy="doc-callouts">
     <div class="doc-callouts-inner">
+      <!-- The scope line, the View filter and Publish stay pinned at the pane's top while the
+           call-outs scroll under them (the user 2026-12-07); DocPage offsets its group scrolling,
+           current group and top fade by this head's height. -->
+      <div class="doc-callouts-head" data-cy="callouts-head">
       <p class="doc-callouts-scope" data-cy="callouts-scope">
         {{ $t('callouts.scope', scope) }}
       </p>
@@ -23,13 +27,19 @@
           {{ $t('callouts.publish', { n: counts.accepted }) }}
         </b-button>
       </div>
+      </div>
 
       <p v-if="!shown.length" class="doc-callouts-empty">{{ $t('callouts.empty') }}</p>
 
       <section v-for="g in shownGroups" :id="`group-${g.key}`" :key="g.key" class="doc-callouts-group"
         :data-cy="`callouts-group-${g.key}`">
         <h3>{{ g.title }}</h3>
-        <article v-for="e in entriesOf(g)" :key="e.key" class="doc-callout" :data-cy="`callout-${e.key}`">
+        <!-- Each card numbered within its group in the current view (the user 2026-12-07), for
+             context while scrolling. -->
+        <article v-for="(e, i) in entriesOf(g)" :key="e.key" class="doc-callout" :data-cy="`callout-${e.key}`">
+          <p class="doc-callout-pos" :data-cy="`callout-pos-${e.key}`">
+            {{ $t('callouts.position', { n: i + 1, total: entriesOf(g).length }) }}
+          </p>
           <h4>{{ e.title }}</h4>
           <p class="doc-callout-where">
             <router-link v-if="route(e)" :to="route(e)" :data-cy="`callout-link-${e.key}`">

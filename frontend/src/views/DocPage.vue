@@ -96,8 +96,9 @@
         @scroll.native="onCalloutsScroll" />
       <iframe v-else-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
         data-cy="doc-frame" @load="onLoad" />
+      <!-- On Call-outs the top fade starts under the pinned head, never over it. -->
       <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.article.fade.top }"
-        :style="{ right: `${scroll.article.gutter}px` }" />
+        :style="{ right: `${scroll.article.gutter}px`, top: `${calloutsHead}px` }" />
       <div class="matrix-fade doc-fade-bottom" :class="{ 'is-on': scroll.article.fade.bottom }"
         :style="{ right: `${scroll.article.gutter}px` }" />
     </div>
@@ -231,6 +232,8 @@ export default Vue.extend({
       calloutsView: initialView(readPane(sessionStore(window), VIEW_PREF)),
       // D11: the contents column's current group (its key), from the pane's scroll.
       calloutsCurrent: null,
+      // The pinned head's height on Call-outs (0 elsewhere): the top fade starts below it.
+      calloutsHead: 0,
     };
   },
 
@@ -410,6 +413,12 @@ export default Vue.extend({
       return c ? c.$el : null;
     },
 
+    // The pinned head's height (scope line, View filter, Publish): the pane's visible top is below it.
+    calloutsHeadHeight(pane) {
+      const head = pane && pane.querySelector('.doc-callouts-head');
+      return head ? head.offsetHeight : 0;
+    },
+
     // The shown groups' heading offsets inside the pane's scroll, in order, with their keys.
     groupTops(pane) {
       const base = pane.getBoundingClientRect().top - pane.scrollTop;
@@ -429,7 +438,7 @@ export default Vue.extend({
         return;
       }
       const tops = this.groupTops(pane);
-      const i = currentGroup(tops.map((t) => t.top), pane.scrollTop + 1);
+      const i = currentGroup(tops.map((t) => t.top), pane.scrollTop + this.calloutsHeadHeight(pane) + 1);
       this.calloutsCurrent = i < 0 ? null : tops[i].key;
     },
 
@@ -448,7 +457,7 @@ export default Vue.extend({
       const pane = this.calloutsPane();
       const t = pane && this.groupTops(pane).find((x) => x.key === g.key);
       if (t) {
-        pane.scrollTop = t.top;
+        pane.scrollTop = t.top - this.calloutsHeadHeight(pane);
       }
     },
 
@@ -566,6 +575,9 @@ export default Vue.extend({
         return;
       }
       const framed = pane === 'article' && !this.onCallouts;
+      if (pane === 'article') {
+        this.calloutsHead = framed ? 0 : this.calloutsHeadHeight(el);
+      }
       const outer = framed ? this.$refs.frame && this.$refs.frame.clientWidth : el.offsetWidth;
       this.scroll[pane] = { fade: scrollFade(el), gutter: scrollGutter(outer, el.clientWidth) };
     },
