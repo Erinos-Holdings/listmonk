@@ -612,12 +612,16 @@ $trigger-label-indent: calc(2rem - 1px);
     padding: 0 16px 64px;
   }
 
-  // Pinned at the pane's top (the user 2026-12-07): the call-outs scroll under it.
+  // Pinned at the pane's top (the user 2026-12-07): the call-outs scroll under it. A direct child of
+  // the scroll box (so it stays pinned through the end room), the inner's width and side padding,
+  // its own bottom gap inside its box (so a clicked group's rule never touches the buttons), and
+  // above Bulma's addon buttons (focused z-index 3, hovered 4).
   .doc-callouts-head {
     position: sticky;
     top: 0;
-    z-index: 2;
-    padding-top: 1.5rem;
+    z-index: 5;
+    max-width: calc(980px + 32px);
+    padding: 1.5rem 16px 1rem;
     background: var(--doc-bg);
   }
 
@@ -631,7 +635,6 @@ $trigger-label-indent: calc(2rem - 1px);
     flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
-    margin-bottom: 1rem;
 
     .field {
       margin-bottom: 0;

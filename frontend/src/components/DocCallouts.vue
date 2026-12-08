@@ -6,11 +6,11 @@
        is the pane's scroll box (DocPage draws its fades and tracks the current group). Every rule
        is docCallouts.mjs; every state is the server's (GET /api/docs/callouts). -->
   <div class="doc-callouts" :class="{ 'has-end-room': shownGroups.length > 1 }" data-cy="doc-callouts">
-    <div class="doc-callouts-inner">
-      <!-- The scope line, the View filter and Publish stay pinned at the pane's top while the
-           call-outs scroll under them (the user 2026-12-07); DocPage offsets its group scrolling,
-           current group and top fade by this head's height. -->
-      <div class="doc-callouts-head" data-cy="callouts-head">
+    <!-- The scope line, the View filter and Publish stay pinned at the pane's top while the
+         call-outs scroll under them (the user 2026-12-07); DocPage offsets its group scrolling,
+         current group and top fade by this head's height. A direct child of the scroll box, so it
+         stays pinned through the end room too. -->
+    <div class="doc-callouts-head" data-cy="callouts-head">
       <p class="doc-callouts-scope" data-cy="callouts-scope">
         {{ $t('callouts.scope', scope) }}
       </p>
@@ -27,7 +27,8 @@
           {{ $t('callouts.publish', { n: counts.accepted }) }}
         </b-button>
       </div>
-      </div>
+    </div>
+    <div class="doc-callouts-inner">
 
       <p v-if="!shown.length" class="doc-callouts-empty">{{ $t('callouts.empty') }}</p>
 
