@@ -597,8 +597,9 @@ $trigger-label-indent: calc(2rem - 1px);
   overflow-y: auto;
 
   // D11: room after the last group so every group's heading can reach the pane's top (a contents
-  // click then marks it current).
-  &::after {
+  // click then marks it current) — only when more than one group is shown, so an empty or
+  // one-group view does not scroll.
+  &.has-end-room::after {
     content: '';
     display: block;
     height: calc(100% - 4rem);

@@ -5,7 +5,7 @@
        filter with its counts, Publish approvals (deciders only), then the entries grouped; the root
        is the pane's scroll box (DocPage draws its fades and tracks the current group). Every rule
        is docCallouts.mjs; every state is the server's (GET /api/docs/callouts). -->
-  <div class="doc-callouts" data-cy="doc-callouts">
+  <div class="doc-callouts" :class="{ 'has-end-room': shownGroups.length > 1 }" data-cy="doc-callouts">
     <div class="doc-callouts-inner">
       <p class="doc-callouts-scope" data-cy="callouts-scope">
         {{ $t('callouts.scope', {
