@@ -150,6 +150,11 @@ type User struct {
 	TwofaEnforced bool `db:"-" json:"twofa_enforced"`
 	TwofaRequired bool `db:"-" json:"twofa_required"`
 
+	// Fork (Claude connector access, integrations listmonk/CONNECTOR-ACCESS-SPEC D1/D2) -- may this
+	// user sign in to the Claude connector. Read here; written only by user administration
+	// (cmd/users.go binds a *bool that shadows this field), never by PUT /api/profile.
+	ConnectorAccess bool `db:"connector_access" json:"connector_access"`
+
 	// Non-DB fields filled post-retrieval.
 	UserRole struct {
 		ID          int      `db:"-" json:"id"`

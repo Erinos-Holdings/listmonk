@@ -49,12 +49,24 @@ func (a *App) GetUsers(c echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{out})
 }
 
+// userAdminReq is the body of POST /api/users and PUT /api/users/:id. Fork (Claude connector access,
+// integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- ConnectorAccess shadows auth.User's plain bool
+// (the shallower field wins in encoding/json), so an absent key or null is nil: the stored value is
+// kept on update and false on create. Only these two users:manage + step-up routes bind it;
+// PUT /api/profile binds a plain auth.User and update-user-profile never writes the column.
+type userAdminReq struct {
+	auth.User
+	ConnectorAccess *bool `json:"connector_access"`
+}
+
 // CreateUser handles user creation.
 func (a *App) CreateUser(c echo.Context) error {
-	var u auth.User
-	if err := c.Bind(&u); err != nil {
+	var req userAdminReq
+	if err := c.Bind(&req); err != nil {
 		return err
 	}
+	u := req.User
+	u.ConnectorAccess = req.ConnectorAccess != nil && *req.ConnectorAccess
 
 	u.Username = strings.TrimSpace(u.Username)
 	u.Name = strings.TrimSpace(u.Name)
@@ -107,10 +119,11 @@ func (a *App) CreateUser(c echo.Context) error {
 // UpdateUser handles user modification.
 func (a *App) UpdateUser(c echo.Context) error {
 	// Incoming params.
-	var u auth.User
-	if err := c.Bind(&u); err != nil {
+	var req userAdminReq
+	if err := c.Bind(&req); err != nil {
 		return err
 	}
+	u := req.User
 
 	u.Username = strings.TrimSpace(u.Username)
 	u.Name = strings.TrimSpace(u.Name)
@@ -174,7 +187,7 @@ func (a *App) UpdateUser(c echo.Context) error {
 	}
 
 	// Update the user in the DB.
-	user, err := a.core.UpdateUser(id, u)
+	user, err := a.core.UpdateUser(id, u, req.ConnectorAccess)
 	if err != nil {
 		return err
 	}

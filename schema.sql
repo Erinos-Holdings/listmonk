@@ -491,6 +491,10 @@ CREATE TABLE users (
     created_at       TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at       TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+-- Fork (Claude connector access): may this user sign in to the Claude connector (v6.2.54,
+-- integrations listmonk/CONNECTOR-ACCESS-SPEC D1). Written only by user administration (update-user,
+-- create-user); mirrored in internal/migrations/v6.2.54.go.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS connector_access BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- user sessions
 DROP TABLE IF EXISTS sessions CASCADE;

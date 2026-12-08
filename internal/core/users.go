@@ -64,7 +64,9 @@ func (c *Core) CreateUser(u auth.User) (auth.User, error) {
 	}
 
 	var id int
-	if err := c.q.CreateUser.Get(&id, u.Username, u.PasswordLogin, dbPassword, u.Email, u.Name, u.Type, u.UserRoleID, u.ListRoleID, u.Status); err != nil {
+	// Fork (integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- u.ConnectorAccess is set only by the
+	// users:manage create route; create-user stores false for an API user whatever is sent.
+	if err := c.q.CreateUser.Get(&id, u.Username, u.PasswordLogin, dbPassword, u.Email, u.Name, u.Type, u.UserRoleID, u.ListRoleID, u.Status, u.ConnectorAccess); err != nil {
 		return auth.User{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorCreating", "name", "{globals.terms.user}", "error", pqErrMsg(err)))
 	}
@@ -84,7 +86,10 @@ func (c *Core) CreateUser(u auth.User) (auth.User, error) {
 }
 
 // UpdateUser updates a given user.
-func (c *Core) UpdateUser(id int, u auth.User) (auth.User, error) {
+//
+// Fork (integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- connectorAccess nil keeps the stored
+// value; update-user stores false whenever the row's resulting type is api.
+func (c *Core) UpdateUser(id int, u auth.User, connectorAccess *bool) (auth.User, error) {
 	listRoleID := 0
 	if u.ListRoleID == nil {
 		listRoleID = -1
@@ -92,7 +97,7 @@ func (c *Core) UpdateUser(id int, u auth.User) (auth.User, error) {
 		listRoleID = *u.ListRoleID
 	}
 
-	res, err := c.q.UpdateUser.Exec(id, u.Username, u.PasswordLogin, u.Password, u.Email, u.Name, u.Type, u.UserRoleID, listRoleID, u.Status)
+	res, err := c.q.UpdateUser.Exec(id, u.Username, u.PasswordLogin, u.Password, u.Email, u.Name, u.Type, u.UserRoleID, listRoleID, u.Status, connectorAccess)
 	if err != nil {
 		return auth.User{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.user}", "error", pqErrMsg(err)))

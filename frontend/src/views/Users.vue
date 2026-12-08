@@ -97,6 +97,14 @@
         </template>
       </b-table-column>
 
+      <!-- Fork (Claude connector access, integrations listmonk/CONNECTOR-ACCESS-SPEC D3): a check when on;
+        blank when off and for API users. Not sortable. -->
+      <b-table-column v-slot="props" field="connector_access" :label="$t('users.connectorAccessColumn')"
+        header-class="cy-connector-access">
+        <b-icon v-if="connectorChecked(props.row)" icon="check" size="is-small"
+          :aria-label="$t('users.connectorAccess')" />
+      </b-table-column>
+
       <b-table-column v-slot="props" field="created_at" :label="$t('globals.fields.createdAt')"
         header-class="cy-created_at" sortable>
         {{ $utils.niceDate(props.row.createdAt) }}
@@ -149,6 +157,7 @@ import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import stepUp, { stepUpError } from '../stepUp';
 import { USERS_PAGE, restoreUsersPage, saveUsersPage } from '../usersPage.mjs'; // eslint-disable-line import/extensions
 import { loadPageState, savePageState, sessionStore } from '../pageState.mjs'; // eslint-disable-line import/extensions
+import { connectorChecked } from '../userForm.mjs'; // eslint-disable-line import/extensions
 
 import UserForm from './UserForm.vue';
 
@@ -179,6 +188,8 @@ export default Vue.extend({
   },
 
   methods: {
+    connectorChecked,
+
     onSort(field, direction) {
       this.queryParams.orderBy = field;
       this.queryParams.order = direction;

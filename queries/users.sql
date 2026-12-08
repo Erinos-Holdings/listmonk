@@ -1,5 +1,7 @@
 -- name: create-user
-INSERT INTO users (username, password_login, password, email, name, type, user_role_id, list_role_id, status)
+-- Fork (Claude connector access, integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- $10 sets
+-- connector_access; an API user is always false.
+INSERT INTO users (username, password_login, password, email, name, type, user_role_id, list_role_id, status, connector_access)
     VALUES($1, $2, (
         CASE
             -- For user types with password_login enabled, bcrypt and store the hash of the password.
@@ -11,7 +13,8 @@ INSERT INTO users (username, password_login, password, email, name, type, user_r
                 THEN $3
             ELSE NULL
         END
-    ), $4, $5, $6, (SELECT id FROM roles WHERE id = $7 AND type = 'user'), (SELECT id FROM roles WHERE id = $8 AND type = 'list'), $9) RETURNING id;
+    ), $4, $5, $6, (SELECT id FROM roles WHERE id = $7 AND type = 'user'), (SELECT id FROM roles WHERE id = $8 AND type = 'list'), $9,
+    $6::user_type != 'api' AND COALESCE($10::BOOLEAN, FALSE)) RETURNING id;
 
 -- name: update-user
 WITH u AS (
@@ -46,6 +49,14 @@ UPDATE users SET
             ELSE list_role_id END
     ),
     status=(CASE WHEN $10 != '' THEN $10::user_status ELSE status END),
+    -- Fork (Claude connector access, integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- $11 NULL (the
+    -- key absent or null) keeps the stored value; a row whose RESULTING type is api is always false.
+    connector_access=(
+        CASE
+            WHEN (CASE WHEN $7 != '' THEN $7::user_type ELSE type END) = 'api' THEN FALSE
+            ELSE COALESCE($11::BOOLEAN, connector_access)
+        END
+    ),
     updated_at=NOW()
     WHERE id=$1 AND (SELECT canEdit FROM u) = TRUE;
 

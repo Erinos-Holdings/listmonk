@@ -151,6 +151,8 @@ var migList = []migFunc{
 	{"v6.2.52", migrations.V6_2_52},
 	// Fork migration (erinos): documentation call-outs -- doc_callout_events (every Accept, Undo, Modify, comment and Publish on the Documentation page's Call-outs tab; append-only by a statement trigger; the call-outs are internal/callouts/callouts.json) (integrations listmonk/DOC-CALLOUTS-SPEC D2) — see internal/migrations/v6.2.53.go.
 	{"v6.2.53", migrations.V6_2_53},
+	// Fork migration (erinos): Claude connector access -- users.connector_access (BOOLEAN NOT NULL DEFAULT FALSE; written only by user administration, read by the connector from GET /api/profile), switched on for rjackson and kbrophy (the connector's deployed allowlist) only by the run that adds the column (integrations listmonk/CONNECTOR-ACCESS-SPEC D1) — see internal/migrations/v6.2.54.go.
+	{"v6.2.54", migrations.V6_2_54},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

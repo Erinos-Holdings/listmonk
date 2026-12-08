@@ -84,6 +84,14 @@
           </div>
         </template>
 
+        <!-- Fork (Claude connector access, integrations listmonk/CONNECTOR-ACCESS-SPEC D3) -- users only;
+          the server keeps an API user off whatever is sent. -->
+        <b-field v-if="hasConnectorSwitch(form.type)" :message="$t('users.connectorAccessHelp')">
+          <b-switch v-model="form.connectorAccess" name="connector_access" data-cy="connector-access">
+            {{ $t('users.connectorAccess') }}
+          </b-switch>
+        </b-field>
+
         <h5>{{ $tc('users.roles') }}</h5>
         <div class="box">
           <div class="columns">
@@ -137,6 +145,7 @@ import Vue from 'vue';
 import { mapState } from 'vuex';
 import CopyText from '../components/CopyText.vue';
 import stepUp, { stepUpError } from '../stepUp';
+import { hasConnectorSwitch, userPayload } from '../userForm.mjs'; // eslint-disable-line import/extensions
 
 export default Vue.extend({
   name: 'UserForm',
@@ -161,6 +170,7 @@ export default Vue.extend({
         passwordLogin: false,
         type: 'user',
         status: 'enabled',
+        connectorAccess: false,
       },
       apiToken: null,
     };
@@ -192,9 +202,7 @@ export default Vue.extend({
     },
 
     createUser() {
-      const form = {
-        ...this.form, password_login: this.form.passwordLogin, user_role_id: this.form.userRoleId, list_role_id: this.form.listRoleId || null,
-      };
+      const form = userPayload(this.form);
       // Fork (integrations STEPUP-ADMIN-SPEC D4) -- every user write steps up first.
       stepUp(this).then(() => this.$api.createUser(form)).then((data) => {
         this.$emit('finished');
@@ -212,9 +220,7 @@ export default Vue.extend({
     },
 
     updateUser() {
-      const form = {
-        ...this.form, password_login: this.form.passwordLogin, user_role_id: this.form.userRoleId, list_role_id: this.form.listRoleId || null,
-      };
+      const form = userPayload(this.form);
       // Fork (integrations STEPUP-ADMIN-SPEC D4) -- every user edit, your own or anyone's, steps
       // up first (the server refuses it without one).
       stepUp(this).then(() => this.$api.updateUser({ id: this.data.id, ...form })).then((data) => {
@@ -238,6 +244,8 @@ export default Vue.extend({
           .catch(() => {});
       });
     },
+
+    hasConnectorSwitch,
 
     hasType(t) {
       // If the user being edited is API, then the only valid field is API.
