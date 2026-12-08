@@ -509,7 +509,7 @@ func TestCalloutsGet(t *testing.T) {
 	}
 	if pub.At.IsZero() || pub.Group != "open-points" || pub.Page != "sms-admin" || pub.PageName == "" || pub.Section == "" ||
 		pub.Title != reg.Title || pub.Context != reg.Context || pub.Accept != reg.Accept || pub.Effect != "remove" ||
-		pub.Quote == "" || pub.Red == nil || !*pub.Red || len(pub.Gates) != 1 || pub.Gates[0] != "SMS-LINKS-ADMIN/G6" {
+		pub.Quote == "" || pub.Red == nil || !*pub.Red || strings.Join(pub.Gates, ",") != strings.Join(reg.Gates, ",") {
 		t.Fatalf("published view fields: %+v", pub)
 	}
 	if len(pub.History) != 3 || pub.History[0].Action != "publish" || pub.History[0].Earlier ||
