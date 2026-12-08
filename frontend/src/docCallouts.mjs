@@ -1,6 +1,6 @@
-// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D8). The Call-outs tab's
-// pure rules: whether the tab shows, the View filter and its counts, the contents' per-group counts,
-// the Publish button, who sees the controls, and the history lines. No Vue, no DOM; tested by
+// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D8, D11). The Call-outs tab's
+// pure rules: whether the tab shows, the View filter and its counts, the contents' per-group counts
+// and current group, the Publish button, who sees the controls, and the history lines. No Vue, no DOM; tested by
 // docCallouts.test.mjs. The server (cmd/docs_callouts.go) decides every state; this file only reads
 // GET /api/docs/callouts.
 import { formatMountain } from './mountainTime.mjs'; // eslint-disable-line import/extensions
@@ -66,6 +66,23 @@ export function groupContents(groups, entries, view) {
       shown: own.some((e) => inView(e, view)),
     };
   });
+}
+
+// D11: the contents column's current group -- the last group whose heading has scrolled past the
+// pane's top (top ≤ paneTop), else the first. `tops` are the shown groups' heading offsets inside the
+// pane's scroll, in order; the answer is an index into them (-1 when there is none).
+export function currentGroup(tops, paneTop) {
+  const list = tops || [];
+  if (!list.length) {
+    return -1;
+  }
+  let at = 0;
+  list.forEach((t, i) => {
+    if (t <= paneTop) {
+      at = i;
+    }
+  });
+  return at;
 }
 
 // The queued (accepted, not yet published) entries: what Publish sends, and what its confirmation

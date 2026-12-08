@@ -101,7 +101,9 @@ test('the library page uses the shared page header; the tab comes from the addre
   assert.doesNotMatch(page, /sessionStorage|localStorage|setItem|getItem/, 'storage only through the paneState helpers');
   const keys = [...page.matchAll(/(?:readPane|writePane)\(sessionStore\(window\), ([A-Za-z_]+)/g)].map((m) => m[1]);
   assert.ok(keys.length >= 2);
-  assert.deepEqual([...new Set(keys)], ['LAST_GUIDE_PREF'], 'docs.lastGuide is the only stored value');
+  // DOC-CALLOUTS-SPEC D8/D11: the Call-outs View choice (docs.calloutsView) is the other stored value --
+  // owned here since its contents column greys by it; never the tab.
+  assert.deepEqual([...new Set(keys)].sort(), ['LAST_GUIDE_PREF', 'VIEW_PREF'], 'docs.lastGuide and docs.calloutsView are the only stored values');
   assert.doesNotMatch(tocOf(page), /doc-toc-title/, 'the contents column has no title of its own');
   assert.match(page, /<p class="doc-toc-title">\{\{ \$t\('docs\.askTitle'\) \}\}<\/p>/, 'the Ask column keeps its title');
 });

@@ -1,7 +1,9 @@
 <template>
-  <!-- Fork (integrations listmonk/DOC-CALLOUTS-SPEC D8) -- the Documentation page's Call-outs tab: ONE
-       column (no contents column, no Ask column). The scope line, the View filter with its counts,
-       Publish approvals (deciders only), the contents by group, then the entries grouped. Every rule
+  <!-- Fork (integrations listmonk/DOC-CALLOUTS-SPEC D8, D11) -- the Documentation page's Call-outs tab:
+       the middle pane of DocPage's three columns, where the article frame sits on the other tabs
+       (the groups are DocPage's contents column; the Ask column stays). The scope line, the View
+       filter with its counts, Publish approvals (deciders only), then the entries grouped; the root
+       is the pane's scroll box (DocPage draws its fades and tracks the current group). Every rule
        is docCallouts.mjs; every state is the server's (GET /api/docs/callouts). -->
   <div class="doc-callouts" data-cy="doc-callouts">
     <div class="doc-callouts-inner">
@@ -27,18 +29,6 @@ published: data.counts.published,
           {{ $t('callouts.publish', { n: counts.accepted }) }}
         </b-button>
       </div>
-
-      <nav class="doc-callouts-contents" :aria-label="$t('callouts.contents')" data-cy="callouts-contents">
-        <p class="doc-toc-title">{{ $t('callouts.contents') }}</p>
-        <ul>
-          <li v-for="g in contents" :key="g.key" :class="{ 'is-grey': !g.shown }">
-            <a v-if="g.shown" :href="`#${g.anchor}`" :data-cy="`callouts-toc-${g.key}`"
-              @click.prevent="scrollTo(g.anchor)">{{ g.title }}</a>
-            <span v-else :data-cy="`callouts-toc-${g.key}`">{{ g.title }}</span>
-            <span class="doc-callouts-count">{{ $t('callouts.groupCount', { n: g.needs, total: g.total }) }}</span>
-          </li>
-        </ul>
-      </nav>
 
       <p v-if="!shown.length" class="doc-callouts-empty">{{ $t('callouts.empty') }}</p>
 
@@ -145,23 +135,23 @@ published: data.counts.published,
 <script>
 import Vue from 'vue';
 import {
-  NOTE_MAX, VIEWS, VIEW_PREF, filterEntries, groupContents, historyLines, initialView, noteReady, pageName,
-  publishDisabled, publishItems, queued, showControls, viewCounts,
+  NOTE_MAX, VIEWS, filterEntries, historyLines, initialView, noteReady, pageName, publishDisabled, publishItems,
+  queued, showControls, viewCounts,
 } from '../docCallouts.mjs'; // eslint-disable-line import/extensions
 import { docPage } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { sourceRoute } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
-import { readPane, writePane } from '../paneState.mjs'; // eslint-disable-line import/extensions
-import { sessionStore } from '../brandMatrix.mjs'; // eslint-disable-line import/extensions
 
 export default Vue.extend({
   props: {
     // The GET /api/docs/callouts body.
     data: { type: Object, required: true },
+    // The View filter's choice: DocPage owns it (its contents column greys by it) and keeps it in the
+    // browser tab; a press here emits `view`.
+    view: { type: String, required: true },
   },
 
   data() {
     return {
-      view: initialView(readPane(sessionStore(window), VIEW_PREF)),
       views: VIEWS,
       viewLabels: {
         needs: 'callouts.viewNeeds', accepted: 'callouts.viewAccepted', modify: 'callouts.viewModify', all: 'callouts.viewAll',
@@ -192,10 +182,6 @@ export default Vue.extend({
       return publishDisabled(this.data.counts);
     },
 
-    contents() {
-      return groupContents(this.data.groups, this.data.entries, this.view);
-    },
-
     shown() {
       return filterEntries(this.data.entries, this.view);
     },
@@ -215,8 +201,7 @@ export default Vue.extend({
 
   methods: {
     setView(v) {
-      this.view = initialView(v);
-      writePane(sessionStore(window), VIEW_PREF, this.view);
+      this.$emit('view', initialView(v));
     },
 
     entriesOf(g) {
@@ -244,13 +229,6 @@ export default Vue.extend({
 
     history(e) {
       return historyLines(e.history);
-    },
-
-    scrollTo(anchor) {
-      const el = this.$el.querySelector(`#${anchor}`);
-      if (el) {
-        el.scrollIntoView();
-      }
     },
 
     openNote(e, action) {

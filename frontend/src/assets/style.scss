@@ -587,17 +587,22 @@ $trigger-label-indent: calc(2rem - 1px);
   }
 }
 
-/* Documentation call-outs (components/DocCallouts.vue; integrations listmonk/DOC-CALLOUTS-SPEC D8) --
-   the Call-outs tab: one column on the documentation pages' paper, scrolling inside the library's
-   height. The quote is red (the pages' --push red, $danger here) only when the call-out is red on
-   its page. */
+/* Documentation call-outs (components/DocCallouts.vue; integrations listmonk/DOC-CALLOUTS-SPEC D8,
+   D11) -- the Call-outs tab's middle pane: it fills the .doc-frame-wrap where the article frame sits
+   on the other tabs (the page's paper, its fades) and scrolls itself with the browser's own
+   scrollbar. Its groups are the contents column's (.doc-toc-groups). The quote is red (the pages'
+   --push red, $danger here) only when the call-out is red on its page. */
 .doc-callouts {
-  flex: 1 1 auto;
-  min-height: 0;
+  height: 100%;
   overflow-y: auto;
-  margin: 0 -30px;
-  background: var(--doc-bg);
-  border-top: 1px solid var(--doc-line);
+
+  // D11: room after the last group so every group's heading can reach the pane's top (a contents
+  // click then marks it current).
+  &::after {
+    content: '';
+    display: block;
+    height: calc(100% - 4rem);
+  }
 
   .doc-callouts-inner {
     max-width: 52rem;
@@ -618,20 +623,6 @@ $trigger-label-indent: calc(2rem - 1px);
 
     .field {
       margin-bottom: 0;
-    }
-  }
-
-  .doc-callouts-contents {
-    margin-bottom: 1.5rem;
-
-    li.is-grey,
-    li.is-grey a {
-      color: var(--doc-ink-3);
-    }
-
-    .doc-callouts-count {
-      margin-left: 0.5rem;
-      color: var(--doc-ink-3);
     }
   }
 
@@ -826,6 +817,31 @@ $doc-answer-font: 1rem;
       padding: 0.35rem 1.5rem 0.35rem calc(2.5rem - 3px);
       white-space: normal;
       font-size: 0.9286em; // a size down from the entries
+    }
+  }
+
+  // DOC-CALLOUTS-SPEC D11 -- the Call-outs groups: the entries' look (is-current as on Guides), but
+  // taking no part in the column's width (width 0, then stretched to it, like .doc-toc-sub), so the
+  // column keeps the guides' reserved width and a long group title wraps. Each carries its count;
+  // a group the view leaves empty is grey.
+  .doc-toc-groups {
+    width: 0;
+    min-width: 100%;
+
+    a {
+      white-space: normal;
+
+      &.is-grey {
+        color: var(--doc-ink-3);
+        cursor: default;
+      }
+    }
+
+    .doc-toc-count {
+      margin-left: 0.25rem;
+      font-weight: 400;
+      color: var(--doc-ink-3);
+      white-space: nowrap;
     }
   }
 

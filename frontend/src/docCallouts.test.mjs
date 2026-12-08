@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CALLOUTS_SLUG, DEFAULT_VIEW, VIEWS, filterEntries, groupContents, historyLines, initialView, noteReady, publishDisabled,
+  CALLOUTS_SLUG, DEFAULT_VIEW, VIEWS, currentGroup, filterEntries, groupContents, historyLines, initialView, noteReady, publishDisabled,
   publishItems, queued, showControls, tabShown, viewCounts,
 } from './docCallouts.mjs'; // eslint-disable-line import/extensions
 import { DOC_PAGES, ANALYSIS_PAGES } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
@@ -62,6 +62,27 @@ test('the contents: every group listed in registry order, needing attention of i
     ['g2', 1, 2, false, 'group-g2'],
     ['g3', 0, 0, false, 'group-g3'],
   ]);
+});
+
+test('D11: the current group is the last whose top has passed the pane top, else the first', () => {
+  const tops = [0, 400, 900];
+  assert.equal(currentGroup(tops, 0), 0);
+  assert.equal(currentGroup(tops, 399), 0);
+  assert.equal(currentGroup(tops, 400), 1);
+  assert.equal(currentGroup(tops, 899), 1);
+  assert.equal(currentGroup(tops, 5000), 2);
+  // The first group below the pane's top padding: still the first at the top.
+  assert.equal(currentGroup([120, 500], 0), 0);
+  assert.equal(currentGroup([], 0), -1);
+  assert.equal(currentGroup(null, 0), -1);
+});
+
+test('D11: the contents live in the page\'s contents column, not inside the pane', () => {
+  const comp = read('./components/DocCallouts.vue');
+  assert.doesNotMatch(comp, /callouts-contents|groupContents/);
+  const page = read('./views/DocPage.vue');
+  assert.match(page, /groupContents\(/);
+  assert.match(page, /currentGroup\(/);
 });
 
 test('Publish: disabled at 0; sends the accepted entries with their hashes', () => {

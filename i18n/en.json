@@ -1001,7 +1001,6 @@
     "callouts.publishConfirm": "Publish",
     "callouts.cancel": "Cancel",
     "callouts.publishedToast": "Published.",
-    "callouts.contents": "Contents",
     "callouts.groupCount": "{n} of {total}",
     "callouts.acceptMeans": "What Accept means:",
     "callouts.gates": "Publishing verifies Gate Watch {gates}.",

@@ -19,11 +19,10 @@
        -- so Back, reload and a shared link land on the right tab. -->
   <section class="doc-library">
     <page-head :title="$t('docs.title')" :value="tab" :tabs="tabs" data-cy="docs-head" @input="selectTab" />
-    <!-- integrations listmonk/DOC-CALLOUTS-SPEC D8: the Call-outs tab (/documentation/callouts) is one
-         column of its own -- no contents column, no frame, no Ask column. -->
-    <doc-callouts v-if="onCallouts && calloutsShown" :data="callouts" @update="callouts = $event"
-      @reload="loadCallouts" />
-    <div v-else-if="!onCallouts" class="doc-page">
+    <!-- integrations listmonk/DOC-CALLOUTS-SPEC D11: the Call-outs tab (/documentation/callouts) uses the
+         same three columns -- its groups in the contents column, its entries in the middle pane where
+         the frame sits, and the same Ask column. Nothing renders until the GET says the tab shows. -->
+    <div v-if="!onCallouts || calloutsShown" class="doc-page">
       <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
         <!-- Guides: the guides A-Z, the divider, then the upstream manual (Guides only). -->
         <ul v-if="tab === 'guides'">
@@ -39,6 +38,21 @@
           <li class="doc-toc-external">
             <a :href="externalDocs.href" target="_blank" rel="noopener noreferrer" data-cy="docs-listmonk">
               {{ $t(externalDocs.label) }}
+            </a>
+          </li>
+        </ul>
+        <!-- Call-outs (DOC-CALLOUTS-SPEC D11): one entry per group, registry order, with `<needing
+             attention> of <in group>`; a group with no entry in the current view is grey; the group whose
+             heading last passed the pane's top is current (docCallouts.mjs::currentGroup). The entries
+             wrap, so the column keeps the guides' reserved width (doc-toc-groups). -->
+        <ul v-else-if="onCallouts" class="doc-toc-groups" data-cy="doc-toc-callouts">
+          <li v-for="g in calloutsContents" :key="g.key">
+            <a :href="`#${g.anchor}`" :data-cy="`callouts-toc-${g.key}`"
+              :class="{ 'is-current': g.key === calloutsCurrent, 'is-grey': !g.shown }"
+              :aria-current="g.key === calloutsCurrent ? 'location' : null"
+              :aria-disabled="g.shown ? null : 'true'" @click.prevent="scrollToGroup(g)">
+              {{ g.title }}
+              <span class="doc-toc-count">{{ $t('callouts.groupCount', { n: g.needs, total: g.total }) }}</span>
             </a>
           </li>
         </ul>
@@ -68,7 +82,7 @@
             </ul>
           </li>
         </ul>
-        <!-- One column width on both tabs: the guides' labels, reserved (style.scss .doc-toc-reserve). -->
+        <!-- One column width on every tab: the guides' labels, reserved (style.scss .doc-toc-reserve). -->
         <div v-for="d in guidePages" :key="`reserve-${d.slug}`" class="doc-toc-reserve" aria-hidden="true">
           {{ $t(d.label) }}
         </div>
@@ -76,7 +90,11 @@
     <!-- The article scrolls inside its same-origin frame with the browser's own scrollbar: its fades
          are drawn over the frame, short of the bar, from the frame window's scroll/resize (onLoad). -->
     <div class="doc-frame-wrap">
-      <iframe v-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
+      <!-- D11: on Call-outs the pane is DocCallouts, scrolling itself under the same fades. -->
+      <doc-callouts v-if="onCallouts" ref="callouts" :data="callouts" :view="calloutsView"
+        @update="callouts = $event" @reload="loadCallouts" @view="setCalloutsView"
+        @scroll.native="onCalloutsScroll" />
+      <iframe v-else-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
         data-cy="doc-frame" @load="onLoad" />
       <div class="matrix-fade doc-fade-top" :class="{ 'is-on': scroll.article.fade.top }"
         :style="{ right: `${scroll.article.gutter}px` }" />
@@ -178,7 +196,9 @@ import {
   MAX_QUESTION, appRoute, appWhere, askOutcome, clearAsk, isCurrentSource, isSubmitKey, loadAsk, saveAsk, scrollFade,
   scrollGutter, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
-import { CALLOUTS_SLUG, tabShown } from '../docCallouts.mjs'; // eslint-disable-line import/extensions
+import {
+  CALLOUTS_SLUG, VIEW_PREF, currentGroup, groupContents, initialView, tabShown,
+} from '../docCallouts.mjs'; // eslint-disable-line import/extensions
 import { askDocs, getDocCallouts } from '../api';
 import DocCallouts from '../components/DocCallouts.vue';
 
@@ -206,6 +226,11 @@ export default Vue.extend({
       // answers; a failed read leaves the tab hidden).
       callouts: null,
       calloutsLoaded: false,
+      // D8 View filter (kept in the browser tab); D11: owned here, since the contents column greys
+      // the groups the view leaves empty.
+      calloutsView: initialView(readPane(sessionStore(window), VIEW_PREF)),
+      // D11: the contents column's current group (its key), from the pane's scroll.
+      calloutsCurrent: null,
     };
   },
 
@@ -226,6 +251,11 @@ export default Vue.extend({
     // The tab shows only while something is left to adjudicate.
     calloutsShown() {
       return !!this.callouts && tabShown(this.callouts.counts);
+    },
+
+    // D11: the contents column's groups (D8's per-group counts and greying, unchanged).
+    calloutsContents() {
+      return this.callouts ? groupContents(this.callouts.groups, this.callouts.entries, this.calloutsView) : [];
     },
 
     tabs() {
@@ -305,6 +335,19 @@ export default Vue.extend({
       this.leaveEmptyCallouts();
     },
 
+    // D11: new entries or a new view re-measure the pane (its fades and current group).
+    callouts() {
+      this.afterCalloutsRender();
+    },
+
+    calloutsView() {
+      this.afterCalloutsRender();
+    },
+
+    onCallouts() {
+      this.afterCalloutsRender();
+    },
+
     result() {
       this.$nextTick(() => {
         if (this.$refs.answer) {
@@ -351,6 +394,59 @@ export default Vue.extend({
         this.calloutsLoaded = true;
         this.leaveEmptyCallouts();
       });
+    },
+
+    setCalloutsView(v) {
+      this.calloutsView = initialView(v);
+      writePane(sessionStore(window), VIEW_PREF, this.calloutsView);
+    },
+
+    // D11: the Call-outs pane's scroll box (DocCallouts' root), or null off the tab.
+    calloutsPane() {
+      const c = this.onCallouts && this.$refs.callouts;
+      return c ? c.$el : null;
+    },
+
+    // The shown groups' heading offsets inside the pane's scroll, in order, with their keys.
+    groupTops(pane) {
+      const base = pane.getBoundingClientRect().top - pane.scrollTop;
+      return [...pane.querySelectorAll('[id^="group-"]')].map((el) => ({
+        key: el.id.slice('group-'.length),
+        top: Math.round(el.getBoundingClientRect().top - base),
+      }));
+    },
+
+    // D11: the current group -- the last whose heading has passed the pane's top, else the first
+    // (docCallouts.mjs::currentGroup). The pane's top is given a pixel's slack: a group scrolled to
+    // from the contents lands exactly there, give or take a subpixel.
+    trackCurrentGroup() {
+      const pane = this.calloutsPane();
+      if (!pane) {
+        this.calloutsCurrent = null;
+        return;
+      }
+      const tops = this.groupTops(pane);
+      const i = currentGroup(tops.map((t) => t.top), pane.scrollTop + 1);
+      this.calloutsCurrent = i < 0 ? null : tops[i].key;
+    },
+
+    onCalloutsScroll() {
+      this.measure('article');
+      this.trackCurrentGroup();
+    },
+
+    afterCalloutsRender() {
+      this.$nextTick(() => this.onCalloutsScroll());
+    },
+
+    // D11: a group in the contents scrolls the pane to its heading (#group-<key>); a grey group has
+    // no heading in the current view, so nothing moves.
+    scrollToGroup(g) {
+      const pane = this.calloutsPane();
+      const t = pane && this.groupTops(pane).find((x) => x.key === g.key);
+      if (t) {
+        pane.scrollTop = t.top;
+      }
     },
 
     // D8: the Call-outs address with nothing left to adjudicate lands on Guides.
@@ -443,10 +539,13 @@ export default Vue.extend({
     },
 
     // The scroll box of a pane: the answer and Sources scroll themselves; the article scrolls inside
-    // its frame's document (same origin).
+    // its frame's document (same origin); on Call-outs the middle pane is DocCallouts' root (D11).
     scrollBox(pane) {
       if (pane !== 'article') {
         return this.$refs[pane] || null;
+      }
+      if (this.onCallouts) {
+        return this.calloutsPane();
       }
       try {
         const doc = this.$refs.frame && this.$refs.frame.contentDocument;
@@ -463,7 +562,8 @@ export default Vue.extend({
         this.scroll[pane] = UNSCROLLED();
         return;
       }
-      const outer = pane === 'article' ? this.$refs.frame && this.$refs.frame.clientWidth : el.offsetWidth;
+      const framed = pane === 'article' && !this.onCallouts;
+      const outer = framed ? this.$refs.frame && this.$refs.frame.clientWidth : el.offsetWidth;
       this.scroll[pane] = { fade: scrollFade(el), gutter: scrollGutter(outer, el.clientWidth) };
     },
 
@@ -498,6 +598,9 @@ export default Vue.extend({
     measureAll() {
       this.measure('article');
       this.measure('answer');
+      if (this.onCallouts) {
+        this.trackCurrentGroup();
+      }
     },
 
     // The frame's own links: another roster page or an admin screen goes through the router (the
