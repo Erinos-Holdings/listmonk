@@ -238,6 +238,72 @@
       "effect": "remove",
       "gates": [],
       "history": [{ "date": "2026-12-07", "hash": "863abfe748327571d4d5b52114c425d01d46ef1e3cd54e920ca2455ef880af9e", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-skills-download-path",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "Downloading skills: Plugins, then Skills, filtered by Your skills",
+      "context": "Your first move found the skills download is no longer under Customize > Skills. \"What should I do before I move?\" step 1 now says: go to Plugins, open Skills, filter by Your skills, click a skill you made, then the ... button and Download, one skill at a time.",
+      "accept": "You confirm step 1 matches what you did. Publish keeps the step on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "4c78f920dc6013e7cad6c2404d3c3fc25325d8b5e1ec973deb54b932a6ca9a5b", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-skills-section-download",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "\"How do I move my skills?\" step 1: the same Plugins path",
+      "context": "The same download path as \"What should I do before I move?\" step 1, repeated in the skills section: go to Plugins, open Skills, filter by Your skills and click the skill. Step 2 (uploading in the company account) still says Customize > Skills because the company side has not been tried yet.",
+      "accept": "You confirm step 1 matches what you did. Publish keeps the step on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "3f1bdf67f1be8c2690773d86b7397aa23ecc7f0a8d107f4669dfeefaf04d3f61", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-export-verify",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "Export: the verification code, the date range and the emails",
+      "context": "From your notes: Export data first emails a code to enter; if nothing happens after, click Export data again; choose All history (or 30 days, 90 days, custom); an \"Export started\" notice and an in-progress email follow, then a ready email. Yours took about a minute, though Claude says up to 12 hours.",
+      "accept": "You confirm the export steps match what you did. Publish keeps them on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "00d29329cbb41c2d46e84ae3930e45b5934472594038ebe21cd966454cb990c8", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-export-download",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "Export download: one account signed in, and the manifest.json fix",
+      "context": "From your notes: the download page stayed on \"Downloading\" and gave only a manifest file; giving it to Claude in a chat produced the links, one per file, and an expired one worked after asking again. The step also says to download while signed in only to the old account, not with the company account open in other tabs.",
+      "accept": "You confirm the download guidance matches what you did. Publish keeps it on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "dfa33fac01fa8a1b64e56fdaedded29f6e288f9b73b11cefa78d4237d7f2afa7", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-connectors-path",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "Listing connections: Plugins, then Connectors by the search bar",
+      "context": "Your first move found connections are no longer under Customize > Connectors. \"What should I do before I move?\" step 3 now says: go to Plugins and click Connectors, next to the search bar. A line suggesting a screenshot of the list was added too.",
+      "accept": "You confirm step 3 matches what you did. Publish keeps the step on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "33409dc7fbe16923abfe4ff58919415de292ba0f9d6f4eb80edc2cd27af7a039", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-instructions-empty",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "Copying instructions: skip the step when the box is empty",
+      "context": "Your old account had nothing under Instructions. The Gmail move's \"Copy your instructions\" step now says many accounts have nothing there, and to skip the step if yours is empty.",
+      "accept": "You confirm the note matches what you found. Publish keeps it on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "e76983cf6cf47a4346657e528a0335d825c14d260eb9c8ddc095a678b520ac11", "line": "Added to Call-outs." }]
     }
   ]
 }
