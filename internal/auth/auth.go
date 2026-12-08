@@ -381,6 +381,17 @@ func (o *Auth) Middleware(next echo.HandlerFunc) echo.HandlerFunc {
 			return next(c)
 		}
 
+		// Fork (integrations DISABLED-USER-SESSIONS-SPEC D1): a disabled user has no session. A
+		// cookie session opened before the disable (browser or the Claude connector's stored copy)
+		// is ended and answered as an invalid session, before touchSession slides it.
+		if user.Status == UserStatusDisabled {
+			if err := sess.Destroy(); err != nil {
+				o.log.Printf("error destroying disabled user's session: %v", err)
+			}
+			c.Set(UserHTTPCtxKey, echo.NewHTTPError(http.StatusForbidden, "invalid session"))
+			return next(c)
+		}
+
 		// Fork (session expiry): sliding window + absolute cap. See sessTTL.
 		o.touchSession(sess)
 

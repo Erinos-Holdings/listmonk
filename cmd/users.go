@@ -189,6 +189,14 @@ func (a *App) UpdateUser(c echo.Context) error {
 		}
 	}
 
+	// Fork (integrations DISABLED-USER-SESSIONS-SPEC D2): disabling a user deletes their sessions.
+	// Cleanup only -- the guarantee is the Middleware check (D1). A refused update returned above.
+	if u.Status == auth.UserStatusDisabled {
+		if err := a.core.DeleteUserSessions(id, ""); err != nil {
+			a.log.Printf("error destroying sessions on disabling user_id=%d: %v", id, err)
+		}
+	}
+
 	// Cache the API token for in-memory, off-DB /api/* request auth.
 	if _, err := cacheUsers(a.core, a.auth); err != nil {
 		return err
