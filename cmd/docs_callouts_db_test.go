@@ -89,7 +89,7 @@ func TestPublishAllOrNothing(t *testing.T) {
 		}
 		return n
 	}
-	k1, k2, k3 := "ajc-cta-primary", "sms-browser-pass", "ba-marked-late"
+	k1, k2, k3 := "ajc-cta-primary", "sms-naming-convention", "ba-marked-late"
 	h1, h2, h3 := calloutHash(t, a, k1), calloutHash(t, a, k2), calloutHash(t, a, k3)
 	for _, kh := range [][2]string{{k1, h1}, {k2, h2}} {
 		if code, body := callCallouts(t, a, approver, http.MethodPost, kh[0], postBody(kh[1], "accept", nil)); code != 200 {
@@ -142,7 +142,7 @@ func TestPublishAllOrNothing(t *testing.T) {
 		}
 	}
 	// The served page now lacks the published element.
-	if strings.Contains(adminDoc(t, a, "sms-admin"), `data-callout="sms-browser-pass"`) {
+	if strings.Contains(adminDoc(t, a, "sms-admin"), `data-callout="sms-naming-convention"`) {
 		t.Fatal("the published element is still served")
 	}
 }

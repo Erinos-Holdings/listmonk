@@ -337,7 +337,7 @@ func TestCalloutPostRefusals(t *testing.T) {
 		"not a decider":   {noPerm, pub([2]string{k2, h2}), 403, ""},
 		"API token":       {apiDecider, pub([2]string{k2, h2}), 403, ""},
 		"empty":           {approver, `{"items":[]}`, 400, ""},
-		"not accepted":    {approver, pub([2]string{k2, h2}, [2]string{"sms-browser-pass", calloutHash(t, a, "sms-browser-pass")}), 409, "sms-browser-pass"},
+		"not accepted":    {approver, pub([2]string{k2, h2}, [2]string{"sms-naming-convention", calloutHash(t, a, "sms-naming-convention")}), 409, "sms-naming-convention"},
 		"stale hash":      {approver, pub([2]string{k2, stale}), 409, k2},
 		"unknown key":     {approver, pub([2]string{"nope", h2}), 409, "nope"},
 		"repeated":        {approver, pub([2]string{k2, h2}, [2]string{k2, h2}), 409, k2},
@@ -484,26 +484,26 @@ func TestCalloutsGet(t *testing.T) {
 	}
 
 	// States: an accept, a modify, an older-wording event, a publish.
-	hA, hM, hP := calloutHash(t, a, "ajc-cta-primary"), calloutHash(t, a, "ajc-standing-offer"), calloutHash(t, a, "sms-browser-pass")
+	hA, hM, hP := calloutHash(t, a, "ajc-cta-primary"), calloutHash(t, a, "ajc-standing-offer"), calloutHash(t, a, "sms-naming-convention")
 	store.add(callouts.Event{Key: "ajc-cta-primary", TextHash: hA, Action: callouts.ActionAccept, UserName: "Kaylinn Brophy"})
 	note := "Please reword."
 	store.add(callouts.Event{Key: "ajc-standing-offer", TextHash: strings.Repeat("e", 64), Action: callouts.ActionAccept, UserName: "Kaylinn Brophy"})
 	store.add(callouts.Event{Key: "ajc-standing-offer", TextHash: hM, Action: callouts.ActionModify, Note: &note, UserName: "Kaylinn Brophy"})
-	store.add(callouts.Event{Key: "sms-browser-pass", TextHash: hP, Action: callouts.ActionAccept, UserName: "Kaylinn Brophy"})
-	store.add(callouts.Event{Key: "sms-browser-pass", TextHash: hP, Action: callouts.ActionPublish, UserName: "Kaylinn Brophy"})
+	store.add(callouts.Event{Key: "sms-naming-convention", TextHash: hP, Action: callouts.ActionAccept, UserName: "Kaylinn Brophy"})
+	store.add(callouts.Event{Key: "sms-naming-convention", TextHash: hP, Action: callouts.ActionPublish, UserName: "Kaylinn Brophy"})
 	v = get()
 	c := v.Data.Counts
 	if c.Total != n || c.Published != 1 || c.Accepted != 1 || c.Modify != 1 || c.NeedsAttention != n-3 || len(v.Data.Entries) != n-1 {
 		t.Fatalf("counts %+v, %d entries", c, len(v.Data.Entries))
 	}
-	if byKey(v, "sms-browser-pass") >= 0 || len(v.Data.Published) != 1 || v.Data.Published[0].Key != "sms-browser-pass" || v.Data.Published[0].Hash != hP || v.Data.Published[0].By != "Kaylinn Brophy" {
+	if byKey(v, "sms-naming-convention") >= 0 || len(v.Data.Published) != 1 || v.Data.Published[0].Key != "sms-naming-convention" || v.Data.Published[0].Hash != hP || v.Data.Published[0].By != "Kaylinn Brophy" {
 		t.Fatalf("published: %+v", v.Data.Published)
 	}
 	// D12: a published item keeps key/hash/at/by and carries the entry view fields and its history
 	// (newest first: the publish, the accept, the registry addition).
 	pub, reg := v.Data.Published[0], a.calloutReg.Entries[0]
 	for _, re := range a.calloutReg.Entries {
-		if re.Key == "sms-browser-pass" {
+		if re.Key == "sms-naming-convention" {
 			reg = re
 		}
 	}
@@ -512,8 +512,9 @@ func TestCalloutsGet(t *testing.T) {
 		pub.Quote == "" || pub.Red == nil || !*pub.Red || strings.Join(pub.Gates, ",") != strings.Join(reg.Gates, ",") {
 		t.Fatalf("published view fields: %+v", pub)
 	}
-	if len(pub.History) != 3 || pub.History[0].Action != "publish" || pub.History[0].Earlier ||
-		pub.History[1].Action != "accept" || pub.History[2].Kind != "registry" || pub.History[2].Line != "Added to Call-outs." {
+	last := len(pub.History) - 1
+	if len(pub.History) != 2+len(reg.History) || pub.History[0].Action != "publish" || pub.History[0].Earlier ||
+		pub.History[1].Action != "accept" || pub.History[2].Kind != "registry" || pub.History[last].Line != "Added to Call-outs." {
 		t.Fatalf("published history %+v", pub.History)
 	}
 	if e := v.Data.Entries[byKey(v, "ajc-cta-primary")]; e.State != "accepted" || e.StateBy != "Kaylinn Brophy" {

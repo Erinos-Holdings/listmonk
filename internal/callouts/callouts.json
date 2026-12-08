@@ -5,7 +5,6 @@
     { "key": "inspect-decisions", "title": "AI Inspect: decisions for Marketing" },
     { "key": "open-points", "title": "Open points" },
     { "key": "departures", "title": "Departures from the source" },
-    { "key": "brand-unsubscribe", "title": "Changed: unsubscribe means the brand" },
     { "key": "corporate-question", "title": "Shop Link Attribution: a question for Marketing" }
   ],
   "entries": [
@@ -87,50 +86,6 @@
       "history": [{ "date": "2026-12-07", "hash": "bffef6059f42566d9251439e5b9cc761c03eb90c519e5cf5ed8fbfc019969d58", "line": "Added to Call-outs." }]
     },
     {
-      "key": "ajc-reengage-drafts-three-brands",
-      "group": "kaylinn-notes",
-      "page": "ai-journey-campaigns",
-      "title": "Re-engagement drafts exist for three brands",
-      "context": "AI re-engagement drafts exist for Thirsty Girl, Younique and RUZE. Drafts are seeded one brand at a time; until a brand's set is seeded, its four re-engagement automations are Marketing's to write. The note sits in the page's section on not suppressing anyone before the re-engagement emails are running.",
-      "accept": "Acknowledged: every other brand's re-engagement emails are Marketing's to write until its drafts are seeded. Publish seeds no drafts. Publish removes this note from the AI-generated Journey Campaigns page.",
-      "effect": "remove",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "7b28099730e7b16057e60fa1bb969b3c55797b5cce1e96fd1f5f9848a451af9e", "line": "Added to Call-outs." }]
-    },
-    {
-      "key": "ajc-unsub-brand",
-      "group": "brand-unsubscribe",
-      "page": "ai-journey-campaigns",
-      "title": "Unsubscribe means the brand (AI-generated Journey Campaigns)",
-      "context": "Since Nov 9, 2026 one unsubscribe click in any of a brand's emails takes the person off every marketing list of that brand: the newsletter, journey steps, first-order and SKU lists, re-engagement queues and imported segments. Other brands and transactional lists are untouched. Unticking the brand on Manage Preferences does the same.",
-      "accept": "Acknowledged: unsubscribe means the brand, not the list. Nothing about unsubscribes changes. Publish keeps the paragraph on the page as ordinary text, without its red or its \"Changed\" label, and adds \"Approved by <you>, <date>\".",
-      "effect": "plain",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "d863771d18b91d14ac2e5e3ee10648fda03d0f88bc7d27bf50a251399796a923", "line": "Added to Call-outs." }]
-    },
-    {
-      "key": "lcs-unsub-brand",
-      "group": "brand-unsubscribe",
-      "page": "lifecycle-sources",
-      "title": "Unsubscribe means the brand (Journey Evidence Brief)",
-      "context": "The same change, under the brief's benchmark table: an unsubscribe from any of a brand's emails takes the person off all of that brand's marketing lists. The page adds that the line between a suppression and an unsubscribe is unchanged: a hold is still ours to lift, and an unsubscribe is still the person's own choice, now for the whole brand.",
-      "accept": "Acknowledged: unsubscribe means the brand, not the list. Nothing about unsubscribes changes. Publish keeps the paragraph in the brief as ordinary text, without its red or its \"Changed\" label, and adds \"Approved by <you>, <date>\".",
-      "effect": "plain",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "53946f26b6d10a03d87dc69f7fe4e8dbbbf81d78fdd4cd8be974bd5b7046cbdb", "line": "Added to Call-outs." }]
-    },
-    {
-      "key": "sla-unsub-brand",
-      "group": "brand-unsubscribe",
-      "page": "shop-link-attribution",
-      "title": "Unsubscribe means the brand (Shop Link Attribution)",
-      "context": "The same change, in the BNKD worked example: an unsubscribed member is now off every one of the brand's lists, so a list's unsubscribed share looks larger than it did. The brand's subscriber attribution is unchanged, because an unsubscribe never removes a stored shop link.",
-      "accept": "Acknowledged: unsubscribe means the brand, not the list. Nothing about unsubscribes changes. Publish keeps the paragraph on the page as ordinary text, without its red or its \"Changed\" label, and adds \"Approved by <you>, <date>\".",
-      "effect": "plain",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "00b1a4af405d1c723b01d6e810f77987f41cd5d23735290a3fd747a1bf2183f9", "line": "Added to Call-outs." }]
-    },
-    {
       "key": "sunset-purchase-returns-unticked",
       "group": "sunset-pending",
       "page": "sunset-policy",
@@ -173,17 +128,6 @@
       "effect": "plain",
       "gates": [],
       "history": [{ "date": "2026-12-07", "hash": "814fb05469f05b57c262cc4b6f74e1e55cd0125ca7bb2f85a6f9258999c8d82b", "line": "Added to Call-outs." }]
-    },
-    {
-      "key": "sunset-automations-not-built",
-      "group": "sunset-pending",
-      "page": "sunset-policy",
-      "title": "The re-engagement automations are not all built",
-      "context": "The sunset dates run whether or not a step's email exists: a step with no running automation sends nothing, and the person still moves on. The commitment (item 22): every brand's four re-engagement automations are running before its first people reach day 360. The earliest is March 2027; Younique's win-back second ask falls on Jan 19, 2027.",
-      "accept": "Acknowledged. The item-22 commitment stands, and its own Gate Watch gate (SUNSET-V4/AUTOMATIONS-BEFORE-360) stays open: Publish does not close it. Publish removes this item from Sunset Policy.",
-      "effect": "remove",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "9c09d4ef80f7e1e3efe663c020a7f8b9e13014dcc031fe2420fffd17bbd1a197", "line": "Added to Call-outs." }]
     },
     {
       "key": "inspect-preheader-length",
@@ -241,28 +185,6 @@
       "history": [{ "date": "2026-12-07", "hash": "9d5857f808c1996275d2197671b865013b6d1db1ed97dc174694eea12f5f6267", "line": "Added to Call-outs." }]
     },
     {
-      "key": "sms-browser-pass",
-      "group": "open-points",
-      "page": "sms-admin",
-      "title": "Marketing's first pass through SMS Admin",
-      "context": "The SMS Admin page (short links and SMS promo codes) was released on Nov 23, 2026 and tested end to end by the system. Marketing has not yet confirmed that it works as expected in the browser.",
-      "accept": "You confirm Marketing has used the SMS Admin page and it works as expected. Publish removes this open point from the SMS Admin page.",
-      "effect": "remove",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "6a5364d1e628f4e1a092376ac683e8a6fefe68d27431381de26b6d16a5fac7ca", "line": "Added to Call-outs." }]
-    },
-    {
-      "key": "sms-first-numbers",
-      "group": "open-points",
-      "page": "sms-admin",
-      "title": "The first real SMS numbers",
-      "context": "For the first marked promo code on real traffic, compare SMS Admin's orders and buyers with the storefront's own report. For the first text carrying a yq.link link, compare its clicks with Clerk's delivered count. Both checks are due by Dec 15, 2026.",
-      "accept": "You confirm Marketing compared the first real numbers (orders and buyers with the storefront, clicks with Clerk) and they look right. Publish removes this open point from SMS Admin.",
-      "effect": "remove",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "372c707ef7c6241a5e349c829716a8343f11de100fb59ebc7acdd02e83341b9f", "line": "Added to Call-outs." }]
-    },
-    {
       "key": "sms-naming-convention",
       "group": "open-points",
       "page": "sms-admin",
@@ -271,7 +193,7 @@
       "accept": "You agree: no naming convention for now; any valid slug or tag stays allowed. Publish removes this open point from the SMS Admin page.",
       "effect": "remove",
       "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "c6d85d1af30ba429201106648ee96de34639f4b2d0c3386070a9d549c6723bd0", "line": "Added to Call-outs." }]
+      "history": [{ "date": "2026-12-07", "hash": "c6d85d1af30ba429201106648ee96de34639f4b2d0c3386070a9d549c6723bd0", "line": "Added to Call-outs." }, { "date": "2026-12-08", "hash": "b938bf6c26162bfdb64a8b707356e4735baa61fc11741248e5f82319f55bfbcf", "line": "Unnumbered: the page's other two SMS open points were removed." }]
     },
     {
       "key": "ba-marked-late",
@@ -283,17 +205,6 @@
       "effect": "plain",
       "gates": [],
       "history": [{ "date": "2026-12-07", "hash": "871f1f1bed2dcd3853c634d5fc0fa666385717d80c002ffb3a1d82f0fd8dbde6", "line": "Added to Call-outs." }]
-    },
-    {
-      "key": "ba-zoho-unknown-brand",
-      "group": "open-points",
-      "page": "brand-affiliates",
-      "title": "Does Zoho refuse an unknown brand?",
-      "context": "When an affiliate arrives for a brand that is not yet an option in Zoho's brandAffiliate pick list, Zoho may refuse the value (an alert is posted) or add it as a new option itself (no alert, and stray values can pile up). We find out with the first new brand's affiliate; the field is worth a glance after a brand launches affiliates.",
-      "accept": "Acknowledged as an open risk; nothing changes. Publish keeps the point on Brand Affiliates as the record, no longer red, with \"Approved by <you>, <date>\".",
-      "effect": "plain",
-      "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "840fb6d48e8b943c7af9b1152b5f1ce440f15063bba0eb6990719189bee606b8", "line": "Added to Call-outs." }]
     },
     {
       "key": "lcs-clock-from-signup",
