@@ -96,23 +96,11 @@ export function noteReady(note) {
   return n.length > 0 && [...n].length <= NOTE_MAX;
 }
 
-// A history item's time: an event's instant, a registry line's day (at its start).
-function itemTime(h) {
-  if (h.kind === 'event') {
-    const t = Date.parse(h.at);
-    return Number.isNaN(t) ? 0 : t;
-  }
-  const t = Date.parse(`${h.date}T00:00:00-07:00`);
-  return Number.isNaN(t) ? 0 : t;
-}
-
-// D6: the history lines, newest first (the server's order; a stable re-sort keeps it on any input),
-// each { key, params, date, earlier, line }: an i18n key with its params for an event, the
-// registry's own line for a registry entry. Dates are US Mountain.
+// D6: the history lines in the server's order (newest first; the server builds it, the client never
+// re-sorts), each { key, params, date, earlier, line }: an i18n key with its params for an event,
+// the registry's own line for a registry entry. Dates are US Mountain.
 export function historyLines(history) {
-  const items = (history || []).map((h, i) => ({ h, i }));
-  items.sort((a, b) => (itemTime(b.h) - itemTime(a.h)) || (a.i - b.i));
-  return items.map(({ h }) => {
+  return (history || []).map((h) => {
     if (h.kind !== 'event') {
       return {
         key: null, params: {}, line: h.line, date: h.date, earlier: false,

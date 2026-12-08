@@ -169,7 +169,7 @@
       "page": "sunset-policy",
       "title": "The Younique win-back people who were never asked",
       "context": "About 32,000 non-English Younique win-back people are on hold and never received an ask (the French, German, Spanish and Italian drafts were not sent), and addresses rated risky or unknown were held back from the import. Their dates run either way: a second ask Jan 19, 2027, a last chance Apr 19, suppression Apr 24. The question: do we send the language asks?",
-      "accept": "You agree to leave the never-asked win-back people held, as today: no language asks are sent and the held-back addresses stay out. Publish keeps the item on Sunset Policy as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "accept": "You agree to leave the never-asked win-back people held, as today: the first language asks stay unsent and the held-back addresses stay out; their later dates are unchanged. Publish keeps the item on Sunset Policy as the record, no longer red, with \"Approved by <you>, <date>\".",
       "effect": "plain",
       "gates": [],
       "history": [{ "date": "2026-12-07", "hash": "814fb05469f05b57c262cc4b6f74e1e55cd0125ca7bb2f85a6f9258999c8d82b", "line": "Added to Call-outs." }]
@@ -326,7 +326,7 @@
       "accept": "You confirm no report reads Corporate as brand-site traffic. Publish removes this question from the Shop Link Attribution page.",
       "effect": "remove",
       "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "c7338eccd49008f09c2d524d82cc88d0106e57d88434abd5793a886400b8d64c", "line": "Added to Call-outs." }]
+      "history": [{ "date": "2026-12-07", "hash": "863abfe748327571d4d5b52114c425d01d46ef1e3cd54e920ca2455ef880af9e", "line": "Added to Call-outs." }]
     }
   ]
 }

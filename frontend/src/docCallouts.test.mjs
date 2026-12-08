@@ -86,25 +86,26 @@ test('a note is required and at most 2,000 characters', () => {
   assert.equal(noteReady('é'.repeat(2001)), false);
 });
 
-test('history: newest first, event lines by action, earlier wording marked, registry lines verbatim', () => {
+test('history: the server\'s order kept, event lines by action, earlier wording marked, registry lines verbatim', () => {
+  // As the server sends it (D6: the server builds the order, newest first).
   const h = [
-    { kind: 'registry', date: '2026-12-07', line: 'Added to Call-outs.' },
     {
-      kind: 'event', action: 'accept', user_name: 'Kaylinn', at: '2026-12-08T17:00:00Z', earlier: true,
-    },
-    {
-      kind: 'event', action: 'modify', user_name: 'Kaylinn', note: 'Reword.', at: '2026-12-09T17:00:00Z', earlier: false,
-    },
-    { kind: 'registry', date: '2026-12-10', line: 'Reworded after Kaylinn\'s comment.' },
-    {
-      kind: 'event', action: 'unaccept', user_name: 'Robbie', at: '2026-12-08T18:00:00Z',
+      kind: 'event', action: 'publish', user_name: 'Kaylinn', at: '2026-12-12T17:00:00Z',
     },
     {
       kind: 'event', action: 'comment', user_name: 'Kaylinn', note: 'Thanks', at: '2026-12-11T17:00:00Z',
     },
+    { kind: 'registry', date: '2026-12-10', line: 'Reworded after Kaylinn\'s comment.' },
     {
-      kind: 'event', action: 'publish', user_name: 'Kaylinn', at: '2026-12-12T17:00:00Z',
+      kind: 'event', action: 'modify', user_name: 'Kaylinn', note: 'Reword.', at: '2026-12-09T17:00:00Z', earlier: false,
     },
+    {
+      kind: 'event', action: 'unaccept', user_name: 'Robbie', at: '2026-12-08T18:00:00Z',
+    },
+    {
+      kind: 'event', action: 'accept', user_name: 'Kaylinn', at: '2026-12-08T17:00:00Z', earlier: true,
+    },
+    { kind: 'registry', date: '2026-12-07', line: 'Added to Call-outs.' },
   ];
   const lines = historyLines(h);
   assert.deepEqual(lines.map((l) => l.key || l.line), [
@@ -117,8 +118,8 @@ test('history: newest first, event lines by action, earlier wording marked, regi
   assert.equal(lines[0].earlier, false);
   assert.equal(lines[0].date, 'Dec 12, 2026, 10:00 AM');
   assert.equal(lines[6].date, '2026-12-07');
-  // The server's order is kept as given when already newest first.
-  assert.deepEqual(historyLines([...h].reverse()).map((l) => l.key || l.line), lines.map((l) => l.key || l.line));
+  // Pass-through: the client never re-sorts (any order in is the order out).
+  assert.deepEqual(historyLines([...h].reverse()).map((l) => l.key || l.line), [...lines].reverse().map((l) => l.key || l.line));
   assert.deepEqual(historyLines(null), []);
 });
 
