@@ -125,7 +125,8 @@
 .mdi-emoticon-outline:before { content: '\f01f2'; } /* '\f01f2' */
 /* Fork (page model 2, 2026-12-02): added from fontello/config.json by fontTools (same transform as
    the subset), because these names were used and rendered as blank boxes. iconFont.test.mjs fails
-   on any icon name the frontend uses that is not defined here. */
+   on any icon name the frontend uses that is not defined here. Re-centered 2026-12-08: they had been
+   packed at x = 0 instead of their own x, so each sat left of center. */
 .mdi-table-large:before { content: '\f04f1'; }
 .mdi-heart-outline:before { content: '\f02d5'; }
 .mdi-view-dashboard-outline:before { content: '\f0a1d'; }
@@ -133,3 +134,8 @@
 .mdi-check:before { content: '\f012c'; }
 .mdi-download:before { content: '\f01da'; }
 .mdi-clock-alert-outline:before { content: '\f05ce'; }
+/* Fork (2026-12-08, Documentation tab glyphs): added from fontello/config.json by fontTools with the
+   original subset's transform (x unchanged, y = 850 - y, cubic to quadratic, 32-bit cmap only). */
+.mdi-book-open-outline:before { content: '\f0b63'; }
+.mdi-chart-line:before { content: '\f012a'; }
+.mdi-message-alert-outline:before { content: '\f0a04'; }

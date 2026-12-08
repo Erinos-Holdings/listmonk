@@ -4679,7 +4679,7 @@
       "css": "chart-line",
       "code": 983338,
       "src": "custom_icons",
-      "selected": false,
+      "selected": true,
       "svg": {
         "path": "M666 490.2L843.8 185.5 916 226.6 697.3 603.5 425.8 447.3 226.6 791H916V875H84V125H166V730.5L396.5 334Z",
         "width": 1000
@@ -36109,7 +36109,7 @@
       "css": "message-alert-outline",
       "code": 985604,
       "src": "custom_icons",
-      "selected": false,
+      "selected": true,
       "svg": {
         "path": "M541 416H459V250H541V416ZM541 500H459V584H541V500ZM916 166V666Q916 701.2 891.6 725.6T834 750H250L84 916V166Q84 132.8 108.4 108.4T166 84H834Q867.2 84 891.6 108.4T916 166ZM834 166H166V716.8L216.8 666H834V166Z",
         "width": 1000
@@ -41051,7 +41051,7 @@
       "css": "book-open-outline",
       "code": 985955,
       "src": "custom_icons",
-      "selected": false,
+      "selected": true,
       "svg": {
         "path": "M875 166H125Q89.8 166 65.4 190.4T41 250V791Q41 826.2 65.4 850.6T125 875H875Q910.2 875 934.6 850.6T959 791V250Q959 214.8 934.6 190.4T875 166ZM125 791V250H459V791H125ZM875 791H541V250H875V791ZM584 396.5H834V459H584V396.5ZM584 500H834V562.5H584V500ZM584 603.5H834V666H584V603.5Z",
         "width": 1000

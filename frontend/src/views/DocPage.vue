@@ -266,11 +266,17 @@ export default Vue.extend({
 
     tabs() {
       const out = [
-        { value: 'guides', label: this.$t('docs.guides'), cy: 'docs-tab-guides' },
-        { value: 'analysis', label: this.$t('docs.analysis'), cy: 'docs-tab-analysis' },
+        {
+          value: 'guides', label: this.$t('docs.guides'), icon: 'book-open-outline', cy: 'docs-tab-guides',
+        },
+        {
+          value: 'analysis', label: this.$t('docs.analysis'), icon: 'chart-line', cy: 'docs-tab-analysis',
+        },
       ];
       if (this.calloutsShown) {
-        out.push({ value: 'callouts', label: this.$t('docs.callouts'), cy: 'docs-tab-callouts' });
+        out.push({
+          value: 'callouts', label: this.$t('docs.callouts'), icon: 'message-alert-outline', cy: 'docs-tab-callouts',
+        });
       }
       return out;
     },
