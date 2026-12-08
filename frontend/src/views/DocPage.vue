@@ -19,7 +19,11 @@
        -- so Back, reload and a shared link land on the right tab. -->
   <section class="doc-library">
     <page-head :title="$t('docs.title')" :value="tab" :tabs="tabs" data-cy="docs-head" @input="selectTab" />
-    <div class="doc-page">
+    <!-- integrations listmonk/DOC-CALLOUTS-SPEC D8: the Call-outs tab (/documentation/callouts) is one
+         column of its own -- no contents column, no frame, no Ask column. -->
+    <doc-callouts v-if="onCallouts && calloutsShown" :data="callouts" @update="callouts = $event"
+      @reload="loadCallouts" />
+    <div v-else-if="!onCallouts" class="doc-page">
       <nav class="doc-toc" :aria-label="$t('docs.title')" data-cy="doc-toc">
         <!-- Guides: the guides A-Z, the divider, then the upstream manual (Guides only). -->
         <ul v-if="tab === 'guides'">
@@ -174,7 +178,9 @@ import {
   MAX_QUESTION, appRoute, appWhere, askOutcome, clearAsk, isCurrentSource, isSubmitKey, loadAsk, saveAsk, scrollFade,
   scrollGutter, sourceRoute,
 } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
-import { askDocs } from '../api';
+import { CALLOUTS_SLUG, tabShown } from '../docCallouts.mjs'; // eslint-disable-line import/extensions
+import { askDocs, getDocCallouts } from '../api';
+import DocCallouts from '../components/DocCallouts.vue';
 
 const LANG_RE = /^[a-z]{2}(-[A-Za-z]{2})?$/;
 
@@ -182,6 +188,8 @@ const LANG_RE = /^[a-z]{2}(-[A-Za-z]{2})?$/;
 const UNSCROLLED = () => ({ fade: { top: false, bottom: false }, gutter: 0 });
 
 export default Vue.extend({
+  components: { DocCallouts },
+
   data() {
     // The last question and answer of this browser tab (docsAsk.mjs::loadAsk): the view is rebuilt on
     // every source link, and the answer stays until the next question replaces it.
@@ -194,20 +202,41 @@ export default Vue.extend({
       scroll: { article: UNSCROLLED(), answer: UNSCROLLED() },
       maxQuestion: MAX_QUESTION,
       seq: 0,
+      // DOC-CALLOUTS-SPEC D8: GET /api/docs/callouts, loaded once with the page (null until it
+      // answers; a failed read leaves the tab hidden).
+      callouts: null,
+      calloutsLoaded: false,
     };
   },
 
   computed: {
     // DOCS-TABS-SPEC D2: the tab the address names (never stored) -- 'guides' | 'analysis'.
     tab() {
+      if (this.onCallouts) {
+        return 'callouts';
+      }
       return this.page ? docTab(this.page.slug) : null;
     },
 
+    // DOC-CALLOUTS-SPEC D8: the Call-outs tab's address is /documentation/callouts (a reserved slug).
+    onCallouts() {
+      return this.$route.params.slug === CALLOUTS_SLUG;
+    },
+
+    // The tab shows only while something is left to adjudicate.
+    calloutsShown() {
+      return !!this.callouts && tabShown(this.callouts.counts);
+    },
+
     tabs() {
-      return [
+      const out = [
         { value: 'guides', label: this.$t('docs.guides'), cy: 'docs-tab-guides' },
         { value: 'analysis', label: this.$t('docs.analysis'), cy: 'docs-tab-analysis' },
       ];
+      if (this.calloutsShown) {
+        out.push({ value: 'callouts', label: this.$t('docs.callouts'), cy: 'docs-tab-callouts' });
+      }
+      return out;
     },
 
     // The Guides tab's entries (docsLibrary.mjs): the roster minus the hub, A-Z.
@@ -258,7 +287,9 @@ export default Vue.extend({
     page: {
       immediate: true,
       handler(p) {
-        if (!p) {
+        if (this.onCallouts) {
+          this.leaveEmptyCallouts();
+        } else if (!p) {
           this.$router.replace({ name: '404_page' });
         } else if (docTab(p.slug) === 'guides') {
           // DOCS-TABS-SPEC D2: the Guides tab's target for the rest of this browser session.
@@ -267,6 +298,11 @@ export default Vue.extend({
         // A new frame: nothing measured until it loads.
         this.scroll.article = UNSCROLLED();
       },
+    },
+
+    // DOC-CALLOUTS-SPEC D8: a Publish that leaves nothing hides the tab and lands on Guides.
+    calloutsShown() {
+      this.leaveEmptyCallouts();
     },
 
     result() {
@@ -279,6 +315,10 @@ export default Vue.extend({
     },
   },
 
+  created() {
+    this.loadCallouts();
+  },
+
   mounted() {
     window.addEventListener('resize', this.measureAll);
   },
@@ -289,10 +329,35 @@ export default Vue.extend({
 
   methods: {
     // DOCS-TABS-SPEC D2: Guides opens the last guide viewed this session (guideTarget: else the first
-    // guide), Analysis the hub -- the address carries the tab.
+    // guide), Analysis the hub, Call-outs its reserved slug (DOC-CALLOUTS-SPEC D8) -- the address
+    // carries the tab.
     selectTab(t) {
+      if (t === 'callouts') {
+        this.$router.push({ name: 'doc', params: { slug: CALLOUTS_SLUG } });
+        return;
+      }
       const slug = t === 'analysis' ? ANALYSIS_HUB : guideTarget(readPane(sessionStore(window), LAST_GUIDE_PREF));
       this.$router.push({ name: 'doc', params: { slug } });
+    },
+
+    // DOC-CALLOUTS-SPEC D5/D8: the GET, once with the page (and again after a 409). A failed read
+    // leaves the tab hidden.
+    loadCallouts() {
+      getDocCallouts().then((v) => {
+        this.callouts = v;
+      }).catch(() => {
+        this.callouts = null;
+      }).finally(() => {
+        this.calloutsLoaded = true;
+        this.leaveEmptyCallouts();
+      });
+    },
+
+    // D8: the Call-outs address with nothing left to adjudicate lands on Guides.
+    leaveEmptyCallouts() {
+      if (this.onCallouts && this.calloutsLoaded && !this.calloutsShown) {
+        this.$router.replace({ name: 'doc', params: { slug: guideTarget(readPane(sessionStore(window), LAST_GUIDE_PREF)) } });
+      }
     },
 
     // One question → one answer; a new question replaces the previous answer.

@@ -126,6 +126,12 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Fork (integrations DOCS-ASK-SPEC §3.1, D2) -- the Documentation page's "Ask the docs": any
 		// logged-in user, the documentation pages' own audience (AdminDoc), so no permission.
 		g.POST("/api/docs/ask", a.DocsAsk)
+		// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D5) -- the Call-outs
+		// tab: the GET for any logged-in user or API token (the docs pages' own audience); the writes
+		// for a decider only (brands:decide here, canDecide via decideGate in the handlers, as Usage's).
+		g.GET("/api/docs/callouts", a.GetDocCallouts)
+		g.POST("/api/docs/callouts/publish", pm(a.PublishDocCallouts, "brands:decide"))
+		g.POST("/api/docs/callouts/:key", pm(a.PostDocCallout, "brands:decide"))
 		// Fork (brand matrix, integrations BRAND-MATRIX-SPEC D7, I4) -- the Brand Matrix pane: the
 		// dashboard's scoping plus brands:get, since every row carries the brand's health document.
 		g.GET("/api/dashboard/brand-matrix", pm(a.GetDashboardBrandMatrix, "brands:get"))
@@ -543,7 +549,9 @@ func (a *App) AdminDoc(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusNotFound, "404 page not found")
 	}
-	return c.HTMLBlob(http.StatusOK, b)
+	// Fork (integrations listmonk/DOC-CALLOUTS-SPEC D4): published call-outs applied, as for every
+	// reader (docPages too).
+	return c.HTMLBlob(http.StatusOK, a.applyCallouts(name, b))
 }
 
 // HealthCheck is a healthcheck endpoint that returns a 200 response.

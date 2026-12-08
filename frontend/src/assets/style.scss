@@ -587,6 +587,115 @@ $trigger-label-indent: calc(2rem - 1px);
   }
 }
 
+/* Documentation call-outs (components/DocCallouts.vue; integrations listmonk/DOC-CALLOUTS-SPEC D8) --
+   the Call-outs tab: one column on the documentation pages' paper, scrolling inside the library's
+   height. The quote is red (the pages' --push red, $danger here) only when the call-out is red on
+   its page. */
+.doc-callouts {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -30px;
+  background: var(--doc-bg);
+  border-top: 1px solid var(--doc-line);
+
+  .doc-callouts-inner {
+    max-width: 52rem;
+    padding: 1.5rem 30px 3rem;
+  }
+
+  .doc-callouts-scope {
+    margin-bottom: 0.75rem;
+    color: var(--doc-ink-2);
+  }
+
+  .doc-callouts-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+
+    .field {
+      margin-bottom: 0;
+    }
+  }
+
+  .doc-callouts-contents {
+    margin-bottom: 1.5rem;
+
+    li.is-grey,
+    li.is-grey a {
+      color: var(--doc-ink-3);
+    }
+
+    .doc-callouts-count {
+      margin-left: 0.5rem;
+      color: var(--doc-ink-3);
+    }
+  }
+
+  .doc-callouts-empty {
+    color: var(--doc-ink-3);
+  }
+
+  .doc-callouts-group {
+    margin-bottom: 2rem;
+
+    > h3 {
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+  }
+
+  .doc-callout {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: var(--doc-surface);
+    border: 1px solid var(--doc-line);
+    border-radius: 6px;
+
+    h4 {
+      font-weight: 600;
+    }
+
+    p {
+      margin: 0.25rem 0;
+    }
+  }
+
+  .doc-callout-where {
+    color: var(--doc-ink-3);
+  }
+
+  .doc-callout-quote {
+    margin: 0.5rem 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--doc-line);
+    color: var(--doc-ink-2);
+
+    &.is-red {
+      color: $danger;
+      border-left-color: $danger;
+    }
+  }
+
+  .doc-callout-gates {
+    color: var(--doc-ink-3);
+  }
+
+  .doc-callout-state {
+    font-style: italic;
+    color: var(--doc-ink-3);
+
+    &.is-accepted,
+    &.is-modify {
+      font-weight: 600;
+      color: var(--doc-ink-2);
+    }
+  }
+}
+
 /* Documentation library (views/DocPage.vue; the user 2026-12-04) -- the contents column beside the
    framed page. Its colours are the documentation pages' own (frontend/public/docs/*.html :root,
    light and dark), so the selected entry -- the page's paper colour, its accent on a left bar,
@@ -601,7 +710,8 @@ $doc-column-top: 1.5rem + 0.4 * $control-font;
 // The Ask column's reading size: the answer and the question typed above it (the user 2026-12-06).
 $doc-answer-font: 1rem;
 
-.doc-page {
+.doc-page,
+.doc-callouts {
   --doc-bg: #f7f6f2;
   --doc-surface: #ffffff;
   --doc-ink-2: #4a5553;

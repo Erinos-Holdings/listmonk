@@ -280,6 +280,10 @@ type Queries struct {
 	InsertUsageDecision *sqlx.Stmt `query:"insert-usage-decision"`
 	GetUsageDecisions   *sqlx.Stmt `query:"get-usage-decisions"`
 	GetUsageApprovers   *sqlx.Stmt `query:"get-usage-approvers"`
+	// Fork (documentation call-outs) -- queries/docs.sql, DOC-CALLOUTS-SPEC D2. An INSERT and a
+	// SELECT only: the table is append-only (TestNoMutatingCalloutQueries, and the v6.2.53 trigger).
+	InsertDocCalloutEvent *sqlx.Stmt `query:"insert-doc-callout-event"`
+	GetDocCalloutEvents   *sqlx.Stmt `query:"get-doc-callout-events"`
 
 	// Fork (system health) -- queries/system.sql, SES-HEALTH-SPEC D6.
 	UpsertSystemHealth     *sqlx.Stmt `query:"upsert-system-health"`

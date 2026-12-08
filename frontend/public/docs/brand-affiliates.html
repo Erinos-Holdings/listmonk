@@ -112,11 +112,11 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <h2 id="when-a-new-brand-takes-affiliates">When a new brand takes affiliates</h2>
 <div class="warn"><b>Add the brand to Zoho's brandAffiliate field first.</b><p>The field is a pick list, and each brand must exist in it as an option. If an affiliate arrives for a brand that isn't an option, Zoho may refuse the value. The Contact is then saved without the mark, an alert is posted to the integrations alerts channel naming the person and the brand, and someone has to add the option and set the mark by hand. Adding the option is part of onboarding a brand.</p></div>
 
-<h2 id="pending">Open points</h2>
-<div class="warn"><b><span class="pushback">1. About 1 in 9 affiliates is marked late.</span></b>
+<h2 id="pending" data-callout-legend>Open points</h2>
+<div class="warn" data-callout="ba-marked-late" id="callout-ba-marked-late"><b><span class="pushback">1. About 1 in 9 affiliates is marked late.</span></b>
 <p>Affiliates who come through the application form are marked on a later update, after they were already added to the Curated list as an ordinary creator. They stay on the list: we never unsubscribe anyone because of this mark. The Nov 19, 2026 import of creators onto the Curated list left every known affiliate out, so the gap today is only people marked since then.</p>
 <p><b>The question for Marketing:</b> is leaving them subscribed still right, or should a late-marked affiliate be taken off the Curated list?</p></div>
-<div class="warn"><b><span class="pushback">2. Whether Zoho refuses an unknown brand is not yet proven.</span></b>
+<div class="warn" data-callout="ba-zoho-unknown-brand" id="callout-ba-zoho-unknown-brand"><b><span class="pushback">2. Whether Zoho refuses an unknown brand is not yet proven.</span></b>
 <p>Zoho might instead add the unknown value as a new option by itself. We find out the first time a new brand's affiliate arrives. If it adds options on its own, no alert fires and stray values can pile up in the pick list, so it is worth a glance at that field after a new brand launches affiliates.</p></div>
 
 <h2 id="sources">Sources</h2>

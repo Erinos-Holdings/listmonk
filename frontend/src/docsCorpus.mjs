@@ -36,8 +36,11 @@ export const labelKeyOf = (key) => {
 
 // Help-type keys that are not on-screen help (review R3, R5): unused strings, a server validation
 // error, a label caught by the suffix rule, the pre-login two-factor pages; re-review F2: a caption,
-// an as-of stamp and the decision note's placeholder and validation messages.
+// an as-of stamp and the decision note's placeholder and validation messages; the Call-outs note's
+// server validation messages (DOC-CALLOUTS-SPEC).
 export const EXCLUDED_KEYS = Object.freeze(new Set([
+  'callouts.noteRequired',
+  'callouts.noteTooLong',
   'campaigns.contentHelp',
   'campaigns.smartSendingHelp',
   'dashboard.matrix.noteListmonkShort',

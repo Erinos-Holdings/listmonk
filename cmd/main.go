@@ -19,6 +19,7 @@ import (
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/bounce"
 	"github.com/knadh/listmonk/internal/buflog"
+	"github.com/knadh/listmonk/internal/callouts"
 	"github.com/knadh/listmonk/internal/captcha"
 	"github.com/knadh/listmonk/internal/core"
 	"github.com/knadh/listmonk/internal/decisions"
@@ -75,6 +76,12 @@ type App struct {
 	decisionDoc    decisions.Doc
 	usageDecisions usageDecisionStore
 	decisionNotice *decisionNotifier
+
+	// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D1/D2) -- the embedded
+	// call-out registry (parsed once at boot) and the append-only event table's store. A nil store
+	// serves every page unapplied. See cmd/docs_callouts.go.
+	calloutReg   callouts.Registry
+	calloutStore calloutStore
 
 	// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D3) -- the short-link proxy target, from
 	// sms.admin_url at boot; nil turns the link routes off (503). See cmd/sms.go.
@@ -359,6 +366,15 @@ func main() {
 	app.decisionDoc = decisionDoc
 	app.usageDecisions = dbDecisionStore{q: queries}
 	app.decisionNotice = newDecisionNotifier(os.Getenv("ERINOS_SLACK_NOTICES_WEBHOOK"), urlCfg.RootURL, lo)
+
+	// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D1/D2): the embedded
+	// registry (a malformed file is a build defect -- fail the boot) and the event table's store.
+	calloutReg, err := callouts.Load()
+	if err != nil {
+		lo.Fatalf("%v", err)
+	}
+	app.calloutReg = calloutReg
+	app.calloutStore = dbCalloutStore{db: db, q: queries}
 
 	// Fork (two-factor, integrations PASSKEY-2FA-SPEC D2): a bad root URL never fails boot.
 	app.webAuthn, app.webAuthnErr = initWebAuthn(urlCfg.RootURL, cfg.SiteName)

@@ -695,6 +695,25 @@ export const generateAltsDraft = async (snapshot) => http.post(
 // answer (POST /api/docs/ask, the review Lambda's `{mode: "docs"}`); the Lambda's JSON verbatim.
 // Quiet: a failure is the column's own line, never a toast. The per-call timeout (30 s) is above the
 // fork's 28 s client (cmd/docs_ask_test.go reads this line).
+// Fork (integrations listmonk/DOC-CALLOUTS-SPEC D5) -- the Documentation page's Call-outs tab. The
+// page shows its own messages (a 409 stale hash reloads), so no toasts here.
+export const getDocCallouts = () => http.get(
+  '/api/docs/callouts',
+  { camelCase: false, disableToast: true },
+);
+
+export const postDocCallout = (key, body) => http.post(
+  `/api/docs/callouts/${encodeURIComponent(key)}`,
+  body,
+  { camelCase: false, disableToast: true },
+);
+
+export const publishDocCallouts = (items) => http.post(
+  '/api/docs/callouts/publish',
+  { items },
+  { camelCase: false, disableToast: true },
+);
+
 export const askDocs = async (question, lang) => http.post(
   '/api/docs/ask',
   { question, lang },

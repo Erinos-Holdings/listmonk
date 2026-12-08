@@ -1,0 +1,332 @@
+{
+  "groups": [
+    { "key": "kaylinn-notes", "title": "Notes to Kaylinn" },
+    { "key": "sunset-pending", "title": "Sunset Policy: pending decisions" },
+    { "key": "inspect-decisions", "title": "AI Inspect: decisions for Marketing" },
+    { "key": "open-points", "title": "Open points" },
+    { "key": "departures", "title": "Departures from the source" },
+    { "key": "brand-unsubscribe", "title": "Changed: unsubscribe means the brand" },
+    { "key": "corporate-question", "title": "Shop Link Attribution: a question for Marketing" }
+  ],
+  "entries": [
+    {
+      "key": "ajc-tg-nine-drafts",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "Thirsty Girl has nine drafts, not eleven",
+      "context": "Thirsty Girl's journey rebuild made nine AI drafts instead of eleven. Day 0 of both series (the Welcome and the first-order Thank-you) is already your own running campaign, so no AI draft was made for either, and the earlier day-0 drafts were deleted. The note asks whether you want AI drafts of those two as well.",
+      "accept": "You agree Thirsty Girl keeps nine drafts and gets no AI drafts of its two day-0 emails. Publish removes this note from the AI-generated Journey Campaigns page.",
+      "effect": "remove",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "9e55af83293d679e29728e63e36c95416964eba9657ab4ffc9fbb4dbcbd8da84", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-order-confirmation",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "Who sends the order confirmation",
+      "context": "Your brief says AfterShip handles the order confirmation. It does not: AfterShip sends only the shipping-status emails (shipped, out for delivery, delivered), and the order confirmation comes from Komigo. The page's Rules for every draft say no email may duplicate Komigo's confirmation.",
+      "accept": "You agree Komigo, not AfterShip, sends the order confirmation. Gate Watch DOC-RECONCILIATION/G1 verifies once all six of its notes are published. Publish removes this note from the page's Rules for every draft.",
+      "effect": "remove",
+      "gates": ["DOC-RECONCILIATION/G1"],
+      "history": [{ "date": "2026-12-07", "hash": "ab0e95659aa7bd641973ea5f63969a7990d820764dd6fc970c6eb9b762c0cb7e", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-postpurchase-komigo",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "The order confirmation, in the Post-purchase series",
+      "context": "The same correction in the Post-purchase series' first email (P01, First-Time Customer Welcome / Thank You): it must not duplicate the order confirmation, which Komigo sends. AfterShip sends only the shipping-status emails.",
+      "accept": "You agree, for the Post-purchase Thank-you too: Komigo sends the order confirmation. Gate Watch DOC-RECONCILIATION/G1 verifies once all six of its notes are published. Publish removes this note from step P01.",
+      "effect": "remove",
+      "gates": ["DOC-RECONCILIATION/G1"],
+      "history": [{ "date": "2026-12-07", "hash": "6e25a76d1f278bd5c81d64e9d305dda089c8cbf5f8f13b21d21f432edc94bb17", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-standing-offer",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "Re-engagement offers are standing offers",
+      "context": "Your brief lets the day-270 email (R02, Another Reason to Reconnect) use \"existing offers\". The automation sends on each person's own day, months after the email is written, so a dated promotion may have ended by then. The page asks for an offer the brand keeps running for re-engagement, never a dated promotion.",
+      "accept": "You agree re-engagement emails use only standing offers, never dated promotions. Gate Watch DOC-RECONCILIATION/G1 and DOC-ALIGNMENT/B-G3 verify once all their notes are published. Publish removes this note from step R02.",
+      "effect": "remove",
+      "gates": ["DOC-RECONCILIATION/G1", "DOC-ALIGNMENT/B-G3"],
+      "history": [{ "date": "2026-12-07", "hash": "29a34c606abfe1a60433ba4704ac13855b3118c891a73eeae03d40d7c7dcf534", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-deadline-plain",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "The day-360 email states its 5-day deadline plainly",
+      "context": "Your brief says people \"may stop receiving marketing emails\". The day-360 email (R03, Final Opportunity to Stay Connected) says plainly that it is the last marketing email unless they respond within 5 days, because the day-365 suppression follows on a fixed date whether or not they respond (policy item 19). A soft \"may\" would be untrue.",
+      "accept": "You agree the day-360 email states the 5-day deadline plainly. Gate Watch DOC-RECONCILIATION/G1 verifies once all six of its notes are published. Publish removes this note from step R03.",
+      "effect": "remove",
+      "gates": ["DOC-RECONCILIATION/G1"],
+      "history": [{ "date": "2026-12-07", "hash": "a93e63e13b5bf95604cda7928668a81fbdae23bc16c20a9e80a28a9361719888", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-cta-primary",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "On day 360 the brand-site button comes first",
+      "context": "Your brief lists the day-360 email's two buttons as equals. A click on the Manage Preferences link is the one tracked click the system does not count as engagement, so on its own it would fail your rule that the button must lead to qualifying engagement. The brand-site button is the primary; Manage Preferences is the second route.",
+      "accept": "You agree the brand-site button is the primary button and Manage Preferences the second route. Gate Watch DOC-RECONCILIATION/G1 verifies once all six of its notes are published. Publish removes this note from step R03.",
+      "effect": "remove",
+      "gates": ["DOC-RECONCILIATION/G1"],
+      "history": [{ "date": "2026-12-07", "hash": "538f812a376332c5587a0b453a4d62d36d2c3488806e3aab4b05747c18832e30", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-fourth-step",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "A fourth Re-engagement step: Inactivity Suppression",
+      "context": "Your brief stops at R03. The page adds a day-365 step, \"Inactivity Suppression\" (named per your Nov 5 note, never \"unsubscribed\"): it confirms that the brand's marketing emails have stopped and offers one tap to resume. It is the eleventh journey email every brand gets, and it needs your copy review like the other ten.",
+      "accept": "You agree the day-365 Inactivity Suppression step stays. Its copy still gets your review with the drafts; that review is its own gate, which Publish does not close. Gate Watch DOC-RECONCILIATION/G1 verifies once all six of its notes are published. Publish removes this note.",
+      "effect": "remove",
+      "gates": ["DOC-RECONCILIATION/G1"],
+      "history": [{ "date": "2026-12-07", "hash": "bffef6059f42566d9251439e5b9cc761c03eb90c519e5cf5ed8fbfc019969d58", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-reengage-drafts-three-brands",
+      "group": "kaylinn-notes",
+      "page": "ai-journey-campaigns",
+      "title": "Re-engagement drafts exist for three brands",
+      "context": "AI re-engagement drafts exist for Thirsty Girl, Younique and RUZE. Drafts are seeded one brand at a time; until a brand's set is seeded, its four re-engagement automations are Marketing's to write. The note sits in the page's section on not suppressing anyone before the re-engagement emails are running.",
+      "accept": "Acknowledged: every other brand's re-engagement emails are Marketing's to write until its drafts are seeded. Publish seeds no drafts. Publish removes this note from the AI-generated Journey Campaigns page.",
+      "effect": "remove",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "7b28099730e7b16057e60fa1bb969b3c55797b5cce1e96fd1f5f9848a451af9e", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ajc-unsub-brand",
+      "group": "brand-unsubscribe",
+      "page": "ai-journey-campaigns",
+      "title": "Unsubscribe means the brand (AI-generated Journey Campaigns)",
+      "context": "Since Nov 9, 2026 one unsubscribe click in any of a brand's emails takes the person off every marketing list of that brand: the newsletter, journey steps, first-order and SKU lists, re-engagement queues and imported segments. Other brands and transactional lists are untouched. Unticking the brand on Manage Preferences does the same.",
+      "accept": "Acknowledged: unsubscribe means the brand, not the list. Nothing about unsubscribes changes. Publish keeps the paragraph on the page as ordinary text, without its red or its \"Changed\" label, and adds \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "d863771d18b91d14ac2e5e3ee10648fda03d0f88bc7d27bf50a251399796a923", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "lcs-unsub-brand",
+      "group": "brand-unsubscribe",
+      "page": "lifecycle-sources",
+      "title": "Unsubscribe means the brand (Journey Evidence Brief)",
+      "context": "The same change, under the brief's benchmark table: an unsubscribe from any of a brand's emails takes the person off all of that brand's marketing lists. The page adds that the line between a suppression and an unsubscribe is unchanged: a hold is still ours to lift, and an unsubscribe is still the person's own choice, now for the whole brand.",
+      "accept": "Acknowledged: unsubscribe means the brand, not the list. Nothing about unsubscribes changes. Publish keeps the paragraph in the brief as ordinary text, without its red or its \"Changed\" label, and adds \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "53946f26b6d10a03d87dc69f7fe4e8dbbbf81d78fdd4cd8be974bd5b7046cbdb", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sla-unsub-brand",
+      "group": "brand-unsubscribe",
+      "page": "shop-link-attribution",
+      "title": "Unsubscribe means the brand (Shop Link Attribution)",
+      "context": "The same change, in the BNKD worked example: an unsubscribed member is now off every one of the brand's lists, so a list's unsubscribed share looks larger than it did. The brand's subscriber attribution is unchanged, because an unsubscribe never removes a stored shop link.",
+      "accept": "Acknowledged: unsubscribe means the brand, not the list. Nothing about unsubscribes changes. Publish keeps the paragraph on the page as ordinary text, without its red or its \"Changed\" label, and adds \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "00b1a4af405d1c723b01d6e810f77987f41cd5d23735290a3fd747a1bf2183f9", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sunset-purchase-returns-unticked",
+      "group": "sunset-pending",
+      "page": "sunset-policy",
+      "title": "A purchase brings back a held buyer who left the checkout box unticked",
+      "context": "Today any purchase returns a held subscriber (item 21), so everyone who comes back by purchase alone left the newsletter box at checkout unticked: all 1,189 Younique win-back buyers so far. We read the purchase as \"still interested\". The question: is that Marketing's reading, or should only buyers who tick the box come back?",
+      "accept": "You approve today's behavior as the item's \"Today\" describes it: any purchase brings a held buyer back. Nothing in the sunset rules changes. Publish keeps the item on Sunset Policy as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "c0f9638bb6a9c9a4c37eb7f69183af2b3f39524cbe70c7a8c4420787dbe3854a", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sunset-european-buyers",
+      "group": "sunset-pending",
+      "page": "sunset-policy",
+      "title": "European buyers are treated like US and Canadian buyers",
+      "context": "A purchase brings a held buyer back in every market. About 547 of the 1,189 returning buyers have a non-English language on record, and European law is stricter. Results are clean so far; on Dec 29, 2026 we compare their complaints and unsubscribes with the English buyers'. The question: is monitoring enough, or do we want counsel's view first?",
+      "accept": "You approve today's behavior as the item's \"Today\" describes it: European buyers are treated the same, and we keep monitoring (the Dec 29 comparison still happens). Publish keeps the item on Sunset Policy as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "542ec7ae39200462399e30c5c3208f0f73ae9c38dbd38a4af249fd97b8500f5c", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sunset-unengaged-60d",
+      "group": "sunset-pending",
+      "page": "sunset-policy",
+      "title": "Unengaged 60d is not on the decision record",
+      "context": "The Unengaged 60d switch is on every broadcast: off by default, on by default for step 2 of a promo series. Its rule (Gmail and Yahoo/AOL addresses only, 3 or more broadcasts received, no open or click in 60 days) was set by Robbie from deliverability guidance. The question: does Marketing approve the rule, the 60-day window and the step 2 default?",
+      "accept": "Marketing approves the Unengaged 60d rule as described: the rule, the 60-day window and the step 2 default. The switch does not change. Publish keeps the item on Sunset Policy as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "caf3140c54196990d30f5512a0bd319d7a752a4ce46b496982d9007a234029d4", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sunset-winback-never-asked",
+      "group": "sunset-pending",
+      "page": "sunset-policy",
+      "title": "The Younique win-back people who were never asked",
+      "context": "About 32,000 non-English Younique win-back people are on hold and never received an ask (the French, German, Spanish and Italian drafts were not sent), and addresses rated risky or unknown were held back from the import. Their dates run either way: a second ask Jan 19, 2027, a last chance Apr 19, suppression Apr 24. The question: do we send the language asks?",
+      "accept": "You agree to leave the never-asked win-back people held, as today: no language asks are sent and the held-back addresses stay out. Publish keeps the item on Sunset Policy as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "814fb05469f05b57c262cc4b6f74e1e55cd0125ca7bb2f85a6f9258999c8d82b", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sunset-automations-not-built",
+      "group": "sunset-pending",
+      "page": "sunset-policy",
+      "title": "The re-engagement automations are not all built",
+      "context": "The sunset dates run whether or not a step's email exists: a step with no running automation sends nothing, and the person still moves on. The commitment (item 22): every brand's four re-engagement automations are running before its first people reach day 360. The earliest is March 2027; Younique's win-back second ask falls on Jan 19, 2027.",
+      "accept": "Acknowledged. The item-22 commitment stands, and its own Gate Watch gate (SUNSET-V4/AUTOMATIONS-BEFORE-360) stays open: Publish does not close it. Publish removes this item from Sunset Policy.",
+      "effect": "remove",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "9c09d4ef80f7e1e3efe663c020a7f8b9e13014dcc031fe2420fffd17bbd1a197", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "inspect-preheader-length",
+      "group": "inspect-decisions",
+      "page": "ai-inspect",
+      "title": "Inspect's preheader limit",
+      "context": "Inspect warns when a preheader is over 100 characters. Klaviyo advises under 60, and some phones show as few as 34; your standing direction is \"short, and support the subject\". Suggested: warn over 60, so the key point fits in the first 34.",
+      "accept": "You adopt the Suggested column: warn over 60 characters. Inspect's setting changes in a later release, not by Publish. Publish records your decision on AI-Inspect's Decisions for Marketing table, adding \"Approved by <you>, <date>\" to the row.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "295e8f6019d341b29f9f0420fbba6754d83896e083720d94eaa6beff8529f46a", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "inspect-subject-length",
+      "group": "inspect-decisions",
+      "page": "ai-inspect",
+      "title": "Inspect's subject-line limit",
+      "context": "Inspect warns when a subject line is over 80 characters. The question is whether 80 is right, or whether it should be shorter to match the preheader rule. Suggested: keep 80 unless you want one rule for both.",
+      "accept": "You adopt the Suggested column: keep the 80-character limit. Any change to Inspect comes in a later release, not by Publish. Publish records your decision on AI-Inspect's Decisions for Marketing table, adding \"Approved by <you>, <date>\" to the row.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "b59ea2fcee4972d1d07cd669e61d6ce3228f4485ad73efe427f3299c1106f98c", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "inspect-header-links",
+      "group": "inspect-decisions",
+      "page": "ai-inspect",
+      "title": "Header and logo links",
+      "context": "Inspect blocks any link that skips the reader's own shop link, header logos included (it blocked the Spanish and French versions of Drop 3). The question: is there ever an approved reason to send a reader to the brand site instead of their creator's shop? Suggested: no exceptions; the header links to the shop link like every other link.",
+      "accept": "You adopt the Suggested column: no exceptions. Any change to Inspect comes in a later release, not by Publish. Publish records your decision on AI-Inspect's Decisions for Marketing table, adding \"Approved by <you>, <date>\" to the row.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "bba553e8855a9006793ca9e32f5272bbd9da068b2c4c1f825a9be9532e0587e5", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "inspect-translated-taglines",
+      "group": "inspect-decisions",
+      "page": "ai-inspect",
+      "title": "Translated taglines",
+      "context": "Inspect does not compare taglines with the website; the AI flagged the German \"Gestalte die Extras\" as unnatural. The question: should campaign taglines use the site's approved translation (\"Kuratiere die Extras\")? Suggested: yes; give translators the site's tagline list as a glossary, and Inspect could check it later.",
+      "accept": "You adopt the Suggested column: taglines use the site's approved translations. Any change to Inspect comes in a later release, not by Publish. Publish records your decision on AI-Inspect's Decisions for Marketing table, adding \"Approved by <you>, <date>\" to the row.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "627b6d2beef347283a3117e612abd776f30bad40ac72d05e1eab4c34aadde4f2", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "inspect-accept-reason",
+      "group": "inspect-decisions",
+      "page": "ai-inspect",
+      "title": "A reason on every Accept risk",
+      "context": "Today anyone can Accept risk on an Inspect warning without giving a reason. The question: should every Accept carry a one-line reason, so we can see why we chose to depart from the rule? Suggested: yes, a reason on every Accept.",
+      "accept": "You adopt the Suggested column: a reason on every Accept. Any change to Inspect comes in a later release, not by Publish. Publish records your decision on AI-Inspect's Decisions for Marketing table, adding \"Approved by <you>, <date>\" to the row.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "9d5857f808c1996275d2197671b865013b6d1db1ed97dc174694eea12f5f6267", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sms-browser-pass",
+      "group": "open-points",
+      "page": "sms-admin",
+      "title": "Marketing's first pass through SMS Admin",
+      "context": "The SMS Admin page (short links and SMS promo codes) was released on Nov 23, 2026 and tested end to end by the system. Marketing has not yet confirmed that it works as expected in the browser.",
+      "accept": "You confirm Marketing has used the SMS Admin page and it works as expected. Publishing verifies Gate Watch SMS-LINKS-ADMIN/G6. Publish removes this open point from the SMS Admin page.",
+      "effect": "remove",
+      "gates": ["SMS-LINKS-ADMIN/G6"],
+      "history": [{ "date": "2026-12-07", "hash": "6a5364d1e628f4e1a092376ac683e8a6fefe68d27431381de26b6d16a5fac7ca", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sms-first-numbers",
+      "group": "open-points",
+      "page": "sms-admin",
+      "title": "The first real SMS numbers",
+      "context": "For the first marked promo code on real traffic, compare SMS Admin's orders and buyers with the storefront's own report. For the first text carrying a yq.link link, compare its clicks with Clerk's delivered count. Both checks are due by Dec 15, 2026.",
+      "accept": "You confirm Marketing compared the first real numbers (orders and buyers with the storefront, clicks with Clerk) and they look right. Publishing verifies Gate Watch SMS-LINKS-ADMIN/G7 and SHORTLINKS/G8. Publish removes this open point from SMS Admin.",
+      "effect": "remove",
+      "gates": ["SMS-LINKS-ADMIN/G7", "SHORTLINKS/G8"],
+      "history": [{ "date": "2026-12-07", "hash": "372c707ef7c6241a5e349c829716a8343f11de100fb59ebc7acdd02e83341b9f", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sms-naming-convention",
+      "group": "open-points",
+      "page": "sms-admin",
+      "title": "A naming convention for slugs and tracking tags",
+      "context": "SMS Admin accepts any valid short-link slug and tracking tag. The question: do we want a convention, for example brand-campaign slugs and utm_source=sms, so links and reports read the same across brands?",
+      "accept": "You agree: no naming convention for now; any valid slug or tag stays allowed. Publish removes this open point from the SMS Admin page.",
+      "effect": "remove",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "c6d85d1af30ba429201106648ee96de34639f4b2d0c3386070a9d549c6723bd0", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ba-marked-late",
+      "group": "open-points",
+      "page": "brand-affiliates",
+      "title": "About 1 in 9 affiliates is marked late",
+      "context": "Affiliates who come through the application form are marked on a later update, after they were already added to the Curated list as ordinary creators. They stay subscribed: nobody is unsubscribed because of the mark. The question: is leaving them subscribed still right, or should a late-marked affiliate come off the Curated list?",
+      "accept": "You agree late marking is acceptable as described: late-marked affiliates stay on the Curated list, and nothing changes. Publish keeps the point on Brand Affiliates as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "871f1f1bed2dcd3853c634d5fc0fa666385717d80c002ffb3a1d82f0fd8dbde6", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "ba-zoho-unknown-brand",
+      "group": "open-points",
+      "page": "brand-affiliates",
+      "title": "Does Zoho refuse an unknown brand?",
+      "context": "When an affiliate arrives for a brand that is not yet an option in Zoho's brandAffiliate pick list, Zoho may refuse the value (an alert is posted) or add it as a new option itself (no alert, and stray values can pile up). We find out with the first new brand's affiliate; the field is worth a glance after a brand launches affiliates.",
+      "accept": "Acknowledged as an open risk; nothing changes. Publish keeps the point on Brand Affiliates as the record, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "840fb6d48e8b943c7af9b1152b5f1ce440f15063bba0eb6990719189bee606b8", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "lcs-clock-from-signup",
+      "group": "departures",
+      "page": "lifecycle-sources",
+      "title": "The six-broadcast minimum counts from sign-up",
+      "context": "In the Journey Evidence Brief's benchmark table, the minimum of 6 broadcasts before a hold is counted from sign-up or the last return from a hold, not from the last engagement (policy item 18). The red text marks where this departs from the source the table was built from.",
+      "accept": "You approve: the clock counts from sign-up or the last return from a hold. Gate Watch DOC-ALIGNMENT/B-G3 verifies once all three of its notes are published. Publish keeps the wording in the table, no longer red, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": ["DOC-ALIGNMENT/B-G3"],
+      "history": [{ "date": "2026-12-07", "hash": "3a7a2d6aed1f1e44d5c9a557335531662b4f5b98c7cc2d34cddfdaeed659ecf4", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "lcs-done-differently",
+      "group": "departures",
+      "page": "lifecycle-sources",
+      "title": "Ruze's 15-day step was reconfigured, not retired",
+      "context": "The brief proposed retiring Ruze's 15-day step and re-scheduling its campaign as Day 2. It was done differently: the same list and journey were reconfigured from 15 days to 2 and renamed, so everyone who already received the email stays on the list and, since a step sends once per person, is never sent it again.",
+      "accept": "You approve: the step was reconfigured, not retired and re-scheduled. Gate Watch DOC-ALIGNMENT/B-G3 verifies once all three of its notes are published. Publish keeps the note in the brief, no longer red and without its \"Done differently\" label, with \"Approved by <you>, <date>\".",
+      "effect": "plain",
+      "gates": ["DOC-ALIGNMENT/B-G3"],
+      "history": [{ "date": "2026-12-07", "hash": "f4edaa831d3eba5277b63b06eec01bd71ba0522d226913aab2ef98cba573c1bd", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "sla-corporate-meaning",
+      "group": "corporate-question",
+      "page": "shop-link-attribution",
+      "title": "Does anyone read \"Corporate\" as brand-site traffic?",
+      "context": "In the shop link rules, Corporate means only that nobody is credited, and the sign-up can come from either the brand's own site or curatedfor.you. Marketing should confirm that no report treats the Corporate bar in Shop Link Attribution as traffic from the brand's own site.",
+      "accept": "You confirm no report reads Corporate as brand-site traffic. Publish removes this question from the Shop Link Attribution page.",
+      "effect": "remove",
+      "gates": [],
+      "history": [{ "date": "2026-12-07", "hash": "c7338eccd49008f09c2d524d82cc88d0106e57d88434abd5793a886400b8d64c", "line": "Added to Call-outs." }]
+    }
+  ]
+}

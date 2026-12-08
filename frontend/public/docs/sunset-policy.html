@@ -84,7 +84,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="card"><h3>What it is</h3><p>After 180 days with no engagement, a brand's regular sends to that person stop. They get up to three re-engagement emails. At 365 days the brand's marketing stops and a confirmation is sent.</p></div>
   <div class="card"><h3>Who it applies to</h3><p>Every brand that sends from listmonk, each on its own. Someone who goes quiet on one brand keeps getting the others.</p></div>
   <div class="card"><h3>What it is not</h3><p>Not an unsubscribe and not a block. It is recorded as an inactivity suppression, so the two are always told apart. Nobody is deleted.</p></div>
-  <div class="card"><h3>What needs you</h3><p><span class="pushback">Five items are pending.</span> They are in <a href="#pending">Pending decisions</a> at the end, each with what we do today and the question.</p></div>
+  <div class="card" data-callout-legend><h3>What needs you</h3><p><span class="pushback">Some items are pending.</span> They are in <a href="#pending">Pending decisions</a> at the end, each with what we do today and the question.</p></div>
 </div>
 
 <h2 id="the-policy-at-a-glance">The policy at a glance</h2>
@@ -157,28 +157,28 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </table></div>
 <p class="note">Someone who matches more than one rule is counted once, in this order: Journey ±24h, Series purchase, Unengaged 60d. The three counts add up to the red number in the box.</p>
 
-<h2 id="pending">Pending decisions</h2>
-<p><span class="pushback"><span class="lead">Needs discussion</span>Each item below is in effect today on Robbie's decision, and has not been through Marketing's approval on the Usage page.</span></p>
+<h2 id="pending" data-callout-legend>Pending decisions</h2>
+<p data-callout-legend><span class="pushback"><span class="lead">Needs discussion</span>Each item below is in effect today on Robbie's decision, and has not been through Marketing's approval on the Usage page.</span></p>
 
-<div class="warn"><b><span class="pushback">1. A purchase brings back a held buyer who did not tick the checkout box.</span></b>
+<div class="warn" data-callout="sunset-purchase-returns-unticked" id="callout-sunset-purchase-returns-unticked"><b><span class="pushback">1. A purchase brings back a held buyer who did not tick the checkout box.</span></b>
 <p><b>Today:</b> item 21 (approved) says any purchase returns a held subscriber. In practice, a buyer who ticks the newsletter box at checkout comes back by that tick. So everyone who comes back <i>by purchase alone</i> is a buyer who was offered the box and left it unticked: all 1,189 Younique win-back buyers so far. Their original opt-in was never withdrawn, so we read the purchase as "still interested".</p>
 <p><b>The question:</b> is that the reading Marketing wants? The alternative is to bring back only buyers who tick the box.</p></div>
 
-<div class="warn"><b><span class="pushback">2. European buyers are treated the same as US and Canadian buyers.</span></b>
+<div class="warn" data-callout="sunset-european-buyers" id="callout-sunset-european-buyers"><b><span class="pushback">2. European buyers are treated the same as US and Canadian buyers.</span></b>
 <p><b>The concern:</b> US law (CAN-SPAM) needs no opt-in, only a working unsubscribe that we honor. Canada (CASL) goes further and grants implied consent for two years after a purchase. Europe and the UK are stricter. Their "soft opt-in" lets a company email an existing customer about similar products only if the customer was clearly offered a way to say no when their details were collected and in every email since. An unticked newsletter box at checkout reads closer to "declined" than to "kept". Germany is the strictest.</p>
 <p><b>How many:</b> about 547 of the 1,189 buyers (46%) have a non-English language on record: 249 French, 207 German, 74 Spanish, 17 Italian. Language is a stand-in for country, not proof of it.</p>
 <p><b>Today:</b> we apply the US-inspired policy everywhere, for three reasons. Every one of these people opted in to Younique's newsletter and never opted out. The results so far are clean: no complaints and 1.2% unsubscribes in this group. And we have no legal opinion yet that says otherwise. We are watching instead of guessing: on Dec 29, 2026 we compare complaints and unsubscribes for the European-language buyers against the English ones.</p>
 <p><b>The question:</b> is monitoring enough, or do we want counsel's view before then? If European complaints run higher than US and Canadian ones, or near 0.1% of sends, the proposal will be to bring back European buyers only when they tick the box. This page is not legal advice.</p></div>
 
-<div class="warn"><b><span class="pushback">3. Unengaged 60d is not on the decision record.</span></b>
+<div class="warn" data-callout="sunset-unengaged-60d" id="callout-sunset-unengaged-60d"><b><span class="pushback">3. Unengaged 60d is not on the decision record.</span></b>
 <p><b>Today:</b> the switch exists on every broadcast, off by default, and turns on by default for step 2 of a promo series. Its rule (Gmail and Yahoo/AOL only, 3 or more broadcasts received, 60 days) was set by Robbie from deliverability guidance.</p>
 <p><b>The question:</b> does Marketing approve the rule, the 60-day window and the step 2 default? Until Nov 29 the switch was labelled "60-day engaged".</p></div>
 
-<div class="warn"><b><span class="pushback">4. The Younique win-back people who were never asked.</span></b>
+<div class="warn" data-callout="sunset-winback-never-asked" id="callout-sunset-winback-never-asked"><b><span class="pushback">4. The Younique win-back people who were never asked.</span></b>
 <p><b>Today:</b> about 32,000 non-English win-back people are on hold and have never received an ask (the French, German, Spanish and Italian drafts were not sent). About 43,000 English people received the ask and did not respond. Separately, the addresses our verifier rated "risky" or "unknown" were held back from the import altogether.</p>
 <p><b>The question:</b> do we send the four language asks, to whom and when? And do we ever import the held-back addresses? Their dates are fixed either way: a second ask is due Jan 19, 2027, a last chance Apr 19, and inactivity suppression Apr 24.</p></div>
 
-<div class="warn"><b><span class="pushback">5. The re-engagement automations are not all built.</span></b>
+<div class="warn" data-callout="sunset-automations-not-built" id="callout-sunset-automations-not-built"><b><span class="pushback">5. The re-engagement automations are not all built.</span></b>
 <p><b>Today:</b> the dates run whether or not the email for a step exists. A step with no running automation sends nothing, and the person still moves on.</p>
 <p><b>The commitment (item 22):</b> every brand's four automations are running before its first people reach day 360. The earliest is March 2027. For Younique's win-back group the second ask falls on Jan 19, 2027. The Re-engagement circles on Brands › Usage show what each brand has running.</p></div>
 

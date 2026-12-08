@@ -1885,3 +1885,29 @@ CREATE INDEX IF NOT EXISTS idx_campaign_unsubscribes_created ON campaign_unsubsc
 ALTER TABLE campaign_unsubscribes DROP CONSTRAINT IF EXISTS campaign_unsubscribes_route_check;
 ALTER TABLE campaign_unsubscribes ADD CONSTRAINT campaign_unsubscribes_route_check
     CHECK (route IN ('footer', 'one_click', 'preferences', 'inferred'));
+
+-- Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D2). Mirrored in
+-- internal/migrations/v6.2.53.go (keep the two identical; v6_2_53_db_test.go asserts it verbatim).
+-- Every Accept, Undo, Modify, comment and Publish on the Documentation page's Call-outs tab, keyed
+-- by the call-out (internal/callouts/callouts.json) and the text hash it was made against.
+-- Append-only: a statement trigger refuses UPDATE, DELETE and TRUNCATE. No FK to users.
+DROP TABLE IF EXISTS doc_callout_events CASCADE;
+CREATE TABLE IF NOT EXISTS doc_callout_events (
+    id               BIGSERIAL PRIMARY KEY,
+    callout_key      TEXT NOT NULL,
+    text_hash        CHAR(64) NOT NULL,
+    action           TEXT NOT NULL CHECK (action IN ('accept', 'unaccept', 'modify', 'comment', 'publish')),
+    note             TEXT NULL,
+    user_id          INTEGER NOT NULL,
+    user_name        TEXT NOT NULL,
+    created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_doc_callout_events_key ON doc_callout_events (callout_key);
+CREATE OR REPLACE FUNCTION doc_callout_events_append_only() RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'doc_callout_events is append-only: % refused', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER doc_callout_events_append_only
+    BEFORE UPDATE OR DELETE OR TRUNCATE ON doc_callout_events
+    FOR EACH STATEMENT EXECUTE FUNCTION doc_callout_events_append_only();

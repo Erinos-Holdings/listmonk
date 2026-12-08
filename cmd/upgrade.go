@@ -149,6 +149,8 @@ var migList = []migFunc{
 	{"v6.2.51", migrations.V6_2_51},
 	// Fork migration (erinos): campaign unsubscribes, inferred route -- campaign_unsubscribes' route CHECK admits 'inferred' (pre-record unsubscribes attributed after the fact by integrations scripts/backfill-inferred-unsubs.ts; the Campaign Matrix's Inferred sub-column) (integrations MATRIX-EXPORT-UNSUB-SPEC D18) — see internal/migrations/v6.2.52.go.
 	{"v6.2.52", migrations.V6_2_52},
+	// Fork migration (erinos): documentation call-outs -- doc_callout_events (every Accept, Undo, Modify, comment and Publish on the Documentation page's Call-outs tab; append-only by a statement trigger; the call-outs are internal/callouts/callouts.json) (integrations listmonk/DOC-CALLOUTS-SPEC D2) — see internal/migrations/v6.2.53.go.
+	{"v6.2.53", migrations.V6_2_53},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

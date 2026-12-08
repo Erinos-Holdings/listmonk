@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/knadh/listmonk/internal/callouts"
 	"github.com/knadh/listmonk/internal/core"
 	"github.com/labstack/echo/v4"
 )
@@ -79,7 +80,8 @@ func (a *App) DocsAsk(c echo.Context) error {
 }
 
 // docPages reads every documentation page from the embedded FS AdminDoc serves (/admin/docs/*.html),
-// sorted by file name; slug = the file name without .html. No HTML parsing here (the Lambda owns it).
+// sorted by file name; slug = the file name without .html, each with its published call-outs applied
+// (callouts.Apply -- the only parse here; the Lambda owns the rest).
 func (a *App) docPages() ([]core.DocPage, error) {
 	files, err := a.fs.Glob(path.Join(uriAdmin, "/docs/*.html"))
 	if err != nil {
@@ -100,6 +102,19 @@ func (a *App) docPages() ([]core.DocPage, error) {
 	}
 	if len(out) == 0 {
 		return nil, errors.New("no documentation pages")
+	}
+	// integrations listmonk/DOC-CALLOUTS-SPEC D4: the same applied pages every reader is served (one
+	// event read for all of them; a failed read serves every page unapplied, and logs).
+	if a.calloutStore != nil && len(a.calloutReg.Entries) > 0 {
+		events, err := a.calloutStore.CalloutEvents()
+		if err != nil {
+			a.log.Printf("docs callouts: reading the events for Ask the docs: %v (serving the pages unapplied)", err)
+			return out, nil
+		}
+		pubs := callouts.Publications(events)
+		for i := range out {
+			out[i].HTML = string(a.applyCalloutsWith(out[i].Slug, []byte(out[i].HTML), pubs))
+		}
 	}
 	return out, nil
 }
