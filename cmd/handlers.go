@@ -439,9 +439,11 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 			g.POST("/webhooks/service/:service", a.BounceWebhook)
 		}
 
-		// Landing page.
+		// Fork (integrations DISABLED-USER-SESSIONS-SPEC D6): no landing page. Its lone "Login" link
+		// read as a sign-in step while a valid session passed straight through; / goes to the admin,
+		// which sends anyone without a session to the real login page.
 		g.GET("/", func(c echo.Context) error {
-			return c.Render(http.StatusOK, "home", publicTpl{})
+			return c.Redirect(http.StatusFound, uriAdmin)
 		})
 
 		// Public admin endpoints (login page, OIDC endpoints, password reset).

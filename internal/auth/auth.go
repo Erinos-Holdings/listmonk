@@ -88,11 +88,12 @@ var sessPruneInterval = time.Hour * 12
 // 7d cookie, so a browser kept presenting a cookie the server had already expired and the
 // admin found out at Save, losing the edits. Both lifetimes now share one constant, and the
 // session is sliding (Middleware touches created_at at most hourly and re-issues the cookie)
-// up to an absolute cap counted from login_at.
+// up to an absolute cap counted from login_at. Integrations DISABLED-USER-SESSIONS-SPEC
+// Amendment A (D4): 3 days idle, re-authentication at least every 7 days (TestSessionLengths).
 const (
-	sessTTL         = time.Hour * 24 * 7
+	sessTTL         = time.Hour * 24 * 3
 	sessTouchAfter  = time.Hour
-	sessAbsoluteMax = time.Hour * 24 * 30
+	sessAbsoluteMax = time.Hour * 24 * 7
 )
 
 // New returns an initialize Auth instance.

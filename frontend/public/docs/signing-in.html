@@ -87,7 +87,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="card"><h3>Password</h3><p>At least 16 characters, with an upper case letter, a lower case letter, a number and a special character. You set or replace it through the reset link or your Profile page.</p></div>
   <div class="card"><h3>Two-factor</h3><p>After the password you use a passkey or a 6-digit code from an authenticator app. It is required for every account that can change anything.</p></div>
   <div class="card"><h3>Confirm it's you</h3><p>Before a change to users, roles, settings, or your own password, email or second factor, you confirm again with your passkey or code.</p></div>
-  <div class="card"><h3>Sessions</h3><p>You stay signed in for 7 days without activity, and for no more than 30 days after a sign-in whatever you do.</p></div>
+  <div class="card"><h3>Sessions</h3><p>You stay signed in for 3 days without activity, and for no more than 7 days after a sign-in whatever you do.</p></div>
 </div>
 
 <h2 id="password-rules">What are the password rules?</h2>
@@ -164,8 +164,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p>If you have none left, you cannot fix it yourself, and the password reset link will not help because it only changes the password. Ask a colleague who manages users. They should confirm the request with you by voice or in person first. They open your account on the Users page and click <b>Reset two-factor</b>. That removes every second factor on your account and signs you out everywhere. At your next sign-in, after your password, you set up a new passkey or authenticator app. Nobody can reset their own two-factor this way.</p>
 <h2 id="sessions">How long do I stay signed in?</h2>
 <ul class="plain">
-  <li><b>7 days without activity.</b> Each time you use the app the 7 days start again. Leave it untouched for 7 days and you are signed out.</li>
-  <li><b>30 days at most.</b> However active you are, a session ends 30 days after you signed in, and you sign in again with your password and second factor.</li>
+  <li><b>3 days without activity.</b> Each time you use the app the 3 days start again. Leave it untouched for 3 days and you are signed out.</li>
+  <li><b>7 days at most.</b> However active you are, a session ends 7 days after you signed in, and you sign in again with your password and second factor.</li>
 </ul>
 <p>You are also signed out everywhere when your password is reset, when a user manager changes your password, and when a user manager resets your two-factor. Your other browsers are signed out when you change your password on the Profile page or make any change to your passkeys or authenticator app. To sign out yourself, choose <b>Logout</b> from the account menu.</p>
 <p>When a session ends while the app is open, a <b>Session expired</b> box appears with a "Sign in again" button. If you were editing a campaign, the box tells you that your unsaved edits were kept in that browser. After you sign in you are asked whether to restore them, and you must then click Save Changes to keep them. Kept edits cannot be restored if more than 7 days pass, if a different person signs in on that browser, or if the campaign was started or sent in the meantime. Only the campaign editor keeps edits this way; on any other page, save before you step away.</p>
@@ -174,7 +174,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <ul class="sources">
   <li><span class="pill">Internal</span> The password policy as built Sep 30, 2026: the rule applied wherever a password is set, and the wording shown on the forms.</li>
   <li><span class="pill">Internal</span> The two-factor design: passkeys and authenticator apps, who is required to hold one, the "Confirm it's you" check on profile, user, role and settings changes, and the two-factor reset on the Users page.</li>
-  <li><span class="pill">Internal</span> The session rules (7 days idle, 30 days in total) and the campaign editor's kept edits when a session ends.</li>
+  <li><span class="pill">Internal</span> The session rules (3 days idle, 7 days in total) and the campaign editor's kept edits when a session ends.</li>
   <li><span class="pill">Internal</span> The sign-in, reset and set-up pages and the Profile and Users pages as they appear in the app on Dec 6, 2026.</li>
 </ul>
 </div>

@@ -1,6 +1,6 @@
 package main
 
-// Fork (disabled users) -- integrations DISABLED-USER-SESSIONS-SPEC I1, I3 to I6 against a real
+// Fork (disabled users) -- integrations DISABLED-USER-SESSIONS-SPEC I1, I3 to I6, I8, I9 against a real
 // database, through the real router (twofaHarness, built by initHTTPHandlers), so the session
 // middleware, the pm wrapper and the step-up gate are the production ones. LISTMONK_TEST_PG
 // opt-in, as the other two-factor tests (a plain go test skips). Fixture names are example.test.
@@ -158,5 +158,51 @@ func TestDisableAPIUserRefusesToken(t *testing.T) {
 	rec := tok.do(http.MethodGet, "/api/profile", "", "")
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "invalid API credentials") {
 		t.Fatalf("disabled API user's token: want 403 invalid API credentials, got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// I8 -- Amendment A (D4): a session whose login_at is 7 days + 1 minute old is refused and
+// destroyed although it was used within the last hour; one at 6 days 23 hours passes. No earlier
+// absolute-cap or idle test existed to update.
+func TestAbsoluteCapSevenDays(t *testing.T) {
+	h := newTwofaHarness(t)
+	old := h.user("oldlogin", h.writerRole)
+	recent := h.user("recentlogin", h.writerRole)
+	oldCl := h.sessionClient(old)
+	recentCl := h.sessionClient(recent)
+
+	age := func(cl *twofaClient, loginAge time.Duration) {
+		t.Helper()
+		h.db.MustExec(`UPDATE sessions SET created_at = NOW() - INTERVAL '30 minutes',
+			data = data || jsonb_build_object('login_at', EXTRACT(EPOCH FROM NOW())::BIGINT - $2::BIGINT) WHERE id = $1`,
+			cl.jar["session"], int64(loginAge/time.Second))
+	}
+	age(oldCl, 7*24*time.Hour+time.Minute)
+	age(recentCl, 6*24*time.Hour+23*time.Hour)
+
+	rec := oldCl.do(http.MethodGet, "/api/profile", "", "")
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "invalid session") {
+		t.Fatalf("login 7 days + 1 minute ago: want 403 invalid session, got %d %s", rec.Code, rec.Body.String())
+	}
+	if n := h.sessionsOf(old); n != 0 {
+		t.Fatalf("the over-cap session was not destroyed: %d rows", n)
+	}
+	if rec := recentCl.do(http.MethodGet, "/api/profile", "", ""); rec.Code != http.StatusOK {
+		t.Fatalf("login 6 days 23 hours ago: want 200, got %d %s", rec.Code, rec.Body.String())
+	}
+	if n := h.sessionsOf(recent); n != 1 {
+		t.Fatalf("the in-cap session row: %d rows, want 1", n)
+	}
+}
+
+// I9 -- Amendment A (D6): GET / answers 302 to /admin, with and without a session cookie.
+func TestHomeRedirectsToAdmin(t *testing.T) {
+	h := newTwofaHarness(t)
+	u := h.user("homeuser", h.writerRole)
+	for label, cl := range map[string]*twofaClient{"no cookie": h.client(), "session cookie": h.sessionClient(u)} {
+		rec := cl.do(http.MethodGet, "/", "", "")
+		if rec.Code != http.StatusFound || location(rec) != uriAdmin {
+			t.Errorf("GET / with %s: want 302 %s, got %d Location %q", label, uriAdmin, rec.Code, location(rec))
+		}
 	}
 }
