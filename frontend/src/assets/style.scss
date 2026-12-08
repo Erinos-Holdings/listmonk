@@ -605,9 +605,11 @@ $trigger-label-indent: calc(2rem - 1px);
     height: calc(100% - 4rem);
   }
 
+  // The articles' margins (each docs page: body padding 16px at the sides and 64px below, .wrap
+  // max-width 980px), so the call-outs use the pane's width as an article does.
   .doc-callouts-inner {
-    max-width: 52rem;
-    padding: 1.5rem 30px 3rem;
+    max-width: calc(980px + 32px);
+    padding: 1.5rem 16px 64px;
   }
 
   .doc-callouts-scope {
@@ -670,10 +672,6 @@ $trigger-label-indent: calc(2rem - 1px);
       color: $danger;
       border-left-color: $danger;
     }
-  }
-
-  .doc-callout-gates {
-    color: var(--doc-ink-3);
   }
 
   .doc-callout-state {

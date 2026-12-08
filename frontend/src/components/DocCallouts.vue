@@ -46,9 +46,6 @@ published: data.counts.published,
           <p class="doc-callout-context">{{ e.context }}</p>
           <blockquote :class="['doc-callout-quote', { 'is-red': e.red }]">{{ e.quote }}</blockquote>
           <p class="doc-callout-accept"><b>{{ $t('callouts.acceptMeans') }}</b> {{ e.accept }}</p>
-          <p v-if="e.gates.length" class="doc-callout-gates">
-            {{ $t('callouts.gates', { gates: e.gates.join(', ') }) }}
-          </p>
 
           <p :class="['doc-callout-state', `is-${e.state}`]" :data-cy="`callout-state-${e.key}`">
             <span v-if="e.state === 'accepted'">{{ $t('callouts.acceptedBy', { name: e.state_by }) }}</span>

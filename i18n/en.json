@@ -1003,7 +1003,6 @@
     "callouts.publishedToast": "Published.",
     "callouts.groupCount": "{n} of {total}",
     "callouts.acceptMeans": "What Accept means:",
-    "callouts.gates": "Publishing verifies Gate Watch {gates}.",
     "callouts.stateNeeds": "Needs attention",
     "callouts.stateAccepted": "Accepted",
     "callouts.stateModify": "Awaiting us",
