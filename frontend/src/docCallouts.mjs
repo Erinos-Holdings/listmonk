@@ -1,5 +1,5 @@
-// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D8, D11). The Call-outs tab's
-// pure rules: whether the tab shows, the View filter and its counts, the contents' per-group counts
+// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D8, D11, D12). The Call-outs tab's
+// pure rules: whether the tab shows, the scope line, the View filter (incl. Published) and its counts, the contents' per-group counts
 // and current group, the Publish button, who sees the controls, and the history lines. No Vue, no DOM; tested by
 // docCallouts.test.mjs. The server (cmd/docs_callouts.go) decides every state; this file only reads
 // GET /api/docs/callouts.
@@ -8,8 +8,10 @@ import { formatMountain } from './mountainTime.mjs'; // eslint-disable-line impo
 // The tab's address: /documentation/callouts (a reserved slug -- no docs page may take it).
 export const CALLOUTS_SLUG = 'callouts';
 
-// The View filter, in button order; Needs attention is the default (D8).
-export const VIEWS = Object.freeze(['needs', 'accepted', 'modify', 'all']);
+// The View filter, in button order; Needs attention is the default (D8). D12: Published after All --
+// All is every ACTIVE call-out; Published lists the GET's `published`, read-only for everyone.
+export const VIEWS = Object.freeze(['needs', 'accepted', 'modify', 'all', 'published']);
+export const PUBLISHED_VIEW = 'published';
 export const DEFAULT_VIEW = 'needs';
 // The choice stays in the browser tab (sessionStorage), like the docs page state.
 export const VIEW_PREF = 'docs.calloutsView';
@@ -29,7 +31,8 @@ export function initialView(stored) {
   return VIEWS.includes(stored) ? stored : DEFAULT_VIEW;
 }
 
-// Each view's count, from the GET's counts: All is every call-out not yet published.
+// Each view's count, from the GET's counts: All is every call-out not yet published (active);
+// Published is the published count (D12).
 export function viewCounts(counts) {
   const c = counts || {};
   const n = (k) => Number(c[k]) || 0;
@@ -38,23 +41,42 @@ export function viewCounts(counts) {
     accepted: n('accepted'),
     modify: n('modify'),
     all: n('total') - n('published'),
+    published: n('published'),
   };
 }
 
-// Whether an entry is in a view.
+// D12: the scope line's numbers -- active (total − published) call-outs, then needs attention,
+// accepted and awaiting us; "published" is not on the line.
+export function scopeCounts(counts) {
+  const v = viewCounts(counts);
+  return {
+    total: v.all, needs: v.needs, accepted: v.accepted, modify: v.modify,
+  };
+}
+
+// Whether an ACTIVE entry is in a view (no active entry is in the Published view).
 export function inView(entry, view) {
+  if (view === PUBLISHED_VIEW) {
+    return false;
+  }
   return view === 'all' || entry.state === STATE_OF_VIEW[view];
 }
 
-// The entries of a view, in registry (GET) order.
-export function filterEntries(entries, view) {
+// The entries of a view, in registry (GET) order: the active entries the view admits, or for the
+// Published view the GET's `published` items.
+export function filterEntries(entries, view, published) {
+  if (view === PUBLISHED_VIEW) {
+    return [...(published || [])];
+  }
   return (entries || []).filter((e) => inView(e, view));
 }
 
 // The contents: one row per group in registry order, with the group's needs-attention count and its
-// total (every unpublished entry of the group) and whether the current view shows any of its
-// entries (a group with none still lists, greyed).
-export function groupContents(groups, entries, view) {
+// total (every ACTIVE entry of the group -- D12: the counts stay active-only) and whether the
+// current view shows any of its entries (a group with none still lists, greyed; in the Published
+// view, a group with no published entry).
+export function groupContents(groups, entries, view, published) {
+  const shownEntries = filterEntries(entries, view, published);
   return (groups || []).map((g) => {
     const own = (entries || []).filter((e) => e.group === g.key);
     return {
@@ -63,7 +85,7 @@ export function groupContents(groups, entries, view) {
       anchor: `group-${g.key}`,
       needs: own.filter((e) => e.state === 'needs-attention').length,
       total: own.length,
-      shown: own.some((e) => inView(e, view)),
+      shown: shownEntries.some((e) => e.group === g.key),
     };
   });
 }
@@ -104,6 +126,12 @@ export function publishDisabled(counts) {
 // D8: controls (and the Publish button) only for a decider -- the server's can_decide.
 export function showControls(view) {
   return !!(view && view.can_decide === true);
+}
+
+// D12: an entry's controls (toggle, Undo, comment box) -- a decider's, and never in the Published
+// view (read-only for everyone).
+export function entryControls(data, view) {
+  return showControls(data) && view !== PUBLISHED_VIEW;
 }
 
 // The note a Modify or a comment carries: non-empty after trimming, at most 2,000 characters.

@@ -419,6 +419,24 @@ func TestCalloutsGet(t *testing.T) {
 			} `json:"entries"`
 			Published []struct {
 				Key, Hash, By string
+				At            time.Time
+				Group         string   `json:"group"`
+				Page          string   `json:"page"`
+				PageName      string   `json:"page_name"`
+				Section       string   `json:"section"`
+				Title         string   `json:"title"`
+				Context       string   `json:"context"`
+				Quote         string   `json:"quote"`
+				Red           *bool    `json:"red"`
+				Accept        string   `json:"accept"`
+				Effect        string   `json:"effect"`
+				Gates         []string `json:"gates"`
+				History       []struct {
+					Kind    string `json:"kind"`
+					Action  string `json:"action"`
+					Line    string `json:"line"`
+					Earlier bool   `json:"earlier"`
+				} `json:"history"`
 			} `json:"published"`
 			Counts struct {
 				Total          int `json:"total"`
@@ -480,6 +498,23 @@ func TestCalloutsGet(t *testing.T) {
 	}
 	if byKey(v, "sms-browser-pass") >= 0 || len(v.Data.Published) != 1 || v.Data.Published[0].Key != "sms-browser-pass" || v.Data.Published[0].Hash != hP || v.Data.Published[0].By != "Kaylinn Brophy" {
 		t.Fatalf("published: %+v", v.Data.Published)
+	}
+	// D12: a published item keeps key/hash/at/by and carries the entry view fields and its history
+	// (newest first: the publish, the accept, the registry addition).
+	pub, reg := v.Data.Published[0], a.calloutReg.Entries[0]
+	for _, re := range a.calloutReg.Entries {
+		if re.Key == "sms-browser-pass" {
+			reg = re
+		}
+	}
+	if pub.At.IsZero() || pub.Group != "open-points" || pub.Page != "sms-admin" || pub.PageName == "" || pub.Section == "" ||
+		pub.Title != reg.Title || pub.Context != reg.Context || pub.Accept != reg.Accept || pub.Effect != "remove" ||
+		pub.Quote == "" || pub.Red == nil || !*pub.Red || len(pub.Gates) != 1 || pub.Gates[0] != "SMS-LINKS-ADMIN/G6" {
+		t.Fatalf("published view fields: %+v", pub)
+	}
+	if len(pub.History) != 3 || pub.History[0].Action != "publish" || pub.History[0].Earlier ||
+		pub.History[1].Action != "accept" || pub.History[2].Kind != "registry" || pub.History[2].Line != "Added to Call-outs." {
+		t.Fatalf("published history %+v", pub.History)
 	}
 	if e := v.Data.Entries[byKey(v, "ajc-cta-primary")]; e.State != "accepted" || e.StateBy != "Kaylinn Brophy" {
 		t.Fatalf("accepted entry %+v", e)

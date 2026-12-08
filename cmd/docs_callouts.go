@@ -166,11 +166,26 @@ type calloutEntryView struct {
 	History  []calloutHistoryItem `json:"history"`
 }
 
+// calloutPublishedView is one entry published at its current hash (D5, D12): key, hash, at and by
+// (the Gate Watch check reads key only) plus the entry view fields, built exactly as for entries --
+// the element is still in the embedded source; only the served page is rewritten.
 type calloutPublishedView struct {
-	Key  string    `json:"key"`
-	Hash string    `json:"hash"`
-	At   time.Time `json:"at"`
-	By   string    `json:"by"`
+	Key      string               `json:"key"`
+	Hash     string               `json:"hash"`
+	At       time.Time            `json:"at"`
+	By       string               `json:"by"`
+	Group    string               `json:"group"`
+	Page     string               `json:"page"`
+	PageName string               `json:"page_name"`
+	Section  string               `json:"section"`
+	Title    string               `json:"title"`
+	Context  string               `json:"context"`
+	Quote    string               `json:"quote"`
+	Red      bool                 `json:"red"`
+	Accept   string               `json:"accept"`
+	Effect   string               `json:"effect"`
+	Gates    []string             `json:"gates"`
+	History  []calloutHistoryItem `json:"history"`
 }
 
 type calloutCounts struct {
@@ -250,10 +265,19 @@ func (a *App) buildCalloutsView(u auth.User) (calloutsView, error) {
 			return calloutsView{}, err
 		}
 		v.Counts.Total++
+		gates := e.Gates
+		if gates == nil {
+			gates = []string{}
+		}
 		state, by := callouts.Resolve(e.Key, el.Hash, sorted)
 		if state == callouts.StatePublished {
 			v.Counts.Published++
-			v.Published = append(v.Published, calloutPublishedView{Key: e.Key, Hash: el.Hash, At: by.CreatedAt, By: by.UserName})
+			v.Published = append(v.Published, calloutPublishedView{
+				Key: e.Key, Hash: el.Hash, At: by.CreatedAt, By: by.UserName,
+				Group: e.Group, Page: e.Page, PageName: p.Name, Section: el.Section,
+				Title: e.Title, Context: e.Context, Quote: el.Quote, Red: el.Red, Accept: e.Accept,
+				Effect: e.Effect, Gates: gates, History: calloutHistory(e, el.Hash, sorted),
+			})
 			continue
 		}
 		switch state {
@@ -263,10 +287,6 @@ func (a *App) buildCalloutsView(u auth.User) (calloutsView, error) {
 			v.Counts.Modify++
 		default:
 			v.Counts.NeedsAttention++
-		}
-		gates := e.Gates
-		if gates == nil {
-			gates = []string{}
 		}
 		ev := calloutEntryView{
 			Key: e.Key, Group: e.Group, Page: e.Page, PageName: p.Name, Section: el.Section,

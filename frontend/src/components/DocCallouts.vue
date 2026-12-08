@@ -1,5 +1,5 @@
 <template>
-  <!-- Fork (integrations listmonk/DOC-CALLOUTS-SPEC D8, D11) -- the Documentation page's Call-outs tab:
+  <!-- Fork (integrations listmonk/DOC-CALLOUTS-SPEC D8, D11, D12) -- the Documentation page's Call-outs tab:
        the middle pane of DocPage's three columns, where the article frame sits on the other tabs
        (the groups are DocPage's contents column; the Ask column stays). The scope line, the View
        filter with its counts, Publish approvals (deciders only), then the entries grouped; the root
@@ -8,13 +8,7 @@
   <div class="doc-callouts" :class="{ 'has-end-room': shownGroups.length > 1 }" data-cy="doc-callouts">
     <div class="doc-callouts-inner">
       <p class="doc-callouts-scope" data-cy="callouts-scope">
-        {{ $t('callouts.scope', {
-          total: data.counts.total,
-needs: data.counts.needs_attention,
-accepted: data.counts.accepted,
-          modify: data.counts.modify,
-published: data.counts.published,
-        }) }}
+        {{ $t('callouts.scope', scope) }}
       </p>
 
       <div class="doc-callouts-bar">
@@ -44,15 +38,22 @@ published: data.counts.published,
             <span v-else>{{ whereOf(e) }}</span>
           </p>
           <p class="doc-callout-context">{{ e.context }}</p>
-          <blockquote :class="['doc-callout-quote', { 'is-red': e.red }]">{{ e.quote }}</blockquote>
-          <p class="doc-callout-accept"><b>{{ $t('callouts.acceptMeans') }}</b> {{ e.accept }}</p>
+          <blockquote :class="['doc-callout-quote', { 'is-red': e.red && !isPublishedView }]">{{ e.quote }}</blockquote>
+          <p class="doc-callout-accept">
+            <b>{{ $t(isPublishedView ? 'callouts.acceptMeant' : 'callouts.acceptMeans') }}</b> {{ e.accept }}
+          </p>
 
-          <p :class="['doc-callout-state', `is-${e.state}`]" :data-cy="`callout-state-${e.key}`">
+          <!-- D12: a published entry is read-only for everyone -- who published it and when, no pill,
+               no controls. -->
+          <p v-if="isPublishedView" class="doc-callout-state is-published" :data-cy="`callout-published-${e.key}`">
+            {{ $t('callouts.publishedBy', { name: e.by, date: when(e.at) }) }}
+          </p>
+          <p v-else :class="['doc-callout-state', `is-${e.state}`]" :data-cy="`callout-state-${e.key}`">
             <span v-if="e.state === 'accepted'">{{ $t('callouts.acceptedBy', { name: e.state_by }) }}</span>
             <span v-else>{{ $t(stateLabels[e.state]) }}</span>
           </p>
 
-          <div v-if="canDecide" class="bu-decision-controls doc-callout-controls">
+          <div v-if="controls" class="bu-decision-controls doc-callout-controls">
             <template v-if="e.state === 'accepted'">
               <b-button size="is-small" :disabled="busy" :data-cy="`callout-undo-${e.key}`"
                 @click="act(e, 'unaccept')">
@@ -132,9 +133,10 @@ published: data.counts.published,
 <script>
 import Vue from 'vue';
 import {
-  NOTE_MAX, VIEWS, filterEntries, historyLines, initialView, noteReady, pageName, publishDisabled, publishItems,
-  queued, showControls, viewCounts,
+  NOTE_MAX, PUBLISHED_VIEW, VIEWS, entryControls, filterEntries, historyLines, initialView, noteReady, pageName,
+  publishDisabled, publishItems, queued, scopeCounts, showControls, viewCounts,
 } from '../docCallouts.mjs'; // eslint-disable-line import/extensions
+import { formatMountain } from '../mountainTime.mjs'; // eslint-disable-line import/extensions
 import { docPage } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { sourceRoute } from '../docsAsk.mjs'; // eslint-disable-line import/extensions
 
@@ -151,7 +153,11 @@ export default Vue.extend({
     return {
       views: VIEWS,
       viewLabels: {
-        needs: 'callouts.viewNeeds', accepted: 'callouts.viewAccepted', modify: 'callouts.viewModify', all: 'callouts.viewAll',
+        needs: 'callouts.viewNeeds',
+        accepted: 'callouts.viewAccepted',
+        modify: 'callouts.viewModify',
+        all: 'callouts.viewAll',
+        published: 'callouts.viewPublished',
       },
       stateLabels: {
         'needs-attention': 'callouts.stateNeeds', accepted: 'callouts.stateAccepted', modify: 'callouts.stateModify',
@@ -171,8 +177,21 @@ export default Vue.extend({
       return showControls(this.data);
     },
 
+    // D12: an entry's controls -- a decider's, never in the Published view.
+    controls() {
+      return entryControls(this.data, this.view);
+    },
+
+    isPublishedView() {
+      return this.view === PUBLISHED_VIEW;
+    },
+
     counts() {
       return viewCounts(this.data.counts);
+    },
+
+    scope() {
+      return scopeCounts(this.data.counts);
     },
 
     publishOff() {
@@ -180,7 +199,7 @@ export default Vue.extend({
     },
 
     shown() {
-      return filterEntries(this.data.entries, this.view);
+      return filterEntries(this.data.entries, this.view, this.data.published);
     },
 
     shownGroups() {
@@ -226,6 +245,11 @@ export default Vue.extend({
 
     history(e) {
       return historyLines(e.history);
+    },
+
+    // A publish time, US Mountain.
+    when(at) {
+      return formatMountain(at);
     },
 
     openNote(e, action) {

@@ -1,13 +1,13 @@
 // Fork (integrations listmonk/DOC-CALLOUTS-SPEC I9). Run: node --test src/docCallouts.test.mjs
 // The Call-outs tab's helpers: the tab shows iff something is unpublished; the View filter's counts
 // and membership; the Publish button disabled at 0; the controls only with can_decide; the history
-// newest first; the contents' per-group counts; the reserved slug.
+// newest first; the contents' per-group counts; the reserved slug; D12's Published view and scope line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CALLOUTS_SLUG, DEFAULT_VIEW, VIEWS, currentGroup, filterEntries, groupContents, historyLines, initialView, noteReady, publishDisabled,
-  publishItems, queued, showControls, tabShown, viewCounts,
+  CALLOUTS_SLUG, DEFAULT_VIEW, VIEWS, currentGroup, entryControls, filterEntries, groupContents, historyLines, initialView, noteReady,
+  publishDisabled, publishItems, queued, scopeCounts, showControls, tabShown, viewCounts,
 } from './docCallouts.mjs'; // eslint-disable-line import/extensions
 import { DOC_PAGES, ANALYSIS_PAGES } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
@@ -34,33 +34,73 @@ test('the tab shows iff something is left unpublished', () => {
   assert.equal(tabShown(null), false);
 });
 
+// D12: the GET's published items (no state; key/hash/at/by plus the view fields).
+const published = [
+  {
+    key: 'p1', group: 'g3', hash: 'h-p1', at: '2026-12-08T17:00:00Z', by: 'Kaylinn',
+  },
+  {
+    key: 'p2', group: 'g3', hash: 'h-p2', at: '2026-12-08T17:01:00Z', by: 'Kaylinn',
+  },
+];
+
 test('the View filter: order, default, counts and membership', () => {
-  assert.deepEqual(VIEWS, ['needs', 'accepted', 'modify', 'all']);
+  assert.deepEqual(VIEWS, ['needs', 'accepted', 'modify', 'all', 'published']);
   assert.equal(DEFAULT_VIEW, 'needs');
   assert.equal(initialView('accepted'), 'accepted');
+  assert.equal(initialView('published'), 'published');
   assert.equal(initialView('bogus'), 'needs');
   assert.equal(initialView(null), 'needs');
   assert.deepEqual(viewCounts(counts({
     needs_attention: 20, accepted: 4, modify: 5, published: 0,
   })), {
-    needs: 20, accepted: 4, modify: 5, all: 29,
+    needs: 20, accepted: 4, modify: 5, all: 29, published: 0,
   });
   assert.deepEqual(viewCounts(counts({ needs_attention: 1, published: 28 })), {
-    needs: 1, accepted: 0, modify: 0, all: 1,
+    needs: 1, accepted: 0, modify: 0, all: 1, published: 28,
   });
-  assert.deepEqual(filterEntries(entries, 'needs').map((e) => e.key), ['a', 'd']);
-  assert.deepEqual(filterEntries(entries, 'accepted').map((e) => e.key), ['b']);
-  assert.deepEqual(filterEntries(entries, 'modify').map((e) => e.key), ['c']);
-  assert.deepEqual(filterEntries(entries, 'all').map((e) => e.key), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(filterEntries(entries, 'needs', published).map((e) => e.key), ['a', 'd']);
+  assert.deepEqual(filterEntries(entries, 'accepted', published).map((e) => e.key), ['b']);
+  assert.deepEqual(filterEntries(entries, 'modify', published).map((e) => e.key), ['c']);
+  // D12: All is every ACTIVE call-out -- never a published one.
+  assert.deepEqual(filterEntries(entries, 'all', published).map((e) => e.key), ['a', 'b', 'c', 'd']);
+});
+
+test('D12: the Published view lists the published items, in GET order, counted by counts.published', () => {
+  const c = counts({
+    needs_attention: 25, accepted: 1, modify: 1, published: 2,
+  });
+  const listed = filterEntries(entries, 'published', published);
+  assert.deepEqual(listed.map((e) => e.key), ['p1', 'p2']);
+  assert.equal(viewCounts(c).published, listed.length);
+  assert.deepEqual(filterEntries(entries, 'published', null), []);
+});
+
+test('D12: the scope line counts active call-outs and drops published', () => {
+  assert.deepEqual(scopeCounts(counts({
+    needs_attention: 20, accepted: 2, modify: 5, published: 2,
+  })), {
+    total: 27, needs: 20, accepted: 2, modify: 5,
+  });
+  const en = JSON.parse(read('../../i18n/en.json'));
+  assert.doesNotMatch(en['callouts.scope'], /published\}|\{published/);
+  assert.match(en['callouts.scope'], /^\{total\} call-outs · \{needs\} need attention/);
 });
 
 test('the contents: every group listed in registry order, needing attention of in group, greyed when empty in the view', () => {
   const groups = [{ key: 'g1', title: 'One' }, { key: 'g2', title: 'Two' }, { key: 'g3', title: 'Three' }];
-  const rows = groupContents(groups, entries, 'accepted');
+  const rows = groupContents(groups, entries, 'accepted', published);
   assert.deepEqual(rows.map((r) => [r.key, r.needs, r.total, r.shown, r.anchor]), [
     ['g1', 1, 2, true, 'group-g1'],
     ['g2', 1, 2, false, 'group-g2'],
     ['g3', 0, 0, false, 'group-g3'],
+  ]);
+  // D12: in the Published view counts stay active-only; a group with no published entry is grey.
+  const pub = groupContents(groups, entries, 'published', published);
+  assert.deepEqual(pub.map((r) => [r.key, r.needs, r.total, r.shown]), [
+    ['g1', 1, 2, false],
+    ['g2', 1, 2, false],
+    ['g3', 0, 0, true],
   ]);
 });
 
@@ -97,6 +137,18 @@ test('controls only with can_decide', () => {
   assert.equal(showControls({ can_decide: false }), false);
   assert.equal(showControls({}), false);
   assert.equal(showControls(null), false);
+});
+
+test('D12: no entry controls in the Published view, for anyone', () => {
+  assert.equal(entryControls({ can_decide: true }, 'needs'), true);
+  assert.equal(entryControls({ can_decide: true }, 'all'), true);
+  assert.equal(entryControls({ can_decide: true }, 'published'), false);
+  assert.equal(entryControls({ can_decide: false }, 'published'), false);
+  assert.equal(entryControls({ can_decide: false }, 'needs'), false);
+  // The component gates its controls on entryControls, never on can_decide alone.
+  const comp = read('./components/DocCallouts.vue');
+  assert.match(comp, /<div v-if="controls" class="bu-decision-controls/);
+  assert.match(comp, /entryControls\(this\.data, this\.view\)/);
 });
 
 test('a note is required and at most 2,000 characters', () => {

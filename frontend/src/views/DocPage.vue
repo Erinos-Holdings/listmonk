@@ -255,7 +255,10 @@ export default Vue.extend({
 
     // D11: the contents column's groups (D8's per-group counts and greying, unchanged).
     calloutsContents() {
-      return this.callouts ? groupContents(this.callouts.groups, this.callouts.entries, this.calloutsView) : [];
+      // D12: counts stay active-only; in the Published view a group with no published entry is grey.
+      return this.callouts
+        ? groupContents(this.callouts.groups, this.callouts.entries, this.calloutsView, this.callouts.published)
+        : [];
     },
 
     tabs() {
