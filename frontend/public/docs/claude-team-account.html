@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Moving to the Company Claude Account: why we are moving from personal Claude accounts to the company Team account, the two ways to move (the built-in move for a personal account on the same work email, the manual move for a personal account on Gmail or any other address), what moves and what does not (chats, projects, memory, instructions, skills, connectors, artifacts), connecting Claude to listmonk and Microsoft 365, who can see work in the Team account, and managing usage (limits, checking usage, choosing a model). Linked from the Documentation page's Guides tab, served to a logged-in user by /admin/docs/:page. Refresh by editing this file and releasing the fork; Anthropic's menus and limits change, so re-check the Sources before each refresh. -->
+<title>Moving to the Company Claude Account</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Claude · Team account · Migration · Usage</div>
+  <h1>Moving to the Company Claude Account</h1>
+  <div class="meta">Robbie Jackson · 2026-12-08 · Anthropic's rules and menus as published Dec 8, 2026.</div>
+</header>
+<p class="lede">The company is moving everyone from personal Claude accounts to one company Claude Team account, signed in to through JumpCloud. This page explains why, walks you through moving your chats, projects, memory, skills and connections, shows how to connect Claude to listmonk, and ends with how to make your usage last the week.</p>
+<p class="meta">Questions about your invitation, your sign-in or what is switched on in the company account go to IT at <a href="mailto:ithelp@curatedby.you">ithelp@curatedby.you</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>More usage</h3><p>Your company seat includes 25% more usage in each five-hour session than the personal plan you move from: Pro to a standard seat, Max to a premium seat.</p></div>
+  <div class="card"><h3>Company connections</h3><p>Claude on the company account can connect to company systems such as listmonk and Microsoft 365, under controls IT manages.</p></div>
+  <div class="card"><h3>Protection for company data</h3><p>Anthropic does not train its models on Team content by default, sign-in goes through JumpCloud, and IT decides which connections are allowed.</p></div>
+  <div class="card"><h3>Two ways to move</h3><p>A personal account on your work email moves with Anthropic's built-in tool. A personal account on Gmail moves by hand, following the steps on this page.</p></div>
+</div>
+
+<h2 id="why-move">Why are we moving to the company Claude account?</h2>
+<ul class="plain">
+  <li><b>More usage for the same work.</b> Your company seat includes 25% more usage in each five-hour session than the personal plan it replaces (see "Which seat will I have?" on this page). A weekly limit also applies (see "How do usage limits work?" on this page).</li>
+  <li><b>Connections to company systems.</b> On the company account Claude can read listmonk's matrices, brand health, campaign analytics and this documentation through the listmonk connector, and can work with Outlook, SharePoint, OneDrive and Teams through the Microsoft 365 connector once IT has turned it on. For developers, Claude Code on the company account works with the AWS command line.</li>
+  <li><b>Your work is not used to train Claude.</b> Anthropic's commitment for its business plans, which include Team, is that it does not use your inputs or outputs to train its models by default. A personal account does not carry the same business terms.</li>
+  <li><b>One company sign-in.</b> You sign in through JumpCloud, the same way as other company systems. When someone joins or leaves, IT adds or removes their access in one place.</li>
+  <li><b>IT controls what Claude can connect to.</b> The owners of the company account decide which connectors are available and can limit what each connector is allowed to do. Nobody can override that from their own settings.</li>
+  <li><b>Independent security audits.</b> Anthropic publishes SOC 2 Type II and ISO 27001 certifications at its trust center.</li>
+</ul>
+<p>Together these are what make it acceptable to use the Claude desktop app with company data and to connect it to systems such as Microsoft 365. Do that on the company account only, never on a personal one.</p>
+<div class="warn"><b>What the company account does not do.</b><p>It does not make every use safe. Claude can still search the web and send what you ask to the services you connect, and a connector that can write can change things. Connect only what IT has approved, read what Claude is about to send or change before you allow it, and keep customer lists and other personal data out of chats unless the task needs them.</p></div>
+
+<h2 id="which-seat">Which seat will I have?</h2>
+<p>The company account has two kinds of seat, standard and premium. The seat you get matches the personal plan you use today, so that nobody loses usage by moving.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Your personal plan today</th><th>Your company seat</th><th>Usage in each five-hour session</th><th>Fable models</th></tr></thead>
+  <tbody>
+    <tr><td>Pro</td><td>Standard</td><td>1.25 times the Pro plan's: 25% more than you have today.</td><td>Not part of your included usage, the same as on Pro. They run only on usage credits.</td></tr>
+    <tr><td>Max ($100 a month)</td><td>Premium</td><td>6.25 times the Pro plan's. Max includes 5 times, so this is 25% more than you have today.</td><td>Included, the same as on Max. You can spend up to half of your weekly limit on them at no extra cost.</td></tr>
+    <tr><td>Ultra</td><td>Premium, the largest company seat</td><td>6.25 times the Pro plan's. This may be less than Ultra gives you today, so ask IT to compare before you cancel Ultra.</td><td>Included, the same as on Ultra.</td></tr>
+  </tbody>
+</table></div>
+<p>Anthropic publishes these figures for the five-hour session. It does not publish how a seat's weekly limit compares with a personal plan's.</p>
+<p>Claude does not show you which kind of seat you have. IT will tell you, and you can ask IT at any time. If you are on Max today and were given a standard seat, tell IT before you cancel your Max subscription: a standard seat has a quarter of Max's usage in each session and does not include the Fable models.</p>
+
+<h2 id="which-path">Which way do I move?</h2>
+<p>It depends on the email address of the personal Claude account you use today. Anthropic cannot move chats from one email address to another, and the email address of a Claude account cannot be changed.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Your personal Claude account is on</th><th>How you move</th><th>What comes with you</th></tr></thead>
+  <tbody>
+    <tr><td>The same work email address that IT invites to the company account</td><td>Anthropic's built-in move. See "How do I move a personal account that is on my work email?" on this page.</td><td>Chats, projects, memory and instructions move for you. Skills and connections you redo by hand.</td></tr>
+    <tr><td>A Gmail address, or any address other than the one IT invites</td><td>The manual move. See "How do I move a personal account that is on Gmail?" on this page.</td><td>Nothing moves by itself. You carry over what matters and keep a downloaded archive of the rest.</td></tr>
+  </tbody>
+</table></div>
+<p>If you are not sure which address IT will invite, ask IT before you start.</p>
+
+<h2 id="before-you-start">What should I do before I move?</h2>
+<p>Do these in your personal account first, whichever way you move. Use the Claude website or the desktop app; several of these steps are not available in the phone app.</p>
+<ol class="flow">
+  <li><b>Download your skills.</b><span>Skills never move. Go to <b>Customize &gt; Skills</b>, click a skill you made, click the <b>...</b> button next to its toggle and choose <b>Download</b>. Repeat for each skill and keep the ZIP files.</span></li>
+  <li><b>Export your data.</b><span>Go to <b>Settings &gt; Privacy</b> and click <b>Export data</b>. Anthropic emails a download link to your account's address. The link expires 24 hours after it is created and may work only once, so download the ZIP file right away, while signed in to that account. The export holds your conversations and account data. It does not hold the original files you uploaded, and it lists artifacts as links.</span></li>
+  <li><b>List your connections.</b><span>Open <b>Customize &gt; Connectors</b> and note every app you connected. None of them move; you will connect each one again in the company account.</span></li>
+  <li><b>Save anything you shared by link.</b><span>Public share links to chats stop working permanently when an account is moved or deleted. If someone relies on one, save the content somewhere else first.</span></li>
+  <li><b>Check how you pay.</b><span>If you subscribed through the iPhone app, the subscription is with Apple and you must cancel it yourself in your Apple ID settings, or Apple keeps charging you.</span></li>
+  <li><b>Take out anything personal.</b><span>The company account belongs to the company (see "Who can see my work in the company account?" on this page). Delete or keep aside any chat or memory that is private to you before you move it.</span></li>
+</ol>
+
+<h2 id="same-email">How do I move a personal account that is on my work email?</h2>
+<p>When your personal account and your invitation use the same email address, Anthropic's built-in move brings most of your work into the company account.</p>
+<ol class="flow">
+  <li><b>Finish "What should I do before I move?" first.</b><span>The export link stops working once the personal account closes, and skills cannot be recovered afterwards.</span></li>
+  <li><b>Accept the invitation.</b><span>Open the invitation email on a computer and sign in through JumpCloud. You now have two accounts on one email address and can switch between them by clicking your initials or name in the lower left corner.</span></li>
+  <li><b>Choose "Use your organization only".</b><span>Claude asks when you accept the invitation, and shows a reminder banner for about seven days. Later, start from the company account on the website or desktop app at <b>Settings &gt; Account &gt; Close your personal account</b>. Despite the name, that is where the move starts, and nothing closes until you confirm.</span></li>
+  <li><b>Choose "Bring what you can".</b><span>The other choice, "Start fresh", moves nothing.</span></li>
+  <li><b>Confirm, then wait a few minutes.</b><span>When the move finishes you are signed out on all your devices. Sign in again with the same email address. The last screen tells you if any chats were too large to move.</span></li>
+  <li><b>Redo what does not move.</b><span>Upload your skills and reconnect your apps (see "How do I move my skills?" and "How do I reconnect my apps?" on this page).</span></li>
+</ol>
+<div class="callout"><p><b>The move cannot be reversed.</b> When it finishes, your personal account closes. You cannot open it or export from it again.</p>
+<p><b>Your subscription is handled for you.</b> A Pro or Max subscription bought directly from Anthropic is canceled as part of the move, with a refund for the unused time issued about 24 hours later. A Google Play subscription is canceled for you and refunded in one to two weeks. An Apple subscription is not canceled; cancel it yourself.</p></div>
+<p>You may also choose "Keep both accounts". Nothing changes then, but your personal account keeps its own subscription and your earlier work stays outside the company account, so this is not the company's choice for work use.</p>
+
+<h2 id="gmail">How do I move a personal account that is on Gmail?</h2>
+<p>If your personal Claude account is on a Gmail address, or any address other than the one IT invites, there is no built-in move. You will have two separate accounts for a while: carry over what you still need, keep the export as your archive, then close down the old subscription. Keep the old account open until the last step.</p>
+<ol class="flow">
+  <li><b>Finish "What should I do before I move?" first.</b><span>Your export ZIP is the complete record of your old chats. It cannot be imported into the company account; it is an archive you keep and can search on your computer.</span></li>
+  <li><b>Accept the invitation.</b><span>IT invites your work address. Open the invitation on a computer and sign in through JumpCloud. Use a second browser window, or sign out and in, to go between the old account and the company account while you move.</span></li>
+  <li><b>Copy your instructions.</b><span>In the old account open <b>Settings &gt; Your Claude</b> (Account in the older layout) and copy the text under <b>Instructions</b>. Paste it in the same place in the company account.</span></li>
+  <li><b>Move your memory.</b><span>In the old account, ask Claude: "Write out your memories of me verbatim, exactly as they appear in your memory." Copy the answer. In the company account go to <b>Settings &gt; Your Claude</b> (Memory in the older layout), click <b>Start import</b>, paste the text and click <b>Add to memory</b>. Anthropic built this import for memory brought from another AI assistant and calls it experimental; it is designed around work topics and may not keep personal details unrelated to work. Afterwards ask Claude "What do you remember about me?". To add anything missing, click <b>Manage</b> next to <b>Your memory</b> on the same page and type it in, or tell Claude in a chat.</span></li>
+  <li><b>Rebuild your projects.</b><span>For each project you still use, create a project with the same name in the company account, copy the project instructions across, and upload the same files again from your computer. The export does not contain your uploaded files, so download any file you no longer have from the old project first.</span></li>
+  <li><b>Carry over the chats you are still working in.</b><span>Chats cannot be moved. In each old chat you want to continue, ask: "Summarize this conversation so I can continue it in a new chat: the goal, what we decided, where we are now, and what is still open." Paste the summary as the first message of a new chat in the company account. Everything else stays readable in your export.</span></li>
+  <li><b>Save your artifacts.</b><span>Open each document, page or chart you made that you still need and copy or download its content, then add it to the right project in the company account.</span></li>
+  <li><b>Upload your skills and reconnect your apps.</b><span>See "How do I move my skills?" and "How do I reconnect my apps?" on this page.</span></li>
+  <li><b>Work in the company account for a few days.</b><span>Go back to the old account only to fetch something you missed.</span></li>
+  <li><b>Cancel the old subscription.</b><span>In the old account go to <b>Settings &gt; Billing</b> and click <b>Cancel</b>, at least 24 hours before the next billing date. The plan keeps working until the end of the period you paid for. Anthropic does not refund the unused part of a period on an ordinary cancellation. If you pay through Apple or Google Play, cancel in that store.</span></li>
+</ol>
+<p>After the subscription ends, the old account drops to the free plan and its chats stay readable. Do not delete it until you are sure nothing is missing. To delete it then, go to <b>Settings &gt; Account</b> and click <b>Delete account</b>. Deleting is permanent: the conversations, projects and saved data cannot be recovered.</p>
+
+<h2 id="what-moves">What moves and what does not?</h2>
+<p>The middle column is Anthropic's built-in move, for a personal account on the same work email. On the manual move from Gmail nothing moves by itself; the last column says how to carry each thing over.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Item</th><th>Built-in move</th><th>By hand</th></tr></thead>
+  <tbody>
+    <tr><td>Chats</td><td>Move, except chats too large to move.</td><td>Cannot be imported. Keep the export; restart ongoing chats from a summary.</td></tr>
+    <tr><td>Projects, their instructions and files</td><td>Move. Projects on the new version of projects (beta) do not.</td><td>Create the project again, paste the instructions, upload the files.</td></tr>
+    <tr><td>Memory</td><td>Moves, unless memory is turned off in the company account.</td><td>Ask Claude to write its memories out, then use Start import.</td></tr>
+    <tr><td>Your instructions for Claude</td><td>Move.</td><td>Copy and paste in Settings &gt; Your Claude.</td></tr>
+    <tr><td>Artifacts</td><td>Most move as private copies under new links. Artifacts that store data do not, and published links stop working.</td><td>Copy or download the content.</td></tr>
+    <tr><td>Skills you made</td><td>Do not move.</td><td>Download each one, then upload it.</td></tr>
+    <tr><td>Connected apps</td><td>Turned off.</td><td>Connect each one again.</td></tr>
+    <tr><td>Custom connectors</td><td>Do not move.</td><td>IT adds them to the company account, then you connect.</td></tr>
+    <tr><td>Public share links to chats</td><td>Stop working permanently.</td><td>Save the content elsewhere and share it again.</td></tr>
+    <tr><td>Custom writing styles</td><td>Anthropic's instructions do not say.</td><td>Copy the style's wording and set it up again.</td></tr>
+    <tr><td>Claude Code</td><td>Memory and personal settings move. Cloud sessions and scheduled tasks do not.</td><td>Files on your own computer stay where they are; sign in again with the company account.</td></tr>
+    <tr><td>Paid subscription</td><td>Canceled and refunded for unused time, except Apple.</td><td>Cancel it yourself. No refund for unused time.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="skills">How do I move my skills?</h2>
+<p>There is no automatic path for skills on either way of moving. Skills that came with Claude are already in the company account; only the ones you made or uploaded need moving.</p>
+<ol class="flow">
+  <li><b>Download each skill from the old account.</b><span>Go to <b>Customize &gt; Skills</b>, click the skill, click the <b>...</b> button next to its toggle and choose <b>Download</b>. You get a ZIP file. Do this before a built-in move, because the old account closes when it finishes.</span></li>
+  <li><b>Upload it in the company account.</b><span>Go to <b>Customize &gt; Skills</b>, click the <b>+</b> button, then <b>Create skill</b>, then <b>Upload a skill</b>, and choose the ZIP file.</span></li>
+  <li><b>Test it.</b><span>Start a new chat and ask for something the skill handles. Check that Claude uses it and that anything it depends on, such as a connected app, is connected in the company account.</span></li>
+</ol>
+<p>If a skill would help your whole team, send the ZIP file to IT. An owner can add it under Organization settings so that everyone in the company account gets it, and each person can still switch it off for themselves.</p>
+
+<h2 id="connectors">How do I reconnect my apps?</h2>
+<p>Connections belong to an account, so each one is made again in the company account, where IT decides which are available.</p>
+<ul class="plain">
+  <li><b>An app already in the list.</b> Go to <b>Customize &gt; Connectors</b>, find the app and click <b>Connect</b>, then sign in to that app with your work account.</li>
+  <li><b>An app that is not in the list.</b> Open it in the Connectors Directory and click <b>Request</b>. The request goes to the owners of the company account.</li>
+  <li><b>Microsoft 365.</b> It needs IT to switch it on for the company and to approve it once on the Microsoft side. After that you connect it like any other app. It reads by default; Claude can send, create or update things only where write tools are enabled, and asks you first.</li>
+  <li><b>In a chat.</b> Switch a connector on for a conversation with the <b>+</b> button at the lower left of the message box, then <b>Connectors</b>. Switch off the ones you are not using; connected tools use up your usage faster.</li>
+</ul>
+
+<h2 id="listmonk-connector">How do I connect my Claude account to listmonk?</h2>
+<p>The listmonk connector lets Claude read what the listmonk pages show you: this documentation, the Campaign Matrix and Brand Matrix, Brand Usage, brand health, campaign rates and analytics, conversions and shop-link attribution. It is read-only and returns totals only, never subscriber or order records. Claude sees what your own listmonk account is allowed to see.</p>
+<p>Before you start you need three things:</p>
+<ul class="plain">
+  <li><b>Approval.</b> The connector serves only listmonk users who have been approved for it. Ask Robbie Jackson to add your listmonk username.</li>
+  <li><b>An authenticator app on your listmonk account.</b> The connector signs in with a 6-digit code and cannot use a passkey. If you only have a passkey, add an authenticator app first (see <a href="/admin/docs/signing-in" target="_blank" rel="noopener">Signing In and Account Security</a>).</li>
+  <li><b>The connector in the company account.</b> On a Team account only an owner can add a custom connector, so IT adds the listmonk connector once for everyone.</li>
+</ul>
+<ol class="flow">
+  <li><b>Open Customize &gt; Connectors in Claude.</b><span>Find the listmonk connector. It usually carries a "Custom" label.</span></li>
+  <li><b>Click Connect.</b><span>A listmonk sign-in page opens.</span></li>
+  <li><b>Sign in.</b><span>Enter your listmonk username, your password and the 6-digit code from your authenticator app.</span></li>
+  <li><b>Switch it on in a chat.</b><span>Click the <b>+</b> button at the lower left of the message box, then <b>Connectors</b>, and switch listmonk on. Then ask, for example, "Show me last week's campaigns for my brand with their open and click rates."</span></li>
+</ol>
+<p>If you do not use the connector for 7 days, Claude asks you to sign in again. Follow a listmonk sign-in link only when you have just clicked Connect in your own Claude. Never open one that someone sends you: that is how another person's Claude account would be attached to your listmonk data.</p>
+<p class="note">For IT, adding the connector to the company account: Organization settings &gt; Connectors &gt; Add &gt; Custom &gt; Web, with the address <code>https://wqtsqvz366lwzhausxplhosnva0zovsf.lambda-url.us-west-2.on.aws/mcp</code>. Keep the sign-in method Claude detects, OAuth with "Automatic registration (DCR)". The sign-in settings cannot be changed after the connector is added; to change them, remove the connector and add it again.</p>
+
+<h2 id="who-can-see">Who can see my work in the company account?</h2>
+<p>Treat the company account like your work email. It is managed by the company, and its Primary Owner can export the account's data, which can include your conversations, the files you uploaded and how much you use Claude. Work brought over by the built-in move is included. Incognito chats are included in those exports too.</p>
+<ul class="plain">
+  <li>Keep personal matters in a personal account, on your own devices and your own time.</li>
+  <li>Anthropic does not train on Team content by default, with one exception: a chat you rate with the thumbs up or thumbs down button, or report as a bug, may be used. Do not rate a chat that contains confidential material.</li>
+  <li>When you leave the company, your access ends with your JumpCloud account, and the work stays with the company.</li>
+</ul>
+
+<h2 id="usage-limits">How do usage limits work?</h2>
+<p>Everything Claude reads and writes for you is counted in tokens, and your seat includes a set amount of that usage. Two limits apply at the same time:</p>
+<ul class="plain">
+  <li><b>The five-hour session.</b> A session starts when you send your first message, and the limit resets in full five hours later.</li>
+  <li><b>The weekly limit.</b> It covers all models and resets at a fixed day and time each week that is assigned to your account. It does not depend on when you start working.</li>
+</ul>
+<p>Usage on the Claude website, the desktop app, the phone app and Claude Code all counts toward the same limits. Limits are per person: they cannot be shared with or transferred to a colleague.</p>
+<div class="warn"><b>When your weekly usage is gone, you wait.</b><p>Once you reach the weekly limit, Claude stops answering on your account until the weekly reset. There is nothing you can do in your own settings to get more. The owners of the company account can turn on extra usage, called usage credits, which is billed to the company on top of the seats; ask IT whether that is available before you count on it.</p></div>
+
+<h2 id="check-usage">How do I check how much usage I have left?</h2>
+<ul class="plain">
+  <li><b>Claude website, desktop app and phone app.</b> Go to <b>Settings &gt; Usage</b>. One bar shows how much of the current five-hour session you have used and the time left in it. The weekly bars show how much of the week you have used and when the weekly limit resets.</li>
+  <li><b>Claude Code.</b> Type <code>/usage</code>. It shows your plan limits and what is counting against them. Its breakdown is worked out from that computer only, so it leaves out what you used on the website or another device; Settings &gt; Usage is the full picture.</li>
+</ul>
+<p>Look at Settings &gt; Usage on Monday and again midweek. If you are past half of the week's usage before the middle of your week, change how you work for the rest of it, using the next two sections.</p>
+
+<h2 id="choose-model">Which model should I choose?</h2>
+<p>The model picker is at the message box. A more capable model uses your usage faster, so start with the smallest model that does the job well and move up only when the answer is not good enough. Which models appear is set by the owners of the company account.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Model</th><th>Use it for</th><th>Cost to your usage</th></tr></thead>
+  <tbody>
+    <tr><td>Haiku 5.5</td><td>Quick, simple tasks: fixing grammar, reformatting a list, a short summary, a quick question.</td><td>Lowest</td></tr>
+    <tr><td>Sonnet 5.5</td><td>Everyday work, and the one to start with: drafting and editing emails, subject lines, campaign copy, summarizing documents, reading a report.</td><td>Moderate</td></tr>
+    <tr><td>Opus 5.5</td><td>Hard problems: analysis across several sources, long or complicated documents, planning with many steps, work where Sonnet's answer fell short.</td><td>High</td></tr>
+    <tr><td>Fable 5.2</td><td>The most capable model, for the few tasks nothing else handles.</td><td>Highest. On a premium seat the Fable models are included, up to half of your weekly limit; after that you switch to another model. On a standard seat they are not part of your included usage and run only on usage credits.</td></tr>
+  </tbody>
+</table></div>
+<p>Anthropic does not publish exactly how much faster one model uses your limit than another. The order in the table is Anthropic's; which model to start with is our recommendation.</p>
+<p><b>The effort level matters as much as the model.</b> Next to the model picker you can set how hard Claude thinks. Higher effort gives more thorough answers and reaches your limit faster. Low and Medium are right for routine tasks; keep High for the hard ones.</p>
+
+<h2 id="save-usage">How do I make my usage last the week?</h2>
+<ul class="plain">
+  <li><b>Start a new chat for a new topic.</b> Claude rereads the whole conversation with every message, so a long chat costs more each time you send. When a chat gets long, ask for a summary and continue in a new one.</li>
+  <li><b>Ask related questions in one message.</b> Three questions sent together cost less than three separate messages.</li>
+  <li><b>Put material you reuse in a project.</b> Brand guides, voice notes and reference documents kept in a project count less against your limit when they are reused than the same file attached to chat after chat.</li>
+  <li><b>Attach only what the task needs.</b> A long file is read in full. Send the relevant pages or the relevant sheet.</li>
+  <li><b>Switch off tools you are not using.</b> Web search, Research and connectors use a lot of usage. Turn them on for the chat that needs them.</li>
+  <li><b>Keep Research for real research.</b> A Research run reads many sources and is one of the most expensive things you can ask for.</li>
+  <li><b>Be specific the first time.</b> Say who the audience is, the length you want and the format. A clear request avoids paying for three rounds of corrections.</li>
+  <li><b>In Claude Code, type <code>/clear</code></b> when you switch to unrelated work.</li>
+</ul>
+
+<h2 id="problems">What if something goes wrong?</h2>
+<ul class="plain">
+  <li><b>No invitation arrived.</b> Check the inbox of your work address, including junk mail, then ask IT.</li>
+  <li><b>I cannot sign in.</b> Sign in with your work address through JumpCloud, not with Google and not with your old address. If that fails, ask IT.</li>
+  <li><b>I see my old chats, not the company account.</b> You are in your personal account. Click your initials or name in the lower left corner and switch.</li>
+  <li><b>The export email did not arrive, or the link expired.</b> Request the export again from Settings &gt; Privacy. Each link lasts 24 hours.</li>
+  <li><b>I cannot upload a skill, or a skill does not run.</b> Two settings that the owners control decide this. If the option to create or upload a skill is missing, skills made by members are turned off for the company account. If a skill uploads but does not run, code execution is turned off. Ask IT in either case.</li>
+  <li><b>Memory or a connector is missing in the company account.</b> The owners decide which features are on. Ask IT.</li>
+</ul>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Anthropic</span> <a href="https://support.claude.com/en/articles/9267400" target="_blank" rel="noopener">Move your personal Claude account to a Team or Enterprise organization</a>: the built-in move, what moves and what does not, subscriptions and refunds.</li>
+  <li><span class="pill">Anthropic</span> <a href="https://support.claude.com/en/articles/9450526" target="_blank" rel="noopener">Export your data</a>, <a href="https://support.claude.com/en/articles/12123587" target="_blank" rel="noopener">Import memory</a>, <a href="https://support.claude.com/en/articles/12512180" target="_blank" rel="noopener">Skills</a> and <a href="https://support.claude.com/en/articles/11175166" target="_blank" rel="noopener">Custom connectors</a>.</li>
+  <li><span class="pill">Anthropic</span> <a href="https://support.claude.com/en/articles/8325617" target="_blank" rel="noopener">Cancel a subscription</a>, <a href="https://support.claude.com/en/articles/12386328" target="_blank" rel="noopener">Refunds</a> and <a href="https://support.claude.com/en/articles/9028421" target="_blank" rel="noopener">Delete your account</a>.</li>
+  <li><span class="pill">Anthropic</span> <a href="https://support.claude.com/en/articles/9266767" target="_blank" rel="noopener">The Team plan</a> (standard and premium seats: 1.25 and 6.25 times Pro), <a href="https://support.claude.com/en/articles/11049741" target="_blank" rel="noopener">The Max plan</a> (5 times Pro), <a href="https://support.claude.com/en/articles/15424964" target="_blank" rel="noopener">Fable models on each plan</a>, <a href="https://support.claude.com/en/articles/11647753" target="_blank" rel="noopener">Usage limits</a>, <a href="https://support.claude.com/en/articles/9797557" target="_blank" rel="noopener">Usage limit best practices</a> and <a href="https://support.claude.com/en/articles/8664678" target="_blank" rel="noopener">Models and effort</a>.</li>
+  <li><span class="pill">Anthropic</span> <a href="https://privacy.claude.com/en/articles/7996868" target="_blank" rel="noopener">Training on business-plan data</a>, <a href="https://support.claude.com/en/articles/9265372" target="_blank" rel="noopener">What the Primary Owner can access</a>, <a href="https://support.claude.com/en/articles/12542951" target="_blank" rel="noopener">The Microsoft 365 connector</a> and the <a href="https://trust.anthropic.com" target="_blank" rel="noopener">trust center</a>.</li>
+  <li><span class="pill">Internal</span> The listmonk connector as built: read-only, totals only, sign-in with a listmonk username, password and authenticator code, approved usernames only.</li>
+  <li><span class="pill">Internal</span> The company Claude Team account as IT is setting it up in December 2026: sign-in through JumpCloud, owned by IT.</li>
+</ul>
+</div>
+</body>
+</html>

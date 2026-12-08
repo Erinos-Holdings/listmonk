@@ -23,7 +23,7 @@ test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the
   assert.deepEqual(labels, [
     'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
     'Building an Email', 'Deliverability and Brand Health', 'How Automations Run', 'Journey Evidence Brief',
-    'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
+    'Matrices', 'Moving to the Company Claude Account', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
     'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
     "Why Didn't They Get It?",
   ]);

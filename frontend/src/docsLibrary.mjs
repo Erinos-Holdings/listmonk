@@ -25,6 +25,7 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'lifecycle-sources', label: 'docs.journeyEvidence' }),
   Object.freeze({ slug: 'matrices', label: 'docs.matrices' }),
+  Object.freeze({ slug: 'claude-team-account', label: 'docs.claudeTeam' }),
   Object.freeze({ slug: 'campaign-analytics', label: 'docs.campaignAnalytics' }),
   Object.freeze({ slug: 'sending-a-campaign', label: 'docs.sendingACampaign' }),
   Object.freeze({ slug: 'shop-link-attribution', label: 'docs.shopLinks' }),
