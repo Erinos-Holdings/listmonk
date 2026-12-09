@@ -1,28 +1,31 @@
 <template>
-  <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D4/D5 -- the group Start / Pause confirm, one component
-       for both. Built from the refetched list (the parent); the state (groupActionState) is the
-       snapshot taken when it opened, and the confirm sends exactly its eligible ids. Every decision is
-       campaignGroups.mjs's; this template only lays it out. -->
+  <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D4/D5, CAMPAIGN-GROUP-MANAGE-SPEC D2a/D3/D4 -- the group
+       Start / Pause / Cancel / Delete confirm, one component for all four. Built from the refetched list
+       (the parent); the state (groupActionState) is the snapshot taken when it opened, and the confirm
+       sends exactly its eligible ids. Its title, section heading, button, dismiss and outcome words
+       come only from the action plan (campaignGroups.mjs::groupActionPlan) -- never an action name.
+       Every decision is campaignGroups.mjs's; this template only lays it out. -->
   <div class="modal-card group-action-modal" data-cy="group-action-modal">
     <header class="modal-card-head">
       <p class="modal-card-title">
-        {{ $t(action === 'pause' ? 'campaigns.group.pauseTitle' : 'campaigns.group.startTitle') }}
+        {{ $t(plan.title) }}
       </p>
     </header>
     <section class="modal-card-body">
       <p v-if="filterOn" class="has-text-grey" data-cy="group-filter-on">
         {{ $t('campaigns.group.filterOn') }}
       </p>
-      <template v-if="action === 'start'">
-        <p v-if="backlog" class="has-text-danger" data-cy="group-resume-backlog">
-          {{ $t('campaigns.group.resumeBacklog') }}
-        </p>
-        <p v-for="(d, i) in duplicates" :key="`dup-${i}`" class="has-text-danger" data-cy="group-duplicate-lang">
-          {{ $t('campaigns.group.duplicateLang', {
-            a: d.a.name, b: d.b.name, lang: langText(d.lang), list: d.list.name,
-          }) }}
-        </p>
-      </template>
+      <p v-if="plan.final" class="has-text-danger" data-cy="group-final">
+        {{ $t(plan.final) }}
+      </p>
+      <p v-if="backlog" class="has-text-danger" data-cy="group-resume-backlog">
+        {{ $t('campaigns.group.resumeBacklog') }}
+      </p>
+      <p v-for="(d, i) in duplicates" :key="`dup-${i}`" class="has-text-danger" data-cy="group-duplicate-lang">
+        {{ $t('campaigns.group.duplicateLang', {
+          a: d.a.name, b: d.b.name, lang: langText(d.lang), list: d.list.name,
+        }) }}
+      </p>
 
       <!-- The result list, once confirmed (D4/D5). -->
       <div v-if="results" data-cy="group-results">
@@ -32,8 +35,8 @@
             <strong>{{ nameOf(r.id) }}</strong> —
             <span v-if="r.ok" class="has-text-success">{{ $t(`campaigns.group.result.${outcomeOf(r)}`) }}</span>
             <span v-else class="has-text-danger">{{ r.message }}</span>
-            <ul v-if="r.warnings.length" class="is-size-7 has-text-grey">
-              <li v-for="(w, i) in r.warnings" :key="`w-${r.id}-${i}`">{{ w }}</li>
+            <ul v-if="warningsOf(r).length" class="is-size-7 has-text-grey">
+              <li v-for="(w, i) in warningsOf(r)" :key="`w-${r.id}-${i}`">{{ w }}</li>
             </ul>
           </li>
         </ul>
@@ -45,12 +48,16 @@
         </p>
         <div v-if="sections.will.length" data-cy="group-will">
           <h5 class="title is-6">
-            {{ $t(action === 'pause' ? 'campaigns.group.willPause' : 'campaigns.group.willStart') }}
+            {{ $t(plan.will) }}
           </h5>
           <ul>
             <li v-for="c in sections.will" :key="`will-${c.id}`">
               <strong>{{ c.name }}</strong>
               <span class="is-size-7 has-text-grey">{{ detailOf(c) }}</span>
+              <!-- CAMPAIGN-GROUP-MANAGE-SPEC D4 (M8) -- a member with send history reads differently. -->
+              <b-tag v-if="sentMarked(c)" type="is-warning" class="is-small" :data-cy="`group-has-sent-${c.id}`">
+                {{ $t('campaigns.group.hasSent', { num: $utils.formatNumber(c.sent) }) }}
+              </b-tag>
             </li>
           </ul>
         </div>
@@ -73,7 +80,7 @@
             <li v-for="s in sections.skipped" :key="`skipped-${s.member.id}`">
               <strong>{{ s.member.name }}</strong>
               <span class="is-size-7 has-text-grey">{{ detailOf(s.member) }}</span> —
-              {{ $t(reasonKey(s.reason)) }}
+              <span :class="{ 'has-text-danger': danger(s.reason) }">{{ $t(reasonKey(s.reason)) }}</span>
             </li>
           </ul>
         </div>
@@ -81,11 +88,11 @@
     </section>
     <footer class="modal-card-foot">
       <b-button :disabled="busy" data-cy="group-action-close" @click="$emit('close')">
-        {{ $t(results ? 'globals.buttons.close' : 'globals.buttons.cancel') }}
+        {{ $t(results ? 'globals.buttons.close' : plan.dismiss) }}
       </b-button>
-      <b-button v-if="!results" type="is-primary" :loading="busy" :disabled="busy || !canConfirm"
+      <b-button v-if="!results" :type="plan.danger ? 'is-danger' : 'is-primary'" :loading="busy" :disabled="busy || !canConfirm"
         data-cy="group-action-confirm" @click="$emit('confirm')">
-        {{ $tc(action === 'pause' ? 'campaigns.group.pauseN' : 'campaigns.group.startN', count, { num: count }) }}
+        {{ $tc(plan.button, count, { num: count }) }}
       </b-button>
     </footer>
   </div>
@@ -94,7 +101,7 @@
 <script>
 import Vue from 'vue';
 import {
-  confirmable, memberToSend, modalSections, outcomeKey, reasonKey, reviewLinkAttrs,
+  confirmable, hasSent, memberToSend, modalSections, reasonDanger, reasonKey, resultWarnings, reviewLinkAttrs,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { langColumnText } from '../naming.mjs'; // eslint-disable-line import/extensions
 
@@ -102,8 +109,8 @@ export default Vue.extend({
   name: 'GroupActionModal',
 
   props: {
-    // 'start' | 'pause'.
-    action: { type: String, required: true },
+    // campaignGroups.mjs::groupActionPlan(action) -- start, pause, cancel or delete.
+    plan: { type: Object, required: true },
     // The group's members from the refetched list, in member order.
     members: { type: Array, default: () => [] },
     // groupActionState(action, members, ctx), snapshotted when the modal opened.
@@ -113,7 +120,7 @@ export default Vue.extend({
     filterOn: { type: Boolean, default: false },
     duplicates: { type: Array, default: () => [] },
     backlog: { type: Boolean, default: false },
-    // runGroupStatus's results once confirmed, else null.
+    // The plan's runner results (runGroupStatus / runGroupDelete) once confirmed, else null.
     results: { type: Array, default: null },
     busy: { type: Boolean, default: false },
   },
@@ -150,8 +157,22 @@ export default Vue.extend({
       return c ? c.name : `#${id}`;
     },
 
+    // D2a (M13) -- a successful result's word, from the plan only.
     outcomeOf(r) {
-      return outcomeKey(this.prevStatus[r.id], this.action === 'pause' ? 'paused' : 'running');
+      return this.plan.outcome(this.prevStatus[r.id]);
+    },
+
+    warningsOf(r) {
+      return resultWarnings(r);
+    },
+
+    // CAMPAIGN-GROUP-MANAGE-SPEC D4 (M8) -- the plan's has-sent marker on a member with sent > 0.
+    sentMarked(c) {
+      return this.plan.markSent && hasSent(c);
+    },
+
+    danger(reason) {
+      return reasonDanger(reason);
     },
 
     // D4 (review S7) -- a member's line: LANG, status, kind, its list names and, for a broadcast,

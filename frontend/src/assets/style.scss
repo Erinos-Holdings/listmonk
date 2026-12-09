@@ -2785,6 +2785,22 @@ section.dashboard (which reopens after them). */
         margin: 0;
       }
     }
+    .jp-placeholder {
+      border: 2px dashed #d6dade;
+      border-radius: 6px;
+      padding: 1rem;
+      p {
+        margin: 0;
+      }
+    }
+  }
+  /* Integrations CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the preview card (components/PreviewCard.vue) and its
+  page lines, shared by the journey preview and the Campaign mode group preview. The group preview lays
+  one card per member side by side across the full width, wrapping: columns no narrower than
+  brandUsage.mjs::GUIDE_MIN_COLUMN (300 px, the journey preview's narrowest column; pinned by
+  campaignGroups.test.mjs), all the same width, so the page measures the first .jp-render-box. */
+  .journey-preview,
+  .group-preview {
     .jp-subject {
       margin: 0 0 0.2rem;
       font-size: 0.875rem;
@@ -2794,6 +2810,10 @@ section.dashboard (which reopens after them). */
       margin: 0 0 0.2rem;
       font-size: 0.75rem;
       overflow-wrap: anywhere;
+    }
+    // The campaign's ID beside its name link.
+    .pc-id {
+      margin-left: 0.5em;
     }
     .jp-render-box {
       width: 100%;
@@ -2808,13 +2828,23 @@ section.dashboard (which reopens after them). */
         background: $white;
       }
     }
-    .jp-placeholder {
+  }
+  .group-preview {
+    .gp-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 2rem;
+    }
+    .gp-card {
+      min-width: 0;
+    }
+    .gp-card-head {
+      margin: 0 0 0.6rem;
+    }
+    .gp-unavailable {
       border: 2px dashed #d6dade;
       border-radius: 6px;
       padding: 1rem;
-      p {
-        margin: 0;
-      }
     }
   }
   /* Fork (usage decisions, integrations USAGE-DECISIONS-SPEC D5) -- the decision record under the

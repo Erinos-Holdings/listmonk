@@ -2,9 +2,11 @@
 // Run: yarn test (node --test src/*.test.mjs). No dependency: Node's built-in runner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   FRAME_WIDTH, STATUS_FILTERS, frameScale, isSystemGenerated, journeyColumns, parseJourneyTag, previewIds,
   previewTarget, statusMatches, stepCell, stepEntries, usageBrands,
+  FRAME_HEIGHT, frameStyle, preheaderOf, previewSrc, renderBoxStyle, visualOf,
 } from './journeyPreview.mjs'; // eslint-disable-line import/extensions
 import { GUIDE_SERIES, guideDays, seriesGuide } from './brandUsage.mjs'; // eslint-disable-line import/extensions
 
@@ -206,4 +208,23 @@ test('helpers: usageBrands, frameScale, previewTarget', () => {
   assert.equal(frameScale(300), 300 / FRAME_WIDTH);
   assert.equal(frameScale(0), 1);
   assert.deepEqual(previewTarget('ruze'), { name: 'journeyPreview', query: { brand: 'ruze' } });
+});
+
+// Integrations CAMPAIGN-GROUP-MANAGE-SPEC M10 -- the shared preview card's pure helpers (moved from
+// JourneyPreview.vue's methods, unchanged).
+test('M10: the preview card helpers -- preheader, visual, preview src, scaled box', () => {
+  assert.equal(preheaderOf({ attribs: { preheader: 'Hello' } }), 'Hello');
+  assert.equal(preheaderOf({ attribs: { preheader: 3 } }), '');
+  assert.equal(preheaderOf({}), '');
+  assert.equal(preheaderOf(null), '');
+  assert.equal(visualOf({ attribs: { visual_direction: '  warm light  ' } }), 'warm light');
+  assert.equal(visualOf({ attribs: { visual_direction: '   ' } }), '');
+  assert.equal(visualOf(null), '');
+  // The src template is the app's (constants.js uris.previewCampaign), passed in by the card.
+  const constants = readFileSync(new URL('./constants.js', import.meta.url), 'utf8');
+  const tpl = /previewCampaign: '([^']+)'/.exec(constants)[1];
+  assert.equal(previewSrc(tpl, 42), '/api/campaigns/42/preview');
+  assert.match(readFileSync(new URL('./components/PreviewCard.vue', import.meta.url), 'utf8'), /previewSrc\(uris\.previewCampaign, this\.campaign\.id\)/);
+  assert.deepEqual(renderBoxStyle(0.5), { width: `${FRAME_WIDTH / 2}px`, height: `${FRAME_HEIGHT / 2}px` });
+  assert.deepEqual(frameStyle(0.5), { transform: 'scale(0.5)', transformOrigin: 'top left' });
 });

@@ -210,6 +210,39 @@ export function frameScale(width) {
   return Math.min(1, width / FRAME_WIDTH);
 }
 
+// --- The preview card (components/PreviewCard.vue; integrations CAMPAIGN-GROUP-MANAGE-SPEC D5) ---
+// One card for both the journey preview and the Campaign mode group preview: subject -- preheader,
+// the visual-direction line, the name link with the campaign's ID, and the rendered email. These
+// are its pure helpers (JourneyPreview.vue's former methods), imported by the component only.
+
+// A campaign's preheader (attribs.preheader), '' when none.
+export function preheaderOf(c) {
+  return (c && c.attribs && typeof c.attribs.preheader === 'string') ? c.attribs.preheader : '';
+}
+
+// JOURNEY-DRAFTS-SPEC D9 -- the copy's suggested visual direction (attribs.visual_direction,
+// trimmed), '' when none.
+export function visualOf(c) {
+  const v = c && c.attribs && c.attribs.visual_direction;
+  return (typeof v === 'string' && v.trim()) ? v.trim() : '';
+}
+
+// The preview iframe's src: the route template (constants.js uris.previewCampaign, passed by the
+// component -- this module stays free of the app's imports) with the id.
+export function previewSrc(template, id) {
+  return String(template).replace(':id', String(id));
+}
+
+// The scaled frame's wrapper (it takes the scaled box, so the layout follows the visible size) and
+// the frame's transform, for a frameScale() value.
+export function renderBoxStyle(scale) {
+  return { width: `${FRAME_WIDTH * scale}px`, height: `${FRAME_HEIGHT * scale}px` };
+}
+
+export function frameStyle(scale) {
+  return { transform: `scale(${scale})`, transformOrigin: 'top left' };
+}
+
 // USAGE-PREVIEW-LANG D2 (replacing JOURNEY-PREVIEW D2's usageTarget): a Usage row's preview glyph
 // route -- that row's brand (defined in brandUsage.mjs, beside previewGlyph, so the two modules
 // import in one direction only).

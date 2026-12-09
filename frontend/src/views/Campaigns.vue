@@ -464,10 +464,10 @@
 
       <b-table-column v-slot="props" cell-class="actions" width="15%" align="right">
         <!-- Campaign mode (D9): the analytics glyph opens Campaign Analytics with every member id of the
-             row as shown. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2: Inspect, Start and Pause act when
-             campaignGroups.mjs::groupActionState says so, else render disabled with its hover; Schedule,
-             Cancel and Delete "Not yet available", Clone and Preview "Not available for a group". The
-             glyphs are campaignGroups.mjs's GROUP_ACTIONS table. -->
+             row as shown. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 and CAMPAIGN-GROUP-MANAGE-SPEC D2:
+             Inspect, Start, Pause, Cancel, Preview and Delete act when campaignGroups.mjs::groupActionState
+             says so, else render disabled with its hover; Schedule "Not yet available", Clone "Not
+             available for a group". The glyphs are campaignGroups.mjs's GROUP_ACTIONS table. -->
         <div v-if="props.row.group" data-cy="group-actions">
           <template v-for="g in groupActions">
             <template v-if="g.action === 'analytics'">
@@ -597,10 +597,11 @@
     <campaign-preview v-if="previewItem" type="campaign" :id="previewItem.id" :title="previewItem.name"
       @close="closePreview" />
 
-    <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D4/D5 -- the group Start / Pause confirm. -->
+    <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D4/D5, CAMPAIGN-GROUP-MANAGE-SPEC D2a -- the group
+         Start / Pause / Cancel / Delete confirm, driven by its action plan. -->
     <b-modal scroll="keep" :aria-modal="true" :active="!!groupModal" :width="760"
       :can-cancel="groupModal && groupModal.busy ? false : ['escape', 'x', 'outside']" @close="closeGroupModal">
-      <group-action-modal v-if="groupModal" :action="groupModal.action" :members="groupModal.members"
+      <group-action-modal v-if="groupModal" :plan="groupModal.plan" :members="groupModal.members"
         :state="groupModal.state" :prev-status="groupModal.prevStatus" :filter-on="groupModal.filterOn"
         :duplicates="groupModal.duplicates" :backlog="groupModal.backlog" :results="groupModal.results"
         :busy="groupModal.busy" @confirm="confirmGroupModal" @close="closeGroupModal" />
@@ -647,8 +648,8 @@ import {
 } from '../campaignStatusFilter.mjs'; // eslint-disable-line import/extensions
 import {
   GROUP_ACTIONS, flattenGroups, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
-  confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, inspectChip, resumeBacklog,
-  reviewLinkAttrs, runGroupInspect, runGroupStatus,
+  confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
+  inspectChip, resumeBacklog, reviewLinkAttrs, runGroupInspect,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
   audienceState, failAudience, fillFromList, pendingIds,
@@ -860,8 +861,19 @@ export default Vue.extend({
       }
       if (action === 'inspect') {
         this.groupInspectRow(row);
-      } else if (action === 'start' || action === 'pause') {
+      } else if (action === 'preview') {
+        this.groupPreview(row);
+      } else {
+        // CAMPAIGN-GROUP-MANAGE-SPEC D2a -- every modal action is its plan (null: nothing).
         this.openGroupModal(row, action);
+      }
+    },
+
+    // CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the group preview page, the members in member order (same tab).
+    groupPreview(row) {
+      const st = groupActionState('preview', this.groupMembers(row), this.groupCtx);
+      if (st.enabled) {
+        this.$router.push(groupPreviewRoute(st.eligible)).catch(() => {});
       }
     },
 
@@ -979,9 +991,11 @@ export default Vue.extend({
     },
 
     // D4/D5 -- refetch the list first (review S1), then the modal from that response; its state
-    // (and so the ids the confirm sends) is snapshotted here.
+    // (and so the ids the confirm sends) is snapshotted here. CAMPAIGN-GROUP-MANAGE-SPEC D2a: the
+    // action's plan gives its permission (a manage-only user can Delete); no plan, nothing opens.
     async openGroupModal(row, action) {
-      if (!this.groupCtx.canSend) {
+      const plan = groupActionPlan(action);
+      if (!plan || !this.groupCtx[plan.permission]) {
         return;
       }
       Vue.set(this.groupBusy, row.key, true);
@@ -1008,7 +1022,7 @@ export default Vue.extend({
         prevStatus[c.id] = c.status;
       });
       this.groupModal = {
-        action,
+        plan,
         rowKey: row.key,
         members: [...members],
         state: {
@@ -1019,15 +1033,16 @@ export default Vue.extend({
         },
         prevStatus,
         filterOn: filterOn(campaignFilterParams(this.filterState())),
-        duplicates: action === 'start' ? duplicateLangPairs(members) : [],
-        backlog: action === 'start' && resumeBacklog(members),
+        duplicates: plan.startChecks ? duplicateLangPairs(members) : [],
+        backlog: plan.startChecks && resumeBacklog(members),
         results: null,
         busy: false,
       };
     },
 
     // D4/D5 -- the confirm: exactly the snapshotted ids, quiet, one at a time, every one attempted;
-    // then the result list and one refetch. No rollback.
+    // then the result list and one refetch. No rollback. CAMPAIGN-GROUP-MANAGE-SPEC D2a: the runner
+    // (a status, or Delete) is the plan's.
     async confirmGroupModal() {
       const m = this.groupModal;
       if (!m || m.busy || m.results || !confirmable(m.state)) {
@@ -1036,7 +1051,7 @@ export default Vue.extend({
       m.busy = true;
       Vue.set(this.groupBusy, m.rowKey, true);
       try {
-        m.results = await runGroupStatus(m.state.eligible, m.action === 'pause' ? 'paused' : 'running', this.$api);
+        m.results = await m.plan.run(m.state.eligible, this.$api);
       } finally {
         m.busy = false;
         Vue.delete(this.groupBusy, m.rowKey);

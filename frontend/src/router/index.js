@@ -142,6 +142,15 @@ const routes = [
     meta: { title: 'analytics.title' },
     component: () => import('../views/CampaignAnalytics.vue'),
   },
+  // Fork (integrations CAMPAIGN-GROUP-MANAGE-SPEC D5, Stage 2 S7) -- a Campaign mode group's
+  // preview, one card per member (?ids=<id>,<id>…). Before /campaigns/:id (first match wins), so
+  // 'group-preview' is never read as a campaign id.
+  {
+    path: '/campaigns/group-preview',
+    name: 'campaignGroupPreview',
+    meta: { title: 'campaigns.preview', group: 'campaigns' },
+    component: () => import('../views/CampaignGroupPreview.vue'),
+  },
   // Fork (campaign review, CAMPAIGN-INSPECT-SPEC D11) -- the checklist window: a bare route (no
   // sidebar, no navbar) opened with window.open from the Inspect button, so it can live on a
   // second monitor.

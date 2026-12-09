@@ -13,7 +13,10 @@ import {
   normalizeMode, pickerFill, pickerLabel, sortTree, statusSummary, statusSummaryText, statusTdAttrs, groupSendLine,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, inspectChip, isInspectable, isReady,
   memberToSend, modalSections, outcomeKey, reasonKey, resumeBacklog, reviewLinkAttrs, runGroupInspect, runGroupStatus,
+  GROUP_PREVIEW_ROUTE, groupActionPlan, groupPreviewRoute, hasSent, isCancellable, parsePreviewIds, previewCards,
+  reasonDanger, resultWarnings, runGroupDelete,
 } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
+import { GUIDE_MIN_COLUMN } from './brandUsage.mjs'; // eslint-disable-line import/extensions
 import {
   cellText, gpTip, rateOf, shapeRow, sumRows, totalsRow,
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
@@ -387,13 +390,18 @@ test('flattenGroups and memberRows', () => {
   assert.equal(stepRow.code, 'BF');
   assert.equal(stepRow.step, 2);
   assert.deepEqual(groupAnalyticsRoute(v), { name: 'campaignAnalytics', query: { id: [3, 1] } });
-  // CAMPAIGN-GROUP-ACTIONS-SPEC I1 -- Inspect, Start, Pause and Analytics act; Resume is gone; the
-  // disabled hovers are "Not yet available" or "Not available for a group".
-  assert.deepEqual(GROUP_ACTIONS.filter((a) => a.enabled).map((a) => a.action).sort(), ['analytics', 'inspect', 'pause', 'start']);
-  GROUP_ACTIONS.filter((a) => !a.enabled).forEach((a) => {
-    const want = ['clone', 'preview'].includes(a.action) ? 'campaigns.group.notForGroups' : 'campaigns.group.later';
-    assert.equal(a.tip, want, a.action);
-  });
+  // CAMPAIGN-GROUP-MANAGE-SPEC M1 (replaces CAMPAIGN-GROUP-ACTIONS I1) -- Inspect, Start, Pause,
+  // Cancel, Preview, Analytics and Delete act; Resume is gone; Schedule is "Not yet available", Clone
+  // "Not available for a group"; an enabled entry's hover is its label.
+  assert.deepEqual(
+    GROUP_ACTIONS.filter((a) => a.enabled).map((a) => a.action).sort(),
+    ['analytics', 'cancel', 'delete', 'inspect', 'pause', 'preview', 'start'],
+  );
+  assert.deepEqual(
+    GROUP_ACTIONS.filter((a) => !a.enabled).map((a) => [a.action, a.tip]),
+    [['schedule', 'campaigns.group.later'], ['clone', 'campaigns.group.notForGroups']],
+  );
+  GROUP_ACTIONS.filter((a) => a.enabled && a.action !== 'inspect').forEach((a) => assert.equal(a.tip, a.label, a.action));
   assert.deepEqual(
     GROUP_ACTIONS.map((a) => a.action).sort(),
     ['analytics', 'cancel', 'clone', 'delete', 'inspect', 'pause', 'preview', 'schedule', 'start'],
@@ -582,13 +590,9 @@ test('I2: groupActionState -- Start and Pause per permission and mixed statuses'
   const pauseNone = groupActionState('pause', [members[0], members[4]], CTX);
   assert.deepEqual([pauseNone.enabled, pauseNone.tip], [false, 'campaigns.group.noneToPause']);
 
-  // The static glyphs keep their table hover.
-  ['schedule', 'cancel', 'delete'].forEach((a) => {
-    assert.deepEqual([groupActionState(a, members, CTX).enabled, groupActionState(a, members, CTX).tip], [false, 'campaigns.group.later'], a);
-  });
-  ['clone', 'preview'].forEach((a) => {
-    assert.equal(groupActionState(a, members, CTX).tip, 'campaigns.group.notForGroups', a);
-  });
+  // The static glyphs keep their table hover (CAMPAIGN-GROUP-MANAGE M1: Schedule and Clone only).
+  assert.deepEqual([groupActionState('schedule', members, CTX).enabled, groupActionState('schedule', members, CTX).tip], [false, 'campaigns.group.later']);
+  assert.deepEqual([groupActionState('clone', members, CTX).enabled, groupActionState('clone', members, CTX).tip], [false, 'campaigns.group.notForGroups']);
   assert.equal(reasonKey('draftSendAt'), 'campaigns.group.reason.draftSendAt');
   assert.equal(reasonKey('running'), 'campaigns.status.running');
   const en = JSON.parse(read('../../i18n/en.json'));
@@ -776,4 +780,249 @@ test('D4 helpers: filterOn, memberToSend, freshGroupMembers', () => {
   // Stage 4 R3: a changed key opens nothing -- never the row sharing the most former members.
   assert.equal(freshGroupMembers(results, 'set:2'), null);
   assert.equal(freshGroupMembers([cm(1, 'draft')], 'set:1'), null);
+});
+
+// --- Integrations CAMPAIGN-GROUP-MANAGE-SPEC M2-M10, M13 ---------------------------------------
+
+const enJson = () => JSON.parse(read('../../i18n/en.json'));
+
+test('M2: groupActionState(cancel) -- running and paused only; stillScheduled; permission; none', () => {
+  const members = [
+    cm(1, 'running'),
+    cm(2, 'paused'),
+    cm(3, 'draft'),
+    cm(4, 'finished'),
+    cm(5, 'cancelled'),
+    cm(6, 'scheduled'),
+    cm(7, 'draft', { sendAt: '2026-12-24T00:00:00Z' }),
+  ];
+  const st = groupActionState('cancel', members, CTX);
+  assert.equal(st.enabled, true);
+  assert.equal(st.tip, GROUP_ACTIONS.find((a) => a.action === 'cancel').tip);
+  assert.deepEqual(st.eligible, [1, 2]);
+  assert.deepEqual(st.blocked, []);
+  assert.deepEqual(st.skipped, [
+    { id: 3, reason: 'draft' }, { id: 4, reason: 'finished' }, { id: 5, reason: 'cancelled' },
+    { id: 6, reason: 'stillScheduled' }, { id: 7, reason: 'stillScheduled' },
+  ]);
+  // stillScheduled reads in danger colour, with its own key; the status reasons read as the status.
+  assert.equal(reasonKey('stillScheduled'), 'campaigns.group.stillScheduled');
+  assert.equal(reasonDanger('stillScheduled'), true);
+  assert.equal(reasonDanger('finished'), false);
+  assert.equal(reasonKey('finished'), 'campaigns.status.finished');
+  const noSend = groupActionState('cancel', members, { ...CTX, canSend: false });
+  assert.deepEqual([noSend.enabled, noSend.tip, noSend.eligible], [false, 'campaigns.group.noPermission', []]);
+  const none = groupActionState('cancel', [members[2], members[3], members[5]], CTX);
+  assert.deepEqual([none.enabled, none.tip, none.eligible], [false, 'campaigns.group.noneToCancel', []]);
+  // Cancellable is exactly the server's rule: running or paused.
+  ['running', 'paused'].forEach((s) => assert.equal(isCancellable(cm(1, s)), true, s));
+  ['draft', 'scheduled', 'finished', 'cancelled'].forEach((s) => assert.equal(isCancellable(cm(1, s)), false, s));
+});
+
+test('M3: groupActionState(delete) -- all but running/scheduled; two reasons; canManage; none', () => {
+  const members = [
+    cm(1, 'running'),
+    cm(2, 'paused'),
+    cm(3, 'draft'),
+    cm(4, 'finished', { sent: 10 }),
+    cm(5, 'cancelled'),
+    cm(6, 'scheduled'),
+    cm(7, 'draft', { sendAt: '2026-12-24T00:00:00Z' }),
+  ];
+  const st = groupActionState('delete', members, CTX);
+  assert.equal(st.enabled, true);
+  assert.equal(st.tip, GROUP_ACTIONS.find((a) => a.action === 'delete').tip);
+  assert.deepEqual(st.eligible, [2, 3, 4, 5, 7]);
+  assert.deepEqual(st.blocked, []);
+  assert.deepEqual(st.skipped, [{ id: 1, reason: 'pauseOrCancelFirst' }, { id: 6, reason: 'unscheduleFirst' }]);
+  assert.equal(reasonKey('pauseOrCancelFirst'), 'campaigns.group.pauseOrCancelFirst');
+  assert.equal(reasonKey('unscheduleFirst'), 'campaigns.group.unscheduleFirst');
+  const noManage = groupActionState('delete', members, { ...CTX, canManage: false });
+  assert.deepEqual([noManage.enabled, noManage.tip, noManage.eligible], [false, 'campaigns.group.noPermission', []]);
+  // A manage-only user (no campaigns:send) can Delete.
+  const manageOnly = groupActionState('delete', members, { ...CTX, canSend: false });
+  assert.deepEqual([manageOnly.enabled, manageOnly.eligible], [true, [2, 3, 4, 5, 7]]);
+  const none = groupActionState('delete', [members[0], members[5]], CTX);
+  assert.deepEqual([none.enabled, none.tip, none.eligible], [false, 'campaigns.group.noneToDelete', []]);
+});
+
+test('M4: groupActionState(preview) -- every member in member order; disabled with none', () => {
+  const members = [cm(9, 'running'), cm(3, 'finished'), cm(5, 'draft')];
+  const st = groupActionState('preview', members, { canSend: false, canManage: false });
+  assert.deepEqual([st.enabled, st.eligible, st.skipped, st.blocked], [true, [9, 3, 5], [], []]);
+  assert.equal(st.tip, GROUP_ACTIONS.find((a) => a.action === 'preview').tip);
+  const empty = groupActionState('preview', [], CTX);
+  assert.deepEqual([empty.enabled, empty.eligible], [false, []]);
+});
+
+test('M13: groupActionPlan -- one plan per modal action; null otherwise; the views read only the plan', async () => {
+  const calls = [];
+  const stub = {
+    changeCampaignStatus: async (id, status, opts) => calls.push(['status', id, status, opts]),
+    deleteCampaign: async (id, opts) => calls.push(['delete', id, opts]),
+  };
+  const want = {
+    start: ['canSend', 'running'], pause: ['canSend', 'paused'], cancel: ['canSend', 'cancelled'], delete: ['canManage', null],
+  };
+  await Object.entries(want).reduce(async (prev, [action, [permission, status]]) => {
+    await prev;
+    const p = groupActionPlan(action);
+    assert.deepEqual([p.action, p.permission, p.status], [action, permission, status], action);
+    // The permission names a groupActionState ctx flag.
+    assert.ok(Object.prototype.hasOwnProperty.call(CTX, p.permission), action);
+    calls.length = 0;
+    await p.run([4], stub);
+    assert.deepEqual(calls, status ? [['status', 4, status, { quiet: true }]] : [['delete', 4, { quiet: true }]], action);
+  }, Promise.resolve());
+  ['inspect', 'preview', 'analytics', 'schedule', 'clone', 'resume', '', undefined, 'toString', '__proto__']
+    .forEach((a) => assert.equal(groupActionPlan(a), null, String(a)));
+  // The outcome word is outcomeKey's for a status plan, `deleted` for Delete.
+  assert.equal(groupActionPlan('start').outcome('paused'), 'resumed');
+  assert.equal(groupActionPlan('start').outcome('draft'), 'started');
+  assert.equal(groupActionPlan('pause').outcome('running'), 'paused');
+  assert.equal(groupActionPlan('cancel').outcome('paused'), 'cancelled');
+  assert.equal(groupActionPlan('delete').outcome('draft'), 'deleted');
+  // Cancel and Delete are danger-styled with their irreversibility line; Cancel's way out is Close
+  // (Stage 2 S3); only Start carries the start checks; only Delete the has-sent marker.
+  assert.deepEqual(['start', 'pause', 'cancel', 'delete'].map((a) => groupActionPlan(a).danger), [false, false, true, true]);
+  assert.equal(groupActionPlan('cancel').dismiss, 'globals.buttons.close');
+  assert.deepEqual(['start', 'pause', 'cancel', 'delete'].map((a) => groupActionPlan(a).startChecks), [true, false, false, false]);
+  assert.deepEqual(['start', 'pause', 'cancel', 'delete'].map((a) => groupActionPlan(a).markSent), [false, false, false, true]);
+  // Every key a plan names, and every result word, exists in en.json.
+  const en = enJson();
+  ['start', 'pause', 'cancel', 'delete'].forEach((a) => {
+    const p = groupActionPlan(a);
+    [p.title, p.will, p.button, p.dismiss, p.final].filter(Boolean).forEach((k) => assert.ok(en[k], `${a}: ${k}`));
+  });
+  ['started', 'resumed', 'paused', 'cancelled', 'deleted'].forEach((w) => assert.ok(en[`campaigns.group.result.${w}`], w));
+  // The views take the action's permission, runner and words from the plan -- no action-name ternary.
+  const page = read('./views/Campaigns.vue');
+  const modal = read('./components/GroupActionModal.vue');
+  [page, modal].forEach((src) => assert.doesNotMatch(src, /action === 'pause' \?/));
+  assert.doesNotMatch(modal, /action === '/);
+  assert.match(page, /const plan = groupActionPlan\(action\);\s*if \(!plan \|\| !this\.groupCtx\[plan\.permission\]\)/);
+  assert.match(page, /m\.results = await m\.plan\.run\(m\.state\.eligible, this\.\$api\);/);
+  assert.match(modal, /return this\.plan\.outcome\(this\.prevStatus\[r\.id\]\);/);
+});
+
+test('M5: runGroupDelete -- quiet deleteCampaign for the snapshot, sequential, all attempted; one shared loop', async () => {
+  const calls = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const stub = {
+    deleteCampaign: async (id, opts) => {
+      calls.push([id, opts]);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => { setTimeout(r, 1); });
+      inFlight -= 1;
+      if (id === 2) throw httpErr(403, 'Permission denied');
+      return true;
+    },
+  };
+  const snapshot = [1, 2, 3];
+  const run = runGroupDelete(snapshot, stub);
+  snapshot.push(4);
+  snapshot[0] = 99;
+  const out = await run;
+  assert.deepEqual(calls, [[1, { quiet: true }], [2, { quiet: true }], [3, { quiet: true }]]);
+  assert.equal(maxInFlight, 1);
+  assert.deepEqual(out, [
+    { id: 1, ok: true, message: '' },
+    { id: 2, ok: false, message: 'Permission denied' },
+    { id: 3, ok: true, message: '' },
+  ]);
+  assert.deepEqual(resultWarnings(out[0]), []);
+  assert.deepEqual(resultWarnings({ warnings: ['w'] }), ['w']);
+  // Neither runner re-implements the loop: one await-in-loop, in the shared helper.
+  const src = read('./campaignGroups.mjs');
+  assert.equal((src.match(/no-await-in-loop/g) || []).length, 1);
+  const body = (name) => src.slice(src.indexOf(`export async function ${name}(`), src.indexOf('\n}\n', src.indexOf(`export async function ${name}(`)));
+  ['runGroupStatus', 'runGroupDelete'].forEach((n) => {
+    assert.match(body(n), /await runSequential\(ids, /, n);
+    assert.doesNotMatch(body(n), /\bfor \(/, n);
+  });
+});
+
+test('M6: runGroupStatus(ids, cancelled) is quiet; outcomeKey(_, cancelled) is cancelled', async () => {
+  const calls = [];
+  const stub = { changeCampaignStatus: async (id, status, opts) => { calls.push([id, status, opts]); return {}; } };
+  const out = await runGroupStatus([5, 6], 'cancelled', stub);
+  assert.deepEqual(calls, [[5, 'cancelled', { quiet: true }], [6, 'cancelled', { quiet: true }]]);
+  assert.deepEqual(out.map((r) => [r.id, r.ok, r.warnings]), [[5, true, []], [6, true, []]]);
+  assert.equal(outcomeKey('running', 'cancelled'), 'cancelled');
+  assert.equal(outcomeKey('paused', 'cancelled'), 'cancelled');
+});
+
+test('M8: the has-sent marker iff sent > 0', () => {
+  assert.equal(hasSent(cm(1, 'finished', { sent: 1 })), true);
+  assert.equal(hasSent(cm(1, 'finished', { sent: 2400 })), true);
+  assert.equal(hasSent(cm(1, 'draft', { sent: 0 })), false);
+  assert.equal(hasSent(cm(1, 'draft')), false);
+  assert.equal(hasSent(null), false);
+  // The modal shows it through the helper, on the plan's flag.
+  const modal = read('./components/GroupActionModal.vue');
+  assert.match(modal, /return this\.plan\.markSent && hasSent\(c\);/);
+  assert.ok(enJson()['campaigns.group.hasSent']);
+});
+
+test('M9: the preview route -- built from member order; ids parsed back in order, junk and duplicates dropped', () => {
+  const route = groupPreviewRoute([9, 3, 5]);
+  assert.deepEqual(route, { name: GROUP_PREVIEW_ROUTE, query: { ids: '9,3,5' } });
+  assert.deepEqual(parsePreviewIds(route.query.ids), [9, 3, 5]);
+  assert.deepEqual(parsePreviewIds('4, 2,x,2,0,-1,1.5,,7,99999999999999999999,4'), [4, 2, 7]);
+  assert.deepEqual(parsePreviewIds(['3,1', '1', '8']), [3, 1, 8]);
+  assert.deepEqual(parsePreviewIds(undefined), []);
+  assert.deepEqual(parsePreviewIds(''), []);
+  // The glyph builds the route from groupActionState('preview').eligible (member order).
+  const page = read('./views/Campaigns.vue');
+  assert.match(page, /const st = groupActionState\('preview', this\.groupMembers\(row\), this\.groupCtx\);/);
+  assert.match(page, /this\.\$router\.push\(groupPreviewRoute\(st\.eligible\)\)/);
+  // The route: that name, in the campaigns group, declared before /campaigns/:id (Stage 2 S7).
+  const router = read('./router/index.js');
+  const at = router.indexOf("path: '/campaigns/group-preview'");
+  assert.ok(at > -1);
+  assert.match(router.slice(at, at + 200), new RegExp(`name: '${GROUP_PREVIEW_ROUTE}',\\s*meta: \\{ title: '[^']+', group: 'campaigns' \\}`));
+  assert.ok(at < router.indexOf("path: '/campaigns/:id'"));
+  assert.ok(at < router.indexOf("path: '/campaigns/:id/review'"));
+  // The cards: one per id in order, an unreadable id kept (null); the group name from the first readable member.
+  const pc = previewCards([4, 2, 7], [cm(7, 'paused', { name: 'Welcome' }), cm(2, 'running', { name: 'Welcome' })]);
+  assert.equal(pc.name, 'Welcome');
+  assert.deepEqual(pc.cards.map((c) => [c.id, c.campaign ? c.campaign.id : null]), [[4, null], [2, 2], [7, 7]]);
+  assert.deepEqual(previewCards([1], []), { name: '', cards: [{ id: 1, campaign: null }] });
+  assert.ok(enJson()['campaigns.group.previewUnavailable'].includes('{id}'));
+});
+
+test('M10: one preview card for both pages; the group preview grid matches the journey preview minimum', () => {
+  const card = read('./components/PreviewCard.vue');
+  // The card's helpers are journeyPreview.mjs's; it shows the campaign ID beside the name link.
+  assert.match(card, /import \{[^}]*\bpreheaderOf\b[^}]*\bpreviewSrc\b[^}]*\bvisualOf\b[^}]*\} from '\.\.\/journeyPreview\.mjs'/s);
+  assert.match(card, /data-cy="preview-card-id">\{\{ \$t\('globals\.fields\.id'\) \}\} \{\{ campaign\.id \}\}/);
+  ['./views/JourneyPreview.vue', './views/CampaignGroupPreview.vue'].forEach((p) => {
+    const src = read(p);
+    assert.match(src, /import PreviewCard from '\.\.\/components\/PreviewCard\.vue';/, p);
+    assert.match(src, /<preview-card\b/, p);
+    // No copy of the card's body or helpers in either page.
+    assert.doesNotMatch(src, /<iframe\b|preheaderOf|visualOf|previewSrc|class="jp-subject"/, p);
+  });
+  // The group grid's column minimum is the journey preview's (brandUsage.mjs::GUIDE_MIN_COLUMN).
+  const css = read('./assets/style.scss');
+  const m = /\.gp-cards \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\((\d+)px, 1fr\)\)/.exec(css);
+  assert.ok(m);
+  assert.equal(Number(m[1]), GUIDE_MIN_COLUMN);
+  // The page's one read is the quiet id-filtered request without the audience count.
+  assert.match(read('./views/CampaignGroupPreview.vue'), /this\.\$api\.getCampaignAudiences\(this\.ids, \{ audience: false \}\)/);
+  const apiSrc = read('./api/index.js');
+  const at = apiSrc.indexOf('export const getCampaignAudiences = ');
+  const blk = apiSrc.slice(at, apiSrc.indexOf('\nexport ', at + 1));
+  assert.match(blk, /\.\.\.\(audience \? \{\} : \{ no_audience: true \}\)/);
+  assert.match(blk, /disableToast: true/);
+  assert.doesNotMatch(blk, /loading:|store:/);
+});
+
+test('M2/M3: every new reason and hover key exists in en.json', () => {
+  const en = enJson();
+  ['noneToCancel', 'noneToDelete', 'stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst', 'cancelFinal', 'deleteFinal',
+    'hasSent', 'previewUnavailable'].forEach((k) => assert.ok(en[`campaigns.group.${k}`], k));
+  ['stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst'].forEach((r) => assert.ok(en[reasonKey(r)], r));
 });

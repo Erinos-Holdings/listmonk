@@ -53,21 +53,9 @@
               </span>
               <p class="bu-guide-step-title">{{ s.primary }}<span v-if="s.secondary" class="bu-guide-step-sub">{{ s.secondary }}</span></p>
             </div>
-            <template v-if="s.preview && s.preview.campaign">
-              <p class="jp-subject">
-                <strong>{{ s.preview.campaign.subject }}</strong>
-                <template v-if="preheaderOf(s.preview.campaign)"> — {{ preheaderOf(s.preview.campaign) }}</template>
-              </p>
-              <!-- Integrations JOURNEY-DRAFTS-SPEC D9: the copy's suggested visual direction. -->
-              <p v-if="visualOf(s.preview.campaign)" class="jp-meta" data-cy="journey-visual">
-                {{ $t('journeyPreview.visual', { visual: visualOf(s.preview.campaign) }) }}
-              </p>
-              <p class="jp-meta">
-                <router-link :to="{ name: 'campaign', params: { id: s.preview.campaign.id } }"
-                  :title="$t('journeyPreview.open')">
-                  {{ s.preview.campaign.name }}
-                </router-link>
-              </p>
+            <!-- Integrations CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the shared card (subject — preheader,
+                 visual direction, name + ID, the rendered email); this page's extras in its slot. -->
+            <preview-card v-if="s.preview && s.preview.campaign" :campaign="s.preview.campaign" :scale="scale">
               <!-- USAGE-PREVIEW-LANG-SPEC D4: under All, the step's other languages. -->
               <p v-if="s.preview.otherLangs" class="jp-meta" data-cy="journey-other-langs">
                 {{ $t('journeyPreview.otherLangs', { n: s.preview.otherLangs }) }}
@@ -75,14 +63,7 @@
               <p v-if="s.preview.others" class="jp-meta has-text-warning-dark">
                 {{ $t('journeyPreview.others', { n: s.preview.others }) }}
               </p>
-              <div class="jp-render-box">
-                <div class="jp-render" :style="renderStyle">
-                  <iframe :src="previewSrc(s.preview.campaign.id)" :title="s.preview.campaign.name"
-                    sandbox="allow-scripts" loading="lazy" :width="frameWidth" :height="frameHeight"
-                    :style="frameStyle" />
-                </div>
-              </div>
-            </template>
+            </preview-card>
             <!-- No campaign: the guide's own description, so the page still reads as the guide.
                  D4: under a language with entries but none covering it, "None in this language"
                  above it -- never an English fallback. -->
@@ -108,11 +89,13 @@ import { mapGetters } from 'vuex';
 import { brandLabelOf, filterBrandRows, filterRowsByLaunch } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import { guideColumnsFit } from '../brandUsage.mjs'; // eslint-disable-line import/extensions
 import {
-  FRAME_HEIGHT, FRAME_WIDTH, STATUS_FILTERS, frameScale, journeyColumns, previewIds, usageBrands,
+  STATUS_FILTERS, frameScale, journeyColumns, previewIds, usageBrands,
 } from '../journeyPreview.mjs'; // eslint-disable-line import/extensions
-import { uris } from '../constants';
+import PreviewCard from '../components/PreviewCard.vue';
 
 export default Vue.extend({
+  components: { PreviewCard },
+
   data() {
     return {
       loading: false,
@@ -126,8 +109,6 @@ export default Vue.extend({
       // The three series side by side (guideColumnsFit) or stacked; the measured column width.
       split: true,
       columnWidth: 0,
-      frameWidth: FRAME_WIDTH,
-      frameHeight: FRAME_HEIGHT,
     };
   },
 
@@ -153,34 +134,13 @@ export default Vue.extend({
         }));
     },
 
+    // The card's scale (PreviewCard.vue takes the scaled box from it).
     scale() {
       return frameScale(this.columnWidth);
-    },
-
-    // The wrapper takes the scaled box, so the layout follows the visible size.
-    renderStyle() {
-      return { width: `${FRAME_WIDTH * this.scale}px`, height: `${FRAME_HEIGHT * this.scale}px` };
-    },
-
-    frameStyle() {
-      return { transform: `scale(${this.scale})`, transformOrigin: 'top left' };
     },
   },
 
   methods: {
-    preheaderOf(c) {
-      return (c && c.attribs && typeof c.attribs.preheader === 'string') ? c.attribs.preheader : '';
-    },
-
-    visualOf(c) {
-      const v = c && c.attribs && c.attribs.visual_direction;
-      return (typeof v === 'string' && v.trim()) ? v.trim() : '';
-    },
-
-    previewSrc(id) {
-      return uris.previewCampaign.replace(':id', id);
-    },
-
     // D3: the usage docs, then every brand's counted campaigns in one read (subject, attribs,
     // tags, updated_at, name). An id the read does not return is dropped by stepCell.
     fetchAll() {

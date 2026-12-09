@@ -60,6 +60,8 @@ export const MODE_APPLICABILITY = Object.freeze({
     panes: Object.freeze({ matrix: ALL, campaign: ALL }),
   }),
   campaignReview: NONE,
+  // CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the group preview shows exactly its ids.
+  campaignGroupPreview: NONE,
   campaign: NONE,
   userProfile: NONE,
   settings: NONE,
@@ -427,9 +429,10 @@ export function statusTdAttrs(row) {
 
 // D9 (I12) -- a group row's actions. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (I1): Inspect,
 // Start and Pause work (each per groupActionState, below), and Analytics; Start sends `running`,
-// which starts a draft and resumes a paused member, so there is no separate Resume. Schedule,
-// Cancel and Delete stay disabled ("Not yet available for a group"); Clone and Preview are "not
-// available" permanently. An enabled entry's hover is its label.
+// which starts a draft and resumes a paused member, so there is no separate Resume.
+// CAMPAIGN-GROUP-MANAGE-SPEC D2 (M1): Cancel, Preview and Delete work too. Schedule stays disabled
+// ("Not yet available for a group"); Clone is "not available" permanently. An enabled entry's hover
+// is its label.
 export const GROUP_ACTIONS = Object.freeze([
   {
     action: 'inspect', icon: 'creation', label: 'campaigns.group.inspectAll', tip: 'campaigns.group.inspectAll', enabled: true,
@@ -444,10 +447,10 @@ export const GROUP_ACTIONS = Object.freeze([
     action: 'schedule', icon: 'clock-start', label: 'campaigns.schedule', tip: 'campaigns.group.later',
   },
   {
-    action: 'cancel', icon: 'cancel', label: 'globals.buttons.cancel', tip: 'campaigns.group.later',
+    action: 'cancel', icon: 'cancel', label: 'globals.buttons.cancel', tip: 'globals.buttons.cancel', enabled: true,
   },
   {
-    action: 'preview', icon: 'file-find-outline', label: 'campaigns.preview', tip: 'campaigns.group.notForGroups',
+    action: 'preview', icon: 'file-find-outline', label: 'campaigns.preview', tip: 'campaigns.preview', enabled: true,
   },
   {
     action: 'clone', icon: 'file-multiple-outline', label: 'globals.buttons.clone', tip: 'campaigns.group.notForGroups',
@@ -456,7 +459,7 @@ export const GROUP_ACTIONS = Object.freeze([
     action: 'analytics', icon: 'chart-bar', label: 'globals.terms.analytics', tip: 'globals.terms.analytics', enabled: true,
   },
   {
-    action: 'delete', icon: 'trash-can-outline', label: 'globals.buttons.delete', tip: 'campaigns.group.later',
+    action: 'delete', icon: 'trash-can-outline', label: 'globals.buttons.delete', tip: 'globals.buttons.delete', enabled: true,
   },
 ].map((a) => Object.freeze({ enabled: false, ...a })));
 
@@ -486,13 +489,48 @@ export function isPausable(c) {
   return c.status === 'running';
 }
 
+// CAMPAIGN-GROUP-MANAGE-SPEC §1 -- Cancellable is exactly the server's rule
+// (internal/core/campaigns.go::UpdateCampaignStatus, campaigns.onlyActiveCancel); Deletable skips a
+// member that is sending or about to (the server itself deletes any status).
+export function isCancellable(c) {
+  return c.status === 'running' || c.status === 'paused';
+}
+
+export function isDeletable(c) {
+  return c.status !== 'running' && c.status !== 'scheduled';
+}
+
+// CAMPAIGN-GROUP-MANAGE-SPEC D4 (M8) -- a member "has sent": its row's sent > 0 (the Will-delete
+// row's "Sent N" marker).
+export function hasSent(c) {
+  return !!c && Number(c.sent) > 0;
+}
+
 // A Start/Pause skip reason: 'draftSendAt' for a draft with a send time, else the status.
 const statusReason = (c) => (c.status === 'draft' && c.sendAt ? 'draftSendAt' : c.status);
+
+// CAMPAIGN-GROUP-MANAGE-SPEC D2 (Stage 2 S2) -- a Cancel skip reason: a scheduled member (or a
+// draft with a send time) is `stillScheduled` -- it will send at its time, and the server cannot
+// cancel it; else statusReason.
+const cancelReason = (c) => (c.status === 'scheduled' || (c.status === 'draft' && c.sendAt) ? 'stillScheduled' : statusReason(c));
+
+// CAMPAIGN-GROUP-MANAGE-SPEC D2 (Stage 2 S5) -- a Delete skip reason, exactly two keys.
+const deleteReason = (c) => (c.status === 'running' ? 'pauseOrCancelFirst' : 'unscheduleFirst');
+
+// The reasons shown in danger colour (CAMPAIGN-GROUP-MANAGE-SPEC D2: a still-scheduled member
+// will send).
+const DANGER_REASONS = Object.freeze(['stillScheduled']);
+export function reasonDanger(reason) {
+  return DANGER_REASONS.includes(reason);
+}
 
 // The i18n key of a skip / block reason (statuses read as the status label).
 export function reasonKey(reason) {
   if (['draftSendAt', 'notAccepted', 'inspecting', 'accepted', 'notGated'].includes(reason)) {
     return `campaigns.group.reason.${reason}`;
+  }
+  if (['stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst'].includes(reason)) {
+    return `campaigns.group.${reason}`;
   }
   return `campaigns.status.${reason}`;
 }
@@ -562,7 +600,82 @@ export function groupActionState(action, members, ctx = {}) {
     };
   }
 
+  // CAMPAIGN-GROUP-MANAGE-SPEC D2 (M2) -- Cancel: the running and paused members; no readiness gate.
+  if (action === 'cancel') {
+    if (!ctx.canSend) return disabledState('campaigns.group.noPermission');
+    const eligible = m.filter(isCancellable).map((c) => c.id);
+    return {
+      enabled: eligible.length > 0,
+      tip: eligible.length > 0 ? entry.tip : 'campaigns.group.noneToCancel',
+      eligible,
+      skipped: m.filter((c) => !isCancellable(c)).map((c) => ({ id: c.id, reason: cancelReason(c) })),
+      blocked: [],
+    };
+  }
+
+  // CAMPAIGN-GROUP-MANAGE-SPEC D2 (M3) -- Delete: every member but a running or scheduled one.
+  if (action === 'delete') {
+    if (!ctx.canManage) return disabledState('campaigns.group.noPermission');
+    const eligible = m.filter(isDeletable).map((c) => c.id);
+    return {
+      enabled: eligible.length > 0,
+      tip: eligible.length > 0 ? entry.tip : 'campaigns.group.noneToDelete',
+      eligible,
+      skipped: m.filter((c) => !isDeletable(c)).map((c) => ({ id: c.id, reason: deleteReason(c) })),
+      blocked: [],
+    };
+  }
+
+  // CAMPAIGN-GROUP-MANAGE-SPEC D2 (M4) -- Preview: every member, in member order; no permission
+  // beyond reading the row. With no member it is disabled with its own label (the spec names no
+  // hover for that case).
+  if (action === 'preview') {
+    return {
+      enabled: m.length > 0, tip: entry.tip, eligible: m.map((c) => c.id), skipped: [], blocked: [],
+    };
+  }
+
   return { ...disabledState(entry ? entry.tip : ''), enabled: !!(entry && entry.enabled) };
+}
+
+// CAMPAIGN-GROUP-MANAGE-SPEC D2a (M13) -- the one action plan the view and the modal read: per
+// modal action its permission (a groupActionState ctx flag), its request (a status for the status
+// runner, or the delete runner), its keys and its styling; null for any other action (the view
+// then does nothing). `run(ids, api)` is the confirm; `outcome(prevStatus)` a successful result's
+// word (campaigns.group.result.<word>); `final` the irreversibility line; `startChecks` the
+// Start-only duplicate-language and resume-backlog lines; `markSent` the has-sent marker.
+const plan = (permission, status, word, extra = {}) => ({
+  permission,
+  status,
+  title: `campaigns.group.${word}Title`,
+  will: `campaigns.group.will${word[0].toUpperCase()}${word.slice(1)}`,
+  button: `campaigns.group.${word}N`,
+  dismiss: 'globals.buttons.cancel',
+  danger: false,
+  final: null,
+  startChecks: false,
+  markSent: false,
+  ...extra,
+});
+const PLANS = Object.freeze({
+  start: plan('canSend', 'running', 'start', { startChecks: true }),
+  pause: plan('canSend', 'paused', 'pause'),
+  // Stage 2 S3: the way out reads Close, never "Cancel", beside "Cancel N campaigns".
+  cancel: plan('canSend', 'cancelled', 'cancel', { dismiss: 'globals.buttons.close', danger: true, final: 'campaigns.group.cancelFinal' }),
+  delete: plan('canManage', null, 'delete', { danger: true, final: 'campaigns.group.deleteFinal', markSent: true }),
+});
+
+export function groupActionPlan(action) {
+  const p = Object.prototype.hasOwnProperty.call(PLANS, action) ? PLANS[action] : null;
+  if (!p) return null;
+  return Object.freeze({
+    action,
+    ...p,
+    // eslint-disable-next-line no-use-before-define
+    run: (ids, api) => (p.status ? runGroupStatus(ids, p.status, api) : runGroupDelete(ids, api)),
+    // eslint-disable-next-line no-use-before-define
+    outcome: (prevStatus) => (p.status ? outcomeKey(prevStatus, p.status) : 'deleted'),
+  });
 }
 
 // D3 (I4) -- an inspection chip's state, first match: `running` (the latest review is running, or
@@ -601,35 +714,61 @@ export async function runGroupInspect(members, api, ctx = {}) {
   });
 }
 
-// D4/D5 (I6) -- the confirm: changeCampaignStatus(id, status, { quiet }) for exactly the given
-// (snapshotted) ids, one at a time in their order, every id attempted after a refusal. Returns
-// [{ id, ok, warnings, message }] (warnings: the response's, [] when none). Never rejects.
-export async function runGroupStatus(ids, status, api) {
+// The group runners' one sequential loop (CAMPAIGN-GROUP-ACTIONS D4, CAMPAIGN-GROUP-MANAGE D4):
+// call(id) for exactly the given (snapshotted) ids, copied first, one at a time in their order,
+// every id attempted after a refusal. Returns [{ id, ok, data, message }]. Never rejects.
+async function runSequential(ids, call) {
   const out = [];
   const list = Array.isArray(ids) ? [...ids] : [];
   for (let i = 0; i < list.length; i += 1) {
     const id = list[i];
     try {
-      // Sequential by design (D4: one at a time, in member order).
+      // Sequential by design (one at a time, in member order).
       // eslint-disable-next-line no-await-in-loop
-      const d = await api.changeCampaignStatus(id, status, { quiet: true });
+      const data = await call(id);
       out.push({
-        id, ok: true, warnings: d && Array.isArray(d.warnings) ? d.warnings : [], message: '',
+        id, ok: true, data, message: '',
       });
     } catch (e) {
       out.push({
-        id, ok: false, warnings: [], message: errorMessage(e),
+        id, ok: false, data: null, message: errorMessage(e),
       });
     }
   }
   return out;
 }
 
-// D4/D5 -- a successful result's word: `paused`, or for `running` `resumed` (the member was paused
-// when the modal opened) / `started`.
+// D4/D5 (I6) -- the confirm: changeCampaignStatus(id, status, { quiet }) for exactly the given
+// (snapshotted) ids, on the shared sequential loop. Returns [{ id, ok, warnings, message }]
+// (warnings: the response's, [] when none). Never rejects.
+export async function runGroupStatus(ids, status, api) {
+  const out = await runSequential(ids, (id) => api.changeCampaignStatus(id, status, { quiet: true }));
+  return out.map(({
+    id, ok, data, message,
+  }) => ({
+    id, ok, warnings: ok && data && Array.isArray(data.warnings) ? data.warnings : [], message,
+  }));
+}
+
+// CAMPAIGN-GROUP-MANAGE-SPEC D4 (M5) -- the Delete confirm: deleteCampaign(id, { quiet }) for
+// exactly the given (snapshotted) ids, on the shared sequential loop. Returns [{ id, ok, message }].
+// Never rejects.
+export async function runGroupDelete(ids, api) {
+  const out = await runSequential(ids, (id) => api.deleteCampaign(id, { quiet: true }));
+  return out.map(({ id, ok, message }) => ({ id, ok, message }));
+}
+
+// D4/D5 -- a successful result's word: `paused`, `cancelled` (CAMPAIGN-GROUP-MANAGE D3), or for
+// `running` `resumed` (the member was paused when the modal opened) / `started`.
 export function outcomeKey(prevStatus, status) {
   if (status === 'paused') return 'paused';
+  if (status === 'cancelled') return 'cancelled';
   return prevStatus === 'paused' ? 'resumed' : 'started';
+}
+
+// A result row's warnings ([] when the runner carries none -- runGroupDelete).
+export function resultWarnings(r) {
+  return r && Array.isArray(r.warnings) ? r.warnings : [];
 }
 
 // D3 step 3 (I7) -- a chip's (and a Blocked row's) link: the member's checklist window with no
@@ -723,6 +862,37 @@ export function freshGroupMembers(results, key) {
 // D9 -- the analytics glyph's route: every member id of the row as shown.
 export function groupAnalyticsRoute(view) {
   return { name: 'campaignAnalytics', query: { id: (view && view.memberIds) || [] } };
+}
+
+// CAMPAIGN-GROUP-MANAGE-SPEC D5 (M9) -- the Preview glyph's route: the group preview page with the
+// given member ids (groupActionState('preview').eligible -- member order) as one comma list.
+export const GROUP_PREVIEW_ROUTE = 'campaignGroupPreview';
+export function groupPreviewRoute(ids) {
+  return { name: GROUP_PREVIEW_ROUTE, query: { ids: (Array.isArray(ids) ? ids : []).join(',') } };
+}
+
+// D5 (M9) -- the preview page's `ids` query back to ids: a comma list (or vue-router's repeated
+// value) -> positive integers in order, duplicates and junk dropped.
+export function parsePreviewIds(q) {
+  const parts = (Array.isArray(q) ? q : [q]).flatMap((v) => (typeof v === 'string' ? v.split(',') : []));
+  const out = [];
+  parts.forEach((p) => {
+    const s = p.trim();
+    if (!/^\d+$/.test(s)) return;
+    const n = Number(s);
+    if (n > 0 && Number.isSafeInteger(n) && !out.includes(n)) out.push(n);
+  });
+  return out;
+}
+
+// D5 -- the preview page's cards: one per id in order, the campaign the one read returned, or
+// null (unavailable: no permission, deleted -- never dropped). `name` is the group name, from the
+// first readable member.
+export function previewCards(ids, results) {
+  const byId = new Map((Array.isArray(results) ? results : []).filter((c) => c && c.id != null).map((c) => [c.id, c]));
+  const cards = (Array.isArray(ids) ? ids : []).map((id) => ({ id, campaign: byId.get(id) || null }));
+  const first = cards.find((c) => c.campaign);
+  return { name: first ? String(first.campaign.name || '') : '', cards };
 }
 
 // --- The Analytics picker (D6) -----------------------------------------------------------------

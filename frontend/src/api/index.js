@@ -570,12 +570,15 @@ export const getCampaign = async (id) => http.get(`/api/campaigns/${id}`, {
 // scope; no other filter, so every id the user may see comes back), with the audience count (no
 // no_audience). per_page=all -- the id filter bounds the result (stage-4b S1). No loading model and
 // no store (the table's data and loading state are untouched), no toast (a failed request shows
-// "—", audienceFill.mjs).
-export const getCampaignAudiences = async (ids) => http.get('/api/campaigns', {
+// "—", audienceFill.mjs). Integrations CAMPAIGN-GROUP-MANAGE-SPEC D5 (Stage 2 S4): the group preview
+// page's one quiet read of its ids is this request with { audience: false } (no_audience -- the page
+// shows no counts).
+export const getCampaignAudiences = async (ids, { audience = true } = {}) => http.get('/api/campaigns', {
   params: {
     id: ids,
     no_body: true,
     per_page: 'all',
+    ...(audience ? {} : { no_audience: true }),
   },
   camelCase: campaignCamel('.results.*'),
   disableToast: true,
@@ -890,9 +893,11 @@ export const updateCampaignArchive = async (id, data) => http.put(
   { loading: models.campaigns },
 );
 
-export const deleteCampaign = async (id) => http.delete(
+// Integrations CAMPAIGN-GROUP-MANAGE-SPEC D4 -- `quiet` (the group Delete runner) adds disableToast,
+// as changeCampaignStatus's does; every other caller still toasts.
+export const deleteCampaign = async (id, { quiet = false } = {}) => http.delete(
   `/api/campaigns/${id}`,
-  { loading: models.campaigns },
+  { loading: models.campaigns, disableToast: quiet },
 );
 
 export const deleteCampaigns = (params) => http.delete(

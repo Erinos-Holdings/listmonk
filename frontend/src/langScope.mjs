@@ -140,6 +140,8 @@ export const LANG_APPLICABILITY = Object.freeze({
     }),
   }),
   campaignReview: NONE,
+  // Integrations CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the group preview shows exactly its ids.
+  campaignGroupPreview: NONE,
   campaign: NONE,
   userProfile: NONE,
   settings: NONE,

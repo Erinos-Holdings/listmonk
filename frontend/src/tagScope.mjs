@@ -108,6 +108,8 @@ export const TAG_APPLICABILITY = Object.freeze({
     }),
   }),
   campaignReview: RECORD,
+  // Integrations CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the group preview shows exactly its ids.
+  campaignGroupPreview: NONE,
   campaign: RECORD,
   userProfile: NONE,
   settings: NONE,

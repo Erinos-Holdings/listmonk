@@ -130,3 +130,29 @@ test('I12: startCampaignReview and changeCampaignStatus take { quiet } -> disabl
   assert.match(review, /^export const startCampaignReview = async \(id, \{ quiet = false \} = \{\}\) =>/);
   assert.match(review, /\{ loading: models\.reviews, camelCase: false, disableToast: quiet \}/);
 });
+
+// Integrations CAMPAIGN-GROUP-MANAGE-SPEC M7 -- the group Delete runner's `quiet` option adds
+// disableToast to deleteCampaign the way changeCampaignStatus's does (default off: the per-row
+// Delete still toasts).
+test('M7: deleteCampaign takes { quiet } -> disableToast, as changeCampaignStatus does', () => {
+  const src = readFileSync(new URL('./api/index.js', import.meta.url), 'utf8');
+  const block = (name) => {
+    const start = src.indexOf(`export const ${name} = `);
+    assert.ok(start >= 0, `${name} exported`);
+    const end = src.indexOf('\nexport ', start + 1);
+    return src.slice(start, end < 0 ? undefined : end);
+  };
+  const sig = /\{ quiet = false \} = \{\}\) =>/;
+  const del = block('deleteCampaign');
+  const status = block('changeCampaignStatus');
+  [del, status].forEach((b) => {
+    assert.match(b, sig);
+    assert.match(b, /disableToast: quiet \}/);
+  });
+  assert.match(del, /^export const deleteCampaign = async \(id, \{ quiet = false \} = \{\}\) =>/);
+  assert.match(del, /\{ loading: models\.campaigns, disableToast: quiet \}/);
+  // Never the by-query bulk delete (D1).
+  const groups = readFileSync(new URL('./campaignGroups.mjs', import.meta.url), 'utf8');
+  assert.match(groups, /api\.deleteCampaign\(id, \{ quiet: true \}\)/);
+  assert.doesNotMatch(groups, /deleteCampaigns\(/);
+});
