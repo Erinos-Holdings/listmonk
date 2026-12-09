@@ -304,6 +304,17 @@
       "effect": "plain",
       "gates": [],
       "history": [{ "date": "2026-12-08", "hash": "e76983cf6cf47a4346657e528a0335d825c14d260eb9c8ddc095a678b520ac11", "line": "Added to Call-outs." }]
+    },
+    {
+      "key": "cta-memory-sections",
+      "group": "kaylinn-notes",
+      "page": "claude-team-account",
+      "title": "Importing memory: one section at a time",
+      "context": "From your notes: memory import takes up to 2,000 characters, and pasting a lot at once put everything under Preferences instead of its own sections. The Gmail move's \"Move your memory\" step now says to import one section of Claude's answer at a time.",
+      "accept": "You confirm the note matches what you found. Publish keeps it on the page, no longer red.",
+      "effect": "plain",
+      "gates": [],
+      "history": [{ "date": "2026-12-08", "hash": "97052b009f17ad23a6ae9f92ff03afe5ac82a71ac285b46c0d32344374955f79", "line": "Added to Call-outs." }]
     }
   ]
 }
