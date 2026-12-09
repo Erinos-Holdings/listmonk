@@ -432,7 +432,7 @@ export function statusTdAttrs(row) {
 // available" permanently. An enabled entry's hover is its label.
 export const GROUP_ACTIONS = Object.freeze([
   {
-    action: 'inspect', icon: 'creation', label: 'campaigns.review.openToInspect', tip: 'campaigns.review.openToInspect', enabled: true,
+    action: 'inspect', icon: 'creation', label: 'campaigns.group.inspectAll', tip: 'campaigns.group.inspectAll', enabled: true,
   },
   {
     action: 'start', icon: 'rocket-launch-outline', label: 'campaigns.start', tip: 'campaigns.start', enabled: true,
@@ -672,8 +672,11 @@ export function resumeBacklog(members) {
 
 // D4 (review S10) -- a page filter narrows the members: any list-request filter but the search
 // (D10: a search returns whole groups). params is campaignStatusFilter.mjs::campaignFilterParams'.
+// Stage 4 R4: the kind pill (`evergreen`) is not counted -- it is always sent, and a set's language
+// variants share a kind, so it would make the line permanent.
 export function filterOn(params) {
-  return Object.keys(params || {}).some((k) => k !== 'query' && params[k] !== undefined && params[k] !== null && params[k] !== '');
+  return Object.keys(params || {}).some((k) => k !== 'query' && k !== 'evergreen'
+    && params[k] !== undefined && params[k] !== null && params[k] !== '');
 }
 
 // D4 -- a member's To send for the modal: null for an automation; { state } while its audience
@@ -709,22 +712,12 @@ export function confirmable(state) {
 }
 
 // D4/D5 (review S1) -- the clicked row's members in a refetched grouped response: the top-level
-// row with the same key, else the one sharing most of the previous member ids; null when none.
-export function freshGroupMembers(results, key, memberIds = []) {
+// row with the same key, else null (Stage 4 R3: never a nearby group -- the view says the group
+// changed and opens nothing).
+export function freshGroupMembers(results, key) {
   const rows = isGroupedResults(results) ? results.filter((g) => g.kind !== 'campaign') : [];
   const byKey = rows.find((g) => groupKey(g) === key);
-  if (byKey) return byKey.campaigns;
-  const prev = new Set(memberIds);
-  let best = null;
-  let bestN = 0;
-  rows.forEach((g) => {
-    const n = g.campaigns.filter((c) => prev.has(c.id)).length;
-    if (n > bestN) {
-      best = g;
-      bestN = n;
-    }
-  });
-  return best ? best.campaigns : null;
+  return byKey ? byKey.campaigns : null;
 }
 
 // D9 -- the analytics glyph's route: every member id of the row as shown.

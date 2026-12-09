@@ -895,7 +895,10 @@ export default Vue.extend({
 
     chipState(key, id) {
       const e = this.groupInspect[key] && this.groupInspect[key].byId[id];
-      return e ? inspectChip(this.memberById(id), e.latest, e.startFailed) : 'open';
+      if (!e) return 'open';
+      // Stage 4b F1: the server's accepted verdict outranks a sticky failure (a dropped poll read).
+      const m = this.memberById(id);
+      return inspectChip(m, e.latest, e.startFailed && !(m && m.reviewPassed === true));
     },
 
     chipType(state) {
@@ -930,7 +933,8 @@ export default Vue.extend({
     },
 
     startInspectPoll() {
-      if (this.inspectPollID || this.runningInspectIds().length === 0) {
+      // Stage 4 R1: never start a timer on a left page (an Inspect click whose starts answered late).
+      if (this.isGone || this.inspectPollID || this.runningInspectIds().length === 0) {
         return;
       }
       this.inspectPollID = setInterval(this.pollInspect, 5000);
@@ -943,7 +947,8 @@ export default Vue.extend({
 
     // D3.4 -- every 5 s, the quiet latest-review read of each running chip's member; once none is
     // running, ONE list refetch (review_passed, and with it `ready`, comes from the server) and stop.
-    // A failed read keeps the chip as it was.
+    // A failed read marks the chip `failed` (Stage 4 R2: it ends that member's poll and never leaves
+    // it blocking Start as "Inspecting"); its link still opens the checklist, and Inspect re-runs it.
     async pollInspect() {
       if (this.inspectPolling) {
         return;
@@ -951,15 +956,21 @@ export default Vue.extend({
       const ids = this.runningInspectIds();
       if (ids.length > 0) {
         this.inspectPolling = true;
+        const each = (id, fn) => Object.values(this.groupInspect).forEach((s) => {
+          if (s.byId[id]) fn(s.byId[id]);
+        });
         try {
           await Promise.all(ids.map((id) => this.$api.getCampaignReview(id, true).then((latest) => {
-            Object.values(this.groupInspect).forEach((s) => {
-              if (s.byId[id]) Vue.set(s.byId[id], 'latest', latest);
-            });
-          }, () => {})));
+            each(id, (e) => Vue.set(e, 'latest', latest));
+          }, () => {
+            each(id, (e) => Vue.set(e, 'startFailed', true));
+          })));
         } finally {
           this.inspectPolling = false;
         }
+      }
+      if (this.isGone) {
+        return;
       }
       if (this.inspectPollID && this.runningInspectIds().length === 0) {
         this.stopInspectPoll();
@@ -980,8 +991,15 @@ export default Vue.extend({
       } finally {
         Vue.delete(this.groupBusy, row.key);
       }
-      const members = freshGroupMembers(data && data.results, row.key, row.memberIds);
+      if (this.isGone) {
+        return;
+      }
+      // Stage 4 R3/R5: the same group key or nothing -- never a nearby group; say why nothing opened.
+      const members = data ? freshGroupMembers(data.results, row.key) : null;
       if (!members) {
+        if (data) {
+          this.$utils.toast(this.$t('campaigns.group.changed'));
+        }
         return;
       }
       const state = groupActionState(action, members, this.groupCtx);
@@ -1023,7 +1041,9 @@ export default Vue.extend({
         m.busy = false;
         Vue.delete(this.groupBusy, m.rowKey);
       }
-      this.refreshCampaigns();
+      if (!this.isGone) {
+        this.refreshCampaigns();
+      }
     },
 
     closeGroupModal() {
@@ -1853,7 +1873,9 @@ export default Vue.extend({
   destroyed() {
     this.$root.$off('page.refresh', this.refreshCampaigns);
     clearInterval(this.pollID);
-    // CAMPAIGN-GROUP-ACTIONS-SPEC D3.4 -- the strip's poll stops on route leave.
+    // CAMPAIGN-GROUP-ACTIONS-SPEC D3.4 -- the strip's poll stops on route leave; isGone (non-reactive)
+    // stops any group action still awaiting from starting a timer or a refetch afterwards (Stage 4 R1).
+    this.isGone = true;
     this.stopInspectPoll();
   },
 });

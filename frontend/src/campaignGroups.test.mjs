@@ -529,7 +529,7 @@ test('I2: groupActionState -- Inspect per permission, gate, inspectable members'
   ];
   const st = groupActionState('inspect', members, CTX);
   assert.equal(st.enabled, true);
-  assert.equal(st.tip, 'campaigns.review.openToInspect');
+  assert.equal(st.tip, 'campaigns.group.inspectAll');
   assert.deepEqual(st.eligible, [1, 5]);
   assert.deepEqual(st.skipped, [{ id: 2, reason: 'accepted' }, { id: 3, reason: 'notGated' }, { id: 4, reason: 'notGated' }]);
   assert.deepEqual(st.blocked, []);
@@ -595,7 +595,7 @@ test('I2: groupActionState -- Start and Pause per permission and mixed statuses'
   ['later', 'noPermission', 'reviewOff', 'noneToInspect', 'noneToStart', 'noneToPause', 'inspectStarted', 'filterOn',
     'duplicateLang', 'resumeBacklog', 'reason.draftSendAt', 'reason.notAccepted', 'reason.inspecting', 'reason.accepted',
     'reason.notGated', 'chip.running', 'chip.failed', 'chip.ready', 'chip.open', 'result.started', 'result.resumed',
-    'result.paused'].forEach((k) => assert.ok(en[`campaigns.group.${k}`], k));
+    'result.paused', 'inspectAll', 'changed'].forEach((k) => assert.ok(en[`campaigns.group.${k}`], k));
   assert.equal(en['campaigns.group.phase2'], undefined);
 });
 
@@ -760,6 +760,9 @@ test('D4 helpers: filterOn, memberToSend, freshGroupMembers', () => {
   assert.equal(filterOn({ query: '', list_id: [3] }), true);
   assert.equal(filterOn({ query: '', lang: 'en' }), true);
   assert.equal(filterOn({ query: '', status: 'paused' }), true);
+  // Stage 4 R4: the kind pill alone is not a filter.
+  assert.equal(filterOn({ query: '', evergreen: false }), false);
+  assert.equal(filterOn({ query: '', evergreen: true }), false);
 
   assert.equal(memberToSend(cm(1, 'paused', { evergreen: true })), null);
   assert.deepEqual(memberToSend(cm(1, 'draft', { audiencePending: true })), { state: 'pending', count: null });
@@ -769,9 +772,8 @@ test('D4 helpers: filterOn, memberToSend, freshGroupMembers', () => {
 
   const g = (kind, ids) => ({ kind, campaigns: ids.map((id) => cm(id, 'paused')) });
   const results = [g('set', [5, 4]), g('campaign', [3]), g('set', [8, 7, 6])];
-  assert.deepEqual(freshGroupMembers(results, 'set:8', []).map((c) => c.id), [8, 7, 6]);
-  // A new newest member changed the key: the row sharing the most previous ids.
-  assert.deepEqual(freshGroupMembers(results, 'set:2', [7, 6]).map((c) => c.id), [8, 7, 6]);
-  assert.equal(freshGroupMembers(results, 'set:2', [99]), null);
-  assert.equal(freshGroupMembers([cm(1, 'draft')], 'set:1', [1]), null);
+  assert.deepEqual(freshGroupMembers(results, 'set:8').map((c) => c.id), [8, 7, 6]);
+  // Stage 4 R3: a changed key opens nothing -- never the row sharing the most former members.
+  assert.equal(freshGroupMembers(results, 'set:2'), null);
+  assert.equal(freshGroupMembers([cm(1, 'draft')], 'set:1'), null);
 });

@@ -399,6 +399,8 @@
     "campaigns.fromAddress": "From address",
     "campaigns.fromAddressPlaceholder": "Your Name <noreply@yoursite.com>",
     "campaigns.group.later": "Not yet available for a group",
+    "campaigns.group.inspectAll": "Inspect every member not yet accepted",
+    "campaigns.group.changed": "This group changed — the list was reloaded. Click again on the updated row.",
     "campaigns.group.notForGroups": "Not available for a group",
     "campaigns.group.noPermission": "You do not have permission to do this",
     "campaigns.group.reviewOff": "Campaign inspection is turned off",
