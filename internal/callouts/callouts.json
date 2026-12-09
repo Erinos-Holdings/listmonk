@@ -188,12 +188,12 @@
       "key": "sms-naming-convention",
       "group": "open-points",
       "page": "sms-admin",
-      "title": "A naming convention for slugs and tracking tags",
-      "context": "SMS Admin accepts any valid short-link slug and tracking tag. The question: do we want a convention, for example brand-campaign slugs and utm_source=sms, so links and reports read the same across brands?",
-      "accept": "You agree: no naming convention for now; any valid slug or tag stays allowed. Publish removes this open point from the SMS Admin page.",
+      "title": "The SMS link naming convention",
+      "context": "Since Dec 9, 2026 a new short link starts with utm_source=clerk and utm_medium=sms, a utm_campaign built from the brand and campaign, and a brand-campaign slug hint. Daryl Olson set this to match email. The page fills these in and does not enforce them. Still open: utm_content is left empty, and a short link cannot credit each reader's creator.",
+      "accept": "You agree with the convention as filled in: clerk and sms tags, brand_Campaign-Name for utm_campaign and brand-campaign slugs, not enforced. Publish removes this open point from the SMS Admin page.",
       "effect": "remove",
       "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "c6d85d1af30ba429201106648ee96de34639f4b2d0c3386070a9d549c6723bd0", "line": "Added to Call-outs." }, { "date": "2026-12-08", "hash": "b938bf6c26162bfdb64a8b707356e4735baa61fc11741248e5f82319f55bfbcf", "line": "Unnumbered: the page's other two SMS open points were removed." }]
+      "history": [{ "date": "2026-12-07", "hash": "c6d85d1af30ba429201106648ee96de34639f4b2d0c3386070a9d549c6723bd0", "line": "Added to Call-outs." }, { "date": "2026-12-08", "hash": "b938bf6c26162bfdb64a8b707356e4735baa61fc11741248e5f82319f55bfbcf", "line": "Unnumbered: the page's other two SMS open points were removed." }, { "date": "2026-12-09", "hash": "7d17cfaf17ab4b04759897c4be2a1c4b82ab1ab240f5a4550a9789556a6f2c38", "line": "Convention set: new links start with clerk and sms tags, a derived utm_campaign and a slug hint; the open point now asks Marketing to confirm it." }]
     },
     {
       "key": "ba-marked-late",

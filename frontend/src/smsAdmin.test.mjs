@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createBody, filterLinks, formFromLink, isLinkTarget, linkErrorMessage, shortUrl, smsTime, updateBody,
-  DEFAULT_LINK_FILTER,
+  createBody, filterLinks, followUtmCampaign, formFromLink, isLinkTarget, linkErrorMessage, newLinkForm, shortUrl,
+  smsTime, updateBody, utmCampaignFor, DEFAULT_LINK_FILTER, UTM_DEFAULTS,
 } from './smsAdmin.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
@@ -41,7 +41,7 @@ test('the filter defaults to Active and an absent active reads as active', () =>
   assert.deepEqual(filterLinks(null, 'all'), []);
 });
 
-test('the bodies: create carries the slug, update the whole record and active; no UTM defaults', () => {
+test('the bodies: create carries the slug, update the whole record and active; the bodies add no UTM value', () => {
   const stored = {
     slug: 'tg-nov',
     target: 'https://x.test/',
@@ -84,4 +84,39 @@ test('a 409 is the slug-taken message; anything else is the server text', () => 
   assert.equal(linkErrorMessage(409, 'slug exists', t), 'That slug is taken — pick another or edit the existing link');
   assert.equal(linkErrorMessage(400, 'target must be https', t), 'target must be https');
   assert.equal(linkErrorMessage(502, '', t), en['sms.adminUnavailable']);
+});
+
+test('convention — a new link starts with the SMS counterparts of the email tags; an edit does not', () => {
+  assert.deepEqual(UTM_DEFAULTS, { utm_source: 'clerk', utm_medium: 'sms' });
+  const form = newLinkForm();
+  assert.equal(form.utm_source, 'clerk');
+  assert.equal(form.utm_medium, 'sms');
+  assert.equal(form.utm_campaign, '');
+  assert.equal(form.slug, '');
+  assert.equal(form.active, true);
+  // The defaults reach the body because they are in the form.
+  assert.equal(createBody({ ...form, target: 'https://x.test/' }).utm_medium, 'sms');
+  // A cleared default is sent empty, not put back.
+  assert.equal(createBody({ ...form, utm_source: '', target: 'https://x.test/' }).utm_source, '');
+  // A stored link with no tags stays untagged in the edit form.
+  assert.equal(formFromLink({ slug: 'a', target: 'https://x.test/' }).utm_source, '');
+});
+
+test('convention — utm_campaign is brand_Campaign-Name, as the email value without its language', () => {
+  assert.equal(utmCampaignFor('ruze', 'No Nicotine'), 'ruze_No-Nicotine');
+  assert.equal(utmCampaignFor('thirstygirl', '  Holiday   Last  Call '), 'thirstygirl_Holiday-Last-Call');
+  assert.equal(utmCampaignFor('', 'Restock'), 'Restock');
+  assert.equal(utmCampaignFor('bnkd', ''), 'bnkd');
+  assert.equal(utmCampaignFor('', ''), '');
+  assert.equal(utmCampaignFor(null, undefined), '');
+});
+
+test('convention — utm_campaign follows brand and campaign until it is typed over', () => {
+  assert.equal(followUtmCampaign('', '', 'ruze'), 'ruze');
+  assert.equal(followUtmCampaign('ruze', 'ruze', 'ruze_Restock'), 'ruze_Restock');
+  assert.equal(followUtmCampaign('my-own', 'ruze', 'ruze_Restock'), 'my-own');
+  // Cleared by hand while a value was derived: stays cleared.
+  assert.equal(followUtmCampaign('', 'ruze', 'ruze_Restock'), '');
+  // Typed back to the derived value: follows again.
+  assert.equal(followUtmCampaign('ruze_Restock', 'ruze_Restock', 'ruze_Restock-2'), 'ruze_Restock-2');
 });
