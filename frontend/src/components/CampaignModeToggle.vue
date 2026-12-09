@@ -62,7 +62,6 @@ export default Vue.extend({
 .campaign-mode-toggle {
   display: inline-flex;
   align-items: center;
-  margin-left: 0.75rem;
   .switch {
     margin-right: 0;
     white-space: nowrap;

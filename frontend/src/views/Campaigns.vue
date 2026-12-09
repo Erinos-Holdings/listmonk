@@ -35,8 +35,8 @@
       pagination-position="both" @page-change="onPageChange" :current-page="queryParams.page"
       :per-page="tablePaging.perPage" :total="tablePaging.total" hoverable :checkable="!groupMode" backend-sorting @sort="onSort">
       <template #top-left>
-        <!-- Fork (integrations JOURNEY-UX-SPEC A1.15) -- the scope toggle far left, then the list
-             filter, then the search. -->
+        <!-- Fork (integrations JOURNEY-UX-SPEC A1.15) -- the scope toggle far left, then the search,
+             then the list filter (the user, 2026-12-09: Lists right of the search). -->
         <!-- Page model 2 (2026-12-02): the page toolbar (style.scss .page-toolbar). -->
         <div class="page-toolbar">
           <div>
@@ -87,6 +87,20 @@
               {{ $tc('campaigns.idScope', queryParams.routeIDs.length, { num: queryParams.routeIDs.length }) }}
             </b-tag>
           </div>
+          <div class="toolbar-search">
+            <form @submit.prevent="onSearch">
+              <div>
+                <b-field>
+                  <b-input v-model="queryParams.query" name="query" expanded
+                    :placeholder="$t('campaigns.queryPlaceholder')" icon="magnify" ref="query"
+                    :class="{ 'filter-active': !!queryParams.query }" />
+                  <p class="controls">
+                    <b-button native-type="submit" type="is-primary" icon-left="magnify" />
+                  </p>
+                </b-field>
+              </div>
+            </form>
+          </div>
           <div>
             <!-- Fork (list filter) -- server-side list_id filter on GET /api/campaigns.
                  Single-select (the API param is repeatable); "All lists" sends no param.
@@ -109,20 +123,6 @@
                 </optgroup>
               </b-select>
             </b-field>
-          </div>
-          <div class="toolbar-search">
-            <form @submit.prevent="onSearch">
-              <div>
-                <b-field>
-                  <b-input v-model="queryParams.query" name="query" expanded
-                    :placeholder="$t('campaigns.queryPlaceholder')" icon="magnify" ref="query"
-                    :class="{ 'filter-active': !!queryParams.query }" />
-                  <p class="controls">
-                    <b-button native-type="submit" type="is-primary" icon-left="magnify" />
-                  </p>
-                </b-field>
-              </div>
-            </form>
           </div>
         </div>
 
@@ -226,7 +226,7 @@
           <p>
             <button type="button" class="expand-btn" :aria-expanded="props.row.expanded ? 'true' : 'false'"
               :aria-label="$t(props.row.expanded ? 'campaigns.group.collapse' : 'campaigns.group.expand')"
-              data-cy="group-toggle" @click.prevent="toggleGroup(props.row)" />
+              data-cy="group-toggle" @click.prevent="toggleGroup(props.row, $event)" />
             <b-tag v-if="groupChip(props.row)" class="is-small brand-chip" data-cy="group-brand-chip">
               {{ groupChip(props.row) }}
             </b-tag>
@@ -840,14 +840,33 @@ export default Vue.extend({
       });
     },
 
-    toggleGroup(row) {
+    toggleGroup(row, ev) {
       const i = this.expandedGroups.indexOf(row.key);
       if (i === -1) {
         this.expandedGroups.push(row.key);
+        this.revealGroup(ev && ev.currentTarget);
       } else {
         this.expandedGroups.splice(i, 1);
       }
       this.savePage();
+    },
+
+    // The user, 2026-12-09: expanding a group near the bottom of the screen scrolls just enough to
+    // show its last member row (nothing moves when it is already in view).
+    revealGroup(btn) {
+      const tr = btn && btn.closest('tr');
+      if (!tr) {
+        return;
+      }
+      this.$nextTick(() => {
+        let last = tr;
+        while (last.nextElementSibling && last.nextElementSibling.classList.contains('campaign-group-member')) {
+          last = last.nextElementSibling;
+        }
+        if (last !== tr) {
+          last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      });
     },
 
     // Integrations PAGE-STATE-SPEC D6 -- what the page shows is what the session keeps (the fetch's

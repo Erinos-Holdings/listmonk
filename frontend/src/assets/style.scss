@@ -504,19 +504,11 @@ $trigger-label-indent: calc(2rem - 1px);
     // .navbar-item side padding would push the selector 0.75rem past it.
     padding-left: 0;
     padding-right: 0;
-    // The same gap the Campaigns page keeps between its list dropdown and the search box
-    // (two Bulma columns: 2 × 0.75rem).
-    // Polish 2026-11-14: the launch filter is last (right of the language toggle), gap on its left.
-    .launch-filter {
-      margin-left: 1.5rem;
-    }
-    // Fork (naming standard, NAMING-STANDARD-SPEC D2) -- the language toggle, the same gap.
-    .language-toggle {
-      margin-left: 1.5rem;
-    }
-    // Fork (CAMPAIGN-TAG-FILTER-SPEC D4) -- the Tag selector, the same gap and the selector's box.
+    // The user, 2026-12-09: the page toolbar's gap (.page-toolbar, 0.75rem) between every global
+    // control, one rule for the row (no per-control margins).
+    gap: 0.75rem;
+    // Fork (CAMPAIGN-TAG-FILTER-SPEC D4) -- the Tag selector, the selector's box.
     .tag-selector {
-      margin-left: 1.5rem;
       .select select {
         border: 1px solid $primary;
       }
@@ -1306,9 +1298,9 @@ body.is-noscroll {
     // The caps label centred on its cap height, not the font's ascender/descender box, so it reads
     // centred at 100% zoom too (browsers without text-box fall back to line-height centring).
     .inspect-text { text-box: trim-both cap alphabetic; }
-    // The AI glyph (mdi creation) draws its ink ~0.11em above its icon box's centre (measured at 8x,
-    // 2026-12-09): nudged down so it reads centred in the button.
-    .icon { transform: translateY(0.11em); }
+    // No nudge on the AI glyph (mdi creation): its ink is centred on the fontello em box (font
+    // metrics, USE_TYPO_METRICS set), so it centres as is. A former 0.11em nudge put it low (the
+    // user's screenshot, 2026-12-09).
     // The checklist's own Passed green ($green, the success tag; the user, 2026-12-09).
     &.is-passed { background: $green; color: $white; }
     &.is-blocked { background: #f5c242; color: #4a3500; }
@@ -2148,7 +2140,8 @@ table.table > caption .caption-note {
 .tag {
   border-radius: 30px !important;
   border: 0;
-  padding: 0 20px !important;
+  // The user, 2026-12-09: a natural pill fit (was 20px a side).
+  padding: 0 10px !important;
 
   &.is-small {
     font-size: 0.65rem;
@@ -3482,6 +3475,15 @@ section.campaigns {
       border-left: 3px solid $grey-lighter;
     }
 
+    // The user, 2026-12-09: the row action glyphs (Start, Cancel, Preview, Clone, Analytics, Delete;
+    // a group's glyph row too) a tad larger -- 16px over the 14px text. The inspection toggles
+    // (.inspect-btn) keep their size.
+    td.actions a:not(.inspect-btn) .icon.is-small {
+      width: 1.15rem;
+      height: 1.15rem;
+      font-size: 1.15rem;
+    }
+
     td {
       .tags {
         margin-top: 5px;
@@ -4179,12 +4181,7 @@ th.role-toggle-select a {
     flex-wrap: wrap;
     padding-left: 0.75rem; // no measured offset here: keep Bulma's navbar-item spacing
     padding-right: 0.75rem;
-    .launch-filter {
-      margin-left: 0.5rem; // last in the row since polish 2026-11-14
-    }
-    .tag-selector {
-      margin-left: 0.5rem;
-    }
+    gap: 0.5rem;
   }
 }
 
