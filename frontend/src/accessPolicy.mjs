@@ -100,7 +100,8 @@ export function canViewBrand(profile) {
 
 // D10: route guards for analytics-only users only. Returns the location to redirect to, or null
 // (no redirect -- every other user, and a profile not yet loaded).
-const TO_DASHBOARD = ['campaigns', 'campaign', 'campaignReview', 'media', 'templates'];
+// campaignGroupPreview: integrations CAMPAIGN-GROUP-MANAGE-SPEC Stage 4 R1.
+const TO_DASHBOARD = ['campaigns', 'campaign', 'campaignReview', 'campaignGroupPreview', 'media', 'templates'];
 const TO_LISTS = ['forms', 'list'];
 
 // eslint-disable-next-line no-unused-vars

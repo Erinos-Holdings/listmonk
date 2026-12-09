@@ -113,7 +113,7 @@ test('canManageBrandPersonas: Super Admin and lists:manage_all only', () => {
 
 test('I7 routeRedirect: analytics-only users only', () => {
   const p = census[18];
-  ['campaigns', 'campaign', 'campaignReview', 'media', 'templates', 'brands', 'brand'].forEach((r) => {
+  ['campaigns', 'campaign', 'campaignReview', 'campaignGroupPreview', 'media', 'templates', 'brands', 'brand'].forEach((r) => {
     assert.deepEqual(routeRedirect(p, r, { id: 1 }), { name: 'dashboard' }, r);
   });
   assert.deepEqual(routeRedirect(p, 'forms', {}), { name: 'lists' });
@@ -129,7 +129,7 @@ test('I7 routeRedirect: analytics-only users only', () => {
 
   // Every other current role: never redirected, on any guarded route.
   Object.entries(census).filter(([id]) => id !== '18').forEach(([id, prof]) => {
-    ['campaigns', 'campaign', 'campaignReview', 'media', 'templates', 'brands', 'brand', 'forms', 'list'].forEach((r) => {
+    ['campaigns', 'campaign', 'campaignReview', 'campaignGroupPreview', 'media', 'templates', 'brands', 'brand', 'forms', 'list'].forEach((r) => {
       assert.equal(routeRedirect(prof, r, {}), null, `role ${id} ${r}`);
     });
   });
