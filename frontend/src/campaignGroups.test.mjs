@@ -16,7 +16,7 @@ import {
   GROUP_PREVIEW_ROUTE, groupActionPlan, groupPreviewRoute, hasSent, isCancellable, parsePreviewIds, previewCards,
   reasonDanger, resultWarnings, runGroupDelete,
   displayedRunningIds, displayedState, groupInspectState, overlayFailed, overlayRunning, overlaySettled, pollIds,
-  refetchOnReturn, settledIds,
+  refetchOnReturn, settledIds, supersededIds,
 } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import * as campaignGroups from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { GUIDE_MIN_COLUMN } from './brandUsage.mjs'; // eslint-disable-line import/extensions
@@ -676,16 +676,21 @@ const ov = (over = {}) => ({
 const SERVER_STATES = ['none', 'running', 'edited', 'blocked', 'failed', 'passed'];
 
 test('F2: displayedState -- overlay running > server passed > overlay failed > server state > none', () => {
-  // The overlay's running: a start answered 200/409 and no poll read yet, or the latest read is running.
+  // The overlay's running: every entry not refused -- not yet read, read running, or settled and
+  // waiting for the refetch (Stage 4 R1: never back to the pre-click server state).
   assert.equal(overlayRunning(ov()), true);
   assert.equal(overlayRunning(ov({ latest: latestOf('running') })), true);
-  assert.equal(overlayRunning(ov({ latest: latestOf('complete') })), false);
+  assert.equal(overlayRunning(ov({ latest: latestOf('complete') })), true);
+  assert.equal(overlayRunning(ov({ latest: latestOf('failed') })), true);
   assert.equal(overlayRunning(ov({ startFailed: true })), false);
   assert.equal(overlayRunning(null), false);
+  // The overlay's failed: a refused start or a failed read only (Stage 4 R3: a failed RUN settles
+  // and is read from the server after the refetch).
   assert.equal(overlayFailed(ov({ startFailed: true })), true);
-  assert.equal(overlayFailed(ov({ latest: latestOf('failed') })), true);
+  assert.equal(overlayFailed(ov({ latest: latestOf('failed') })), false);
   assert.equal(overlayFailed(ov({ latest: latestOf('complete') })), false);
   assert.equal(overlayFailed(undefined), false);
+  assert.equal(overlaySettled(ov({ latest: latestOf('failed') })), true);
   SERVER_STATES.forEach((s) => {
     // 1. overlay running wins over everything, the server's passed included.
     assert.equal(displayedState(s, ov()), 'running', `${s} + overlay running`);
@@ -693,10 +698,11 @@ test('F2: displayedState -- overlay running > server passed > overlay failed > s
     // 2/3. the server's passed outranks a sticky overlay failure; any other server state does not.
     const failed = displayedState(s, ov({ startFailed: true }));
     assert.equal(failed, s === 'passed' ? 'passed' : 'failed', `${s} + overlay failed`);
-    assert.equal(displayedState(s, ov({ latest: latestOf('failed') })), s === 'passed' ? 'passed' : 'failed', `${s} + latest failed`);
-    // 4. no overlay (or a settled one): the server's state.
+    // A settled entry (complete or failed run) reads running until the refetch drops it (Stage 4 R1).
+    assert.equal(displayedState(s, ov({ latest: latestOf('failed') })), 'running', `${s} + settled failed`);
+    assert.equal(displayedState(s, ov({ latest: latestOf('complete') })), 'running', `${s} + settled`);
+    // 4. no overlay: the server's state.
     assert.equal(displayedState(s, null), s, `${s} alone`);
-    assert.equal(displayedState(s, ov({ latest: latestOf('complete') })), s, `${s} + settled`);
   });
   // 5. absent server state -> none.
   assert.equal(displayedState(undefined, null), 'none');
@@ -750,6 +756,21 @@ test('F8: the poll set is the displayed-running ids, the server running included
   assert.equal(overlaySettled(overlay[1]), false);
   assert.equal(overlaySettled(overlay[6]), false);
   assert.deepEqual(settledIds(overlay), [5]);
+  // Stage 4 R1: an overlay-started run whose read saw it complete (server still `none`) stays
+  // displayed running -- and its click opens, never a second start -- until the refetch.
+  const done = { 1: ov({ latest: latestOf('complete') }) };
+  assert.deepEqual(displayedRunningIds([rows[0]], done), [1]);
+  assert.deepEqual(pollIds([rows[0]], done), []);
+  assert.deepEqual(settledIds(done), [1]);
+  // Stage 4b B2: a landed fetch drops only the ids settled when it was SENT and still settled now.
+  const now = {
+    1: ov({ latest: latestOf('complete') }), // settled at send and now -> dropped
+    2: ov({ latest: latestOf('failed') }), // settled only after the send -> kept for the next fetch
+    3: ov(), // settled at send, re-clicked (pending) since -> kept
+  };
+  assert.deepEqual(supersededIds([1, 3], now), [1]);
+  assert.deepEqual(supersededIds([], now), []);
+  assert.deepEqual(supersededIds(undefined, now), []);
   // groupActionState's ctx.inspecting is the displayed-running set: Start blocks those members.
   const startable = rows.map((c) => ({ ...c, status: 'paused', reviewPassed: true }));
   const st = groupActionState('start', startable, { ...CTX, inspecting: new Set(displayedRunningIds(rows, overlay)) });

@@ -30,7 +30,8 @@
          its member rows -- the unmodified server rows, through the same column templates -- when
          expanded. Not checkable then, and no bulk bar (bulk actions are Phase 2/3). -->
     <b-table :data="tableData" :caption="$filterCaption({ tag: true, allBrands: true })" :loading="loading.campaigns" :row-class="highlightedRow"
-      @check-all="onTableCheck" @check="onTableCheck" :checked-rows.sync="bulk.checked" paginated backend-pagination
+      @check-all="onTableCheck" @check="onTableCheck" :checked-rows.sync="bulk.checked"
+      :custom-is-checked="(a, b) => a.id === b.id" paginated backend-pagination
       pagination-position="both" @page-change="onPageChange" :current-page="queryParams.page"
       :per-page="campaigns.perPage" :total="campaigns.total" hoverable :checkable="!groupMode" backend-sorting @sort="onSort">
       <template #top-left>
@@ -655,7 +656,7 @@ import {
   GROUP_ACTIONS, flattenGroups, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
   resumeBacklog, runGroupInspect, isInspectable,
-  displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds,
+  displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds, supersededIds,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
   audienceState, failAudience, fillFromList, pendingIds,
@@ -997,10 +998,11 @@ export default Vue.extend({
       return pollIds(this.pageRows(), this.inspectOverlay);
     },
 
-    // After every list fetch: drop the overlay entries the fetch superseded, then poll whatever is
-    // running (an inspection started on the campaign page or by another user too).
-    afterListFetch() {
-      settledIds(this.inspectOverlay).forEach((id) => Vue.delete(this.inspectOverlay, id));
+    // After every list fetch: drop the overlay entries settled when the fetch was SENT and still
+    // settled (campaignGroups.mjs::supersededIds), then poll whatever is running (an inspection
+    // started on the campaign page or by another user too).
+    afterListFetch(sentSettled) {
+      supersededIds(sentSettled, this.inspectOverlay).forEach((id) => Vue.delete(this.inspectOverlay, id));
       this.startInspectPoll();
     },
 
@@ -1017,8 +1019,9 @@ export default Vue.extend({
       this.inspectPollID = null;
     },
 
-    // D3.4 -- every 5 s, the quiet latest-review read of each polled id; once none is left, ONE list
-    // refetch (review_state comes from the server) and stop. A failed read marks the id `failed`
+    // D3.4 -- every 5 s, the quiet latest-review read of each polled id; a list refetch on the tick
+    // any run settles (review_state comes from the server; a failed refetch retries next tick), and
+    // stop once nothing is polled or settled (Stage 4 R1). A failed read marks the id `failed`
     // (Stage 4 R2: it ends that id's poll and never leaves it blocking Start as "Inspecting"); its
     // control still opens the checklist.
     async pollInspect() {
@@ -1042,9 +1045,13 @@ export default Vue.extend({
       if (this.isGone) {
         return;
       }
-      if (this.inspectPollID && this.inspectPollIds().length === 0) {
-        this.stopInspectPoll();
+      // Stage 4 R1: refetch as soon as any run settles (its row reads running until then), and stop
+      // only once nothing is polled or waiting for a refetch (a failed refetch retries next tick).
+      if (settledIds(this.inspectOverlay).length > 0 && this.listFetchInFlight === 0) {
         this.refreshCampaigns();
+      }
+      if (this.inspectPollID && this.inspectPollIds().length === 0 && settledIds(this.inspectOverlay).length === 0) {
+        this.stopInspectPoll();
       }
     },
 
@@ -1479,10 +1486,13 @@ export default Vue.extend({
       // the inspection poll picks up any running row; the in-flight count guards the return refetch.
       this.listFetchInFlight += 1;
       this.listFetchStarted = true;
+      // Stage 4 R1 -- a fetch supersedes only the entries already settled when it was sent (a run
+      // that settles mid-flight waits for the next fetch, whose rows carry its verdict).
+      const supersedes = settledIds(this.inspectOverlay);
       const landed = (data) => {
         this.listFetchInFlight -= 1;
         this.fillAudiences();
-        this.afterListFetch();
+        this.afterListFetch(supersedes);
         return data;
       };
       const failed = () => {

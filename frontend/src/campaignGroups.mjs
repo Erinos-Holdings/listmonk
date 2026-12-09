@@ -686,23 +686,25 @@ export function groupActionPlan(action) {
 
 const latestStatus = (o) => (o && o.latest && o.latest.review ? o.latest.review.status : null);
 
-// The overlay's `running`: a start answered 200/409 and no poll read yet, or the latest read is running.
+// The overlay's `running`: every entry whose start was not refused (and no poll read failed) -- a
+// start answered 200/409 and not yet read, a read still running, or a read that saw the run end and
+// waits for the list refetch (Stage 4 R1: the row never falls back to its pre-click server state,
+// so a finished run is never offered as "inspect" again). The refetch drops a settled entry.
 export function overlayRunning(o) {
-  if (!o || o.startFailed) return false;
-  return o.latest === null || o.latest === undefined || latestStatus(o) === 'running';
+  return !!o && !o.startFailed;
 }
 
-// The overlay's `failed`: the start was refused, a poll read failed, or the latest review failed.
+// The overlay's `failed`: the start was refused or a poll read failed (a failed RUN is settled and
+// read from the server's state after the refetch -- Stage 4 R3).
 export function overlayFailed(o) {
-  return !!o && (!!o.startFailed || latestStatus(o) === 'failed');
+  return !!o && !!o.startFailed;
 }
 
-// A poll read saw the inspection end (neither running nor failed): the entry waits for the list
-// refetch, which carries the server's verdict; it is dropped after that fetch (settledIds).
+// A poll read saw the inspection end (complete or failed): the entry waits for the list refetch,
+// which carries the server's verdict; it is dropped after that fetch (settledIds).
 export function overlaySettled(o) {
   if (!o || o.startFailed || !o.latest) return false;
-  const st = latestStatus(o);
-  return st !== 'running' && st !== 'failed';
+  return latestStatus(o) !== 'running';
 }
 
 // D3 -- a row's displayed state, first match: the overlay's running; the server's passed (it
@@ -742,9 +744,18 @@ export function pollIds(rows, overlay) {
   return displayedRunningIds(rows, overlay).filter((id) => !overlaySettled(overlayOf(overlay, id)));
 }
 
-// The overlay ids a list fetch supersedes (settled entries); failures stay until the server passes.
+// The overlay's settled ids (a fetch sent after they settled carries their verdict); refused starts
+// and failed reads are never settled and stay until the server passes.
 export function settledIds(overlay) {
   return Object.keys(overlay || {}).filter((k) => overlaySettled(overlay[k])).map(Number);
+}
+
+// Stage 4 R1 / 4b B2 -- the ids a landed list fetch drops: those settled when it was SENT
+// (sentSettled) that are still settled now (a run settling mid-flight, or a new click since, keeps
+// its entry for the next fetch).
+export function supersededIds(sentSettled, overlay) {
+  const now = new Set(settledIds(overlay));
+  return (Array.isArray(sentSettled) ? sentSettled : []).filter((id) => now.has(id));
 }
 
 // D7 -- refetch the list on return to the page (visible again / focus): never after the page was
