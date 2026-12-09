@@ -553,7 +553,8 @@ func (a *App) AdminDoc(c echo.Context) error {
 	}
 	// Fork (integrations listmonk/DOC-CALLOUTS-SPEC D4): published call-outs applied, as for every
 	// reader (docPages too).
-	return c.HTMLBlob(http.StatusOK, a.applyCallouts(name, b))
+	// Fork (2026-12-09): every page gets the collapsible sections (docs_sections.go).
+	return c.HTMLBlob(http.StatusOK, withDocSections(a.applyCallouts(name, b)))
 }
 
 // HealthCheck is a healthcheck endpoint that returns a 200 response.

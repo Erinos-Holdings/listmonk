@@ -110,7 +110,7 @@
                  list scope, shown as the disabled "n linked lists" option; picking any real list
                  (or All lists) clears it (campaignsRouteQuery.mjs::selectList). -->
             <b-field>
-              <b-select v-model="listSelect" :disabled="loading.campaigns"
+              <b-select v-option-width v-model="listSelect" :disabled="loading.campaigns"
                 name="list_id" data-cy="filter-list">
                 <option v-if="queryParams.routeListIDs" :value="routeScopeOption" disabled data-cy="filter-list-route">
                   {{ $tc('campaigns.linkedLists', queryParams.routeListIDs.length, { num: queryParams.routeListIDs.length }) }}

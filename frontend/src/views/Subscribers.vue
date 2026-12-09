@@ -58,7 +58,7 @@
             <!-- D4 -- the lists of the brand scope, system lists grouped last. Page model 2 (the
                  user 2026-12-02): under All brands every list, one group per brand, then the system
                  lists (subscriberFilters.mjs::listOptions). -->
-            <b-select data-cy="select-list" :aria-label="$t('subscribers.listFilter')"
+            <b-select v-option-width data-cy="select-list" :aria-label="$t('subscribers.listFilter')"
               :value="queryParams.listID || ''" :disabled="!listOpts.enabled" @input="onListSelect">
               <option value="">{{ $t('subscribers.allLists') }}</option>
               <option v-for="l in listOpts.ordinary" :key="l.id" :value="l.id">{{ l.name }}</option>
@@ -72,7 +72,7 @@
               <option v-if="listOpts.extra" :value="listOpts.extra.id">{{ listOpts.extra.name }}</option>
             </b-select>
             <!-- D5 -- a status is a status OF a list: enabled only when the route names one. -->
-            <b-select data-cy="select-status" :aria-label="$t('subscribers.statusFilter')"
+            <b-select v-option-width data-cy="select-status" :aria-label="$t('subscribers.statusFilter')"
               :title="statusOn ? null : $t('subscribers.statusFilter')"
               :value="statusOn ? (queryParams.segment || '') : ''" :disabled="!statusOn" @input="onStatusSelect">
               <option value="">{{ $t('subscribers.allStatuses') }}</option>

@@ -163,10 +163,12 @@ func TestReadersApplyPublished(t *testing.T) {
 	a, store, logs := calloutsApp(t)
 	const key, slug = "ajc-order-confirmation", "ai-journey-campaigns"
 	orig := string(embeddedPage(t, a, slug))
+	// AdminDoc adds the collapsible-sections kit to every page (docs_sections.go); docPages never.
+	served := string(withDocSections([]byte(orig)))
 	marker := `data-callout="` + key + `"`
 
 	// Nothing published: every reader byte-identical (G3).
-	if got := adminDoc(t, a, slug); got != orig {
+	if got := adminDoc(t, a, slug); got != served {
 		t.Fatal("AdminDoc changed a page with nothing published")
 	}
 	if got := askPage(t, a, slug); got != orig {
@@ -183,13 +185,13 @@ func TestReadersApplyPublished(t *testing.T) {
 			t.Errorf("%s dropped an unpublished element", name)
 		}
 	}
-	if got := adminDoc(t, a, "sunset-policy"); got != string(embeddedPage(t, a, "sunset-policy")) {
+	if got := adminDoc(t, a, "sunset-policy"); got != string(withDocSections(embeddedPage(t, a, "sunset-policy"))) {
 		t.Error("another page changed")
 	}
 
 	// A store returning an error: both readers serve the embedded bytes, and log.
 	store.readErr = errors.New("db down")
-	if got := adminDoc(t, a, slug); got != orig {
+	if got := adminDoc(t, a, slug); got != served {
 		t.Error("AdminDoc on a failed read did not serve the embedded bytes")
 	}
 	if got := askPage(t, a, slug); got != orig {
@@ -204,7 +206,7 @@ func TestReadersApplyPublished(t *testing.T) {
 func TestNoCalloutPageSkipsRead(t *testing.T) {
 	a, store, _ := calloutsApp(t)
 	store.readErr = errors.New("must not be read")
-	if got := adminDoc(t, a, "audience"); got != string(embeddedPage(t, a, "audience")) {
+	if got := adminDoc(t, a, "audience"); got != string(withDocSections(embeddedPage(t, a, "audience"))) {
 		t.Fatal("audience changed")
 	}
 }

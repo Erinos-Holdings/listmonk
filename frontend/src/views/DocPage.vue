@@ -534,6 +534,11 @@ export default Vue.extend({
         const doc = this.$refs.frame.contentDocument;
         const el = to.hash ? doc.getElementById(to.hash.slice(1)) : null;
         if (el) {
+          // Sections are collapsed by default (cmd/docs_sections.go): open the one holding the target.
+          const sec = el.closest('details.sec');
+          if (sec) {
+            sec.open = true;
+          }
           el.scrollIntoView();
         } else {
           doc.defaultView.scrollTo(0, 0);

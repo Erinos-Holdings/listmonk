@@ -7,6 +7,7 @@ import App from './App.vue';
 import DocLink from './components/DocLink.vue';
 import PageHead from './components/PageHead.vue';
 import { matrixFit } from './matrixFit.mjs'; // eslint-disable-line import/extensions
+import optionWidth from './optionWidth.mjs'; // eslint-disable-line import/extensions
 import { filterCaption } from './filterBar.mjs'; // eslint-disable-line import/extensions
 import router from './router';
 import store from './store';
@@ -53,6 +54,9 @@ Vue.component('PageHead', PageHead);
 // Fork (page model 2, 2026-12-02) -- v-matrix-fit on a matrix's scroll box (window fit, pinned Total
 // row, fades; matrixFit.mjs).
 Vue.directive('matrix-fit', matrixFit);
+// Fork (2026-12-09) -- v-option-width on a page-toolbar select: its native (widest-option) width
+// under appearance: base-select (optionWidth.mjs).
+Vue.directive('option-width', optionWidth);
 
 Vue.config.productionTip = false;
 

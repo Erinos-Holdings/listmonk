@@ -1858,20 +1858,32 @@ centre. Never align a column header in a page's own rules. */
     }
   }
 
-  // A toolbar select's arrow in the page blue (the toggles' selected text colour).
+  // A toolbar select's arrow in the page blue (the toggles' selected text colour), lighter and a
+  // little smaller than Bulma's (3px strokes, 0.625em box; the user, 2026-12-09).
   .select:not(.is-multiple):not(.is-loading)::after,
   .select:not(.is-multiple):not(.is-loading):hover::after {
     border-color: $primary;
+    border-width: 0 0 2px 2px;
+    width: 0.5em;
+    height: 0.5em;
+    margin-top: -0.35em;
   }
 
   // A toolbar select's open list: the highlighted and chosen option in the page-control look (not
   // the OS's solid highlight). Only where the browser draws a stylable picker (Chrome 135+,
   // appearance: base-select); elsewhere the native list is unchanged. The closed box keeps every
-  // Control model rule; Bulma's ::after arrow stays the only arrow.
+  // Control model rule; Bulma's ::after arrow stays the only arrow. base-select changes two things
+  // about the closed box, both put back: it sizes to the SELECTED option (v-option-width restores
+  // the widest-option width, optionWidth.mjs) and it stops centring the text (the flex row below).
   @supports (appearance: base-select) {
     .select select,
     .select select::picker(select) {
       appearance: base-select;
+    }
+
+    .select select {
+      display: flex;
+      align-items: center;
     }
 
     .select select::picker-icon {

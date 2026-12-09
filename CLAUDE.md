@@ -21,3 +21,12 @@ instead of hand-building a variant.
 
 Details: the "Page model" bullet in the fork section of the integrations repo's
 `listmonk/LISTMONK-RUNBOOK.md`.
+
+## Documentation pages (`frontend/public/docs/*.html`)
+
+- **Collapsible sections, all closed by default, come from the server** (`cmd/docs_sections.go`,
+  injected by `AdminDoc`): write a page plainly — each section an `<h2 id="…">` written at the top
+  level of `<div class="wrap">`, never inside another element. Never hand-build `<details>`,
+  an Expand-all button or a toggle script on a page. `TestDocPagesCollapsible` enforces the shape.
+- A deep link (`#id`) opens the section holding it; so does the Docs page's source scroll
+  (`DocPage.vue::openSource`).
