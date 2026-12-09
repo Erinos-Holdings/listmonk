@@ -11,11 +11,14 @@ import {
   GROUP_ACTIONS, MODES, MODE_APPLICABILITY, MODE_PREF, bucketMatrix, flattenGroups, flattenTree, groupAnalyticsRoute,
   groupCellTip, groupRow, groupedTableRows, langCodes, memberRows, modeApplicability, modeNote, nameKey, nodeMembers,
   normalizeMode, pickerFill, pickerLabel, sortTree, statusSummary, statusSummaryText, statusTdAttrs, groupSendLine,
-  confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, inspectChip, isInspectable, isReady,
+  confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, isInspectable, isReady,
   memberToSend, modalSections, outcomeKey, reasonKey, resumeBacklog, reviewLinkAttrs, runGroupInspect, runGroupStatus,
   GROUP_PREVIEW_ROUTE, groupActionPlan, groupPreviewRoute, hasSent, isCancellable, parsePreviewIds, previewCards,
-  reasonDanger, resultWarnings, runGroupDelete, stripIds,
+  reasonDanger, resultWarnings, runGroupDelete,
+  displayedRunningIds, displayedState, groupInspectState, overlayFailed, overlayRunning, overlaySettled, pollIds,
+  refetchOnReturn, settledIds,
 } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
+import * as campaignGroups from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { GUIDE_MIN_COLUMN } from './brandUsage.mjs'; // eslint-disable-line import/extensions
 import {
   cellText, gpTip, rateOf, shapeRow, sumRows, totalsRow,
@@ -390,22 +393,24 @@ test('flattenGroups and memberRows', () => {
   assert.equal(stepRow.code, 'BF');
   assert.equal(stepRow.step, 2);
   assert.deepEqual(groupAnalyticsRoute(v), { name: 'campaignAnalytics', query: { id: [3, 1] } });
-  // CAMPAIGN-GROUP-MANAGE-SPEC M1 (replaces CAMPAIGN-GROUP-ACTIONS I1) -- Inspect, Start, Pause,
-  // Cancel, Preview, Analytics and Delete act; Resume is gone; Schedule is "Not yet available", Clone
-  // "Not available for a group"; an enabled entry's hover is its label.
+  // CAMPAIGN-GROUP-MANAGE-SPEC M1 (replaces CAMPAIGN-GROUP-ACTIONS I1) -- Start, Pause, Cancel,
+  // Preview, Analytics and Delete act; Resume is gone; Schedule is "Not yet available", Clone
+  // "Not available for a group"; an enabled entry's hover is its label. CAMPAIGN-INSPECT-ROW F5:
+  // Inspect left the glyph row (the inspection row's AI glyph).
   assert.deepEqual(
     GROUP_ACTIONS.filter((a) => a.enabled).map((a) => a.action).sort(),
-    ['analytics', 'cancel', 'delete', 'inspect', 'pause', 'preview', 'start'],
+    ['analytics', 'cancel', 'delete', 'pause', 'preview', 'start'],
   );
   assert.deepEqual(
     GROUP_ACTIONS.filter((a) => !a.enabled).map((a) => [a.action, a.tip]),
     [['schedule', 'campaigns.group.later'], ['clone', 'campaigns.group.notForGroups']],
   );
-  GROUP_ACTIONS.filter((a) => a.enabled && a.action !== 'inspect').forEach((a) => assert.equal(a.tip, a.label, a.action));
+  GROUP_ACTIONS.filter((a) => a.enabled).forEach((a) => assert.equal(a.tip, a.label, a.action));
   assert.deepEqual(
     GROUP_ACTIONS.map((a) => a.action).sort(),
-    ['analytics', 'cancel', 'clone', 'delete', 'inspect', 'pause', 'preview', 'schedule', 'start'],
+    ['analytics', 'cancel', 'clone', 'delete', 'pause', 'preview', 'schedule', 'start'],
   );
+  assert.equal(GROUP_ACTIONS.find((a) => a.action === 'inspect'), undefined);
 
   // memberRows: every member, collapsed or not; a running member of a collapsed group is displayed-running.
   assert.deepEqual(memberRows(results).map((c) => c.id), [3, 1, 2, 5, 4]);
@@ -463,7 +468,9 @@ test('flattenGroups and memberRows', () => {
   assert.ok(rule && !rule[1].includes('pointer-events'));
   // G5 amendment -- Campaign mode skips the audience count and fills To send after the rows land.
   // (CAMPAIGN-GROUP-ACTIONS-SPEC D4: the fetch now returns its data for the group modal.)
-  assert.match(page, /getCampaignGroups\(\{ \.\.\.params, no_audience: true \}\)\.then\(\(data\) => \{\s*this\.fillAudiences\(\);/);
+  // (CAMPAIGN-INSPECT-ROW-SPEC D3/D7: both fetches land through one `landed`, which fills To send.)
+  assert.match(page, /getCampaignGroups\(\{ \.\.\.params, no_audience: true \}\)\.then\(landed, failed\)/);
+  assert.match(page, /const landed = \(data\) => \{[^}]*this\.fillAudiences\(\);[^}]*return data;/);
   const toggle = read('./components/CampaignModeToggle.vue');
   assert.ok(!toggle.includes('campaign-mode-note'));
   assert.match(toggle, /:title="noteText \|\| /);
@@ -598,9 +605,36 @@ test('I2: groupActionState -- Start and Pause per permission and mixed statuses'
   const en = JSON.parse(read('../../i18n/en.json'));
   ['later', 'noPermission', 'reviewOff', 'noneToInspect', 'noneToStart', 'noneToPause', 'inspectStarted', 'filterOn',
     'duplicateLang', 'resumeBacklog', 'reason.draftSendAt', 'reason.notAccepted', 'reason.inspecting', 'reason.accepted',
-    'reason.notGated', 'chip.running', 'chip.failed', 'chip.ready', 'chip.open', 'result.started', 'result.resumed',
+    'reason.notGated', 'result.started', 'result.resumed',
     'result.paused', 'inspectAll', 'changed'].forEach((k) => assert.ok(en[`campaigns.group.${k}`], k));
   assert.equal(en['campaigns.group.phase2'], undefined);
+});
+
+// CAMPAIGN-INSPECT-ROW F9 -- the chip strip's keys and functions, and the row glyph's "Open to
+// inspect", are gone with no remaining reference in the frontend.
+test('F9: the retired strip keys, functions and openToInspect have no remaining reference', () => {
+  const en = JSON.parse(read('../../i18n/en.json'));
+  const retiredKeys = ['campaigns.group.chip.running', 'campaigns.group.chip.failed', 'campaigns.group.chip.ready',
+    'campaigns.group.chip.open', 'campaigns.group.chipHelp', 'campaigns.review.openToInspect'];
+  retiredKeys.forEach((k) => assert.equal(en[k], undefined, k));
+  assert.equal(Object.keys(en).filter((k) => k.startsWith('campaigns.group.chip')).length, 0);
+  ['inspectChip', 'stripIds'].forEach((f) => assert.equal(campaignGroups[f], undefined, f));
+  const sources = [];
+  const walk = (dir) => readdirSync(new URL(dir, import.meta.url)).forEach((f) => {
+    const p = `${dir}${f}`;
+    if (statSync(new URL(p, import.meta.url)).isDirectory()) {
+      walk(`${p}/`);
+    } else if (/\.(vue|mjs|js)$/.test(f) && !/\.test\.mjs$/.test(f)) {
+      sources.push([p, read(p)]);
+    }
+  });
+  walk('./');
+  sources.forEach(([p, src]) => {
+    ['campaigns.group.chip', 'chipHelp', 'openToInspect', 'inspectChip', 'stripIds', 'stripOf', 'chipState', 'chipType',
+      'chipLang', 'chipTitle', 'group-inspect-strip', 'btn-open-inspect'].forEach((name) => {
+      assert.ok(!src.includes(name), `${p} still references ${name}`);
+    });
+  });
 });
 
 test('I3: the Start preflight is all-or-nothing', () => {
@@ -633,31 +667,96 @@ test('I3: the Start preflight is all-or-nothing', () => {
   assert.deepEqual(sec.blocked.map((b) => [b.member.id, b.reason]), [[2, 'notAccepted'], [3, 'notAccepted'], [4, 'inspecting']]);
 });
 
-test('D3 strip: clicked members plus every accepted member, in member order; none with the gate off', () => {
-  const members = [
-    cm(1, 'draft', { reviewPassed: true }), cm(2, 'draft', { reviewPassed: false }),
-    cm(3, 'paused', { reviewPassed: true }), cm(4, 'draft'),
-  ];
-  assert.deepEqual(stripIds(members, [], true), [1, 3]); // no click: the accepted members only
-  assert.deepEqual(stripIds(members, [4, 2], true), [1, 2, 3, 4]); // a click adds its members, member order
-  assert.deepEqual(stripIds(members, [1], true), [1, 3]); // no duplicate
-  assert.deepEqual(stripIds(members, [2], false), []);
-  assert.deepEqual(stripIds(null, null, true), []);
+// --- Integrations CAMPAIGN-INSPECT-ROW-SPEC F2, F3, F8 -------------------------------------------
+
+const latestOf = (status) => ({ review: { status } });
+const ov = (over = {}) => ({
+  startFailed: false, message: '', latest: null, ...over,
+});
+const SERVER_STATES = ['none', 'running', 'edited', 'blocked', 'failed', 'passed'];
+
+test('F2: displayedState -- overlay running > server passed > overlay failed > server state > none', () => {
+  // The overlay's running: a start answered 200/409 and no poll read yet, or the latest read is running.
+  assert.equal(overlayRunning(ov()), true);
+  assert.equal(overlayRunning(ov({ latest: latestOf('running') })), true);
+  assert.equal(overlayRunning(ov({ latest: latestOf('complete') })), false);
+  assert.equal(overlayRunning(ov({ startFailed: true })), false);
+  assert.equal(overlayRunning(null), false);
+  assert.equal(overlayFailed(ov({ startFailed: true })), true);
+  assert.equal(overlayFailed(ov({ latest: latestOf('failed') })), true);
+  assert.equal(overlayFailed(ov({ latest: latestOf('complete') })), false);
+  assert.equal(overlayFailed(undefined), false);
+  SERVER_STATES.forEach((s) => {
+    // 1. overlay running wins over everything, the server's passed included.
+    assert.equal(displayedState(s, ov()), 'running', `${s} + overlay running`);
+    assert.equal(displayedState(s, ov({ latest: latestOf('running') })), 'running', `${s} + overlay latest running`);
+    // 2/3. the server's passed outranks a sticky overlay failure; any other server state does not.
+    const failed = displayedState(s, ov({ startFailed: true }));
+    assert.equal(failed, s === 'passed' ? 'passed' : 'failed', `${s} + overlay failed`);
+    assert.equal(displayedState(s, ov({ latest: latestOf('failed') })), s === 'passed' ? 'passed' : 'failed', `${s} + latest failed`);
+    // 4. no overlay (or a settled one): the server's state.
+    assert.equal(displayedState(s, null), s, `${s} alone`);
+    assert.equal(displayedState(s, ov({ latest: latestOf('complete') })), s, `${s} + settled`);
+  });
+  // 5. absent server state -> none.
+  assert.equal(displayedState(undefined, null), 'none');
+  assert.equal(displayedState(undefined, ov({ startFailed: true })), 'failed');
 });
 
-test('I4: inspectChip follows running, failed, ready, open', () => {
-  const passed = cm(1, 'paused', { reviewPassed: true });
-  const open = cm(2, 'paused', { reviewPassed: false });
-  const latest = (status) => ({ review: { status } });
-  assert.equal(inspectChip(open, null, false), 'running'); // the start answered 200/409, not yet polled
-  assert.equal(inspectChip(passed, latest('running'), false), 'running');
-  assert.equal(inspectChip(passed, null, true), 'failed'); // the start was refused
-  assert.equal(inspectChip(passed, latest('failed'), false), 'failed');
-  assert.equal(inspectChip(passed, latest('complete'), false), 'ready');
-  assert.equal(inspectChip(open, latest('complete'), false), 'open');
-  assert.equal(inspectChip(cm(3, 'paused'), latest('complete'), false), 'open'); // absent review_passed
-  assert.equal(inspectChip(null, latest('complete'), false), 'open');
-  assert.equal(inspectChip(open, { review: null }, false), 'open');
+test('F3: groupInspectState -- first of running, failed, blocked, edited, none, passed; passed only when all', () => {
+  assert.equal(groupInspectState(['passed', 'passed']), 'passed');
+  assert.equal(groupInspectState(['passed', 'none']), 'none');
+  assert.equal(groupInspectState(['passed', 'edited', 'none']), 'edited');
+  assert.equal(groupInspectState(['none', 'blocked', 'edited']), 'blocked');
+  assert.equal(groupInspectState(['blocked', 'failed', 'passed']), 'failed');
+  assert.equal(groupInspectState(['failed', 'running', 'passed']), 'running');
+  assert.equal(groupInspectState(['passed', undefined]), 'none'); // absent reads none
+  assert.equal(groupInspectState([]), 'none');
+  // Every pair follows the order.
+  const order = ['running', 'failed', 'blocked', 'edited', 'none', 'passed'];
+  order.forEach((a, i) => order.forEach((b, j) => {
+    assert.equal(groupInspectState([a, b]), order[Math.min(i, j)], `${a}+${b}`);
+  }));
+});
+
+test('F8: refetchOnReturn -- no refetch when gone, hidden or in flight', () => {
+  assert.equal(refetchOnReturn(false, 'visible', false), true);
+  assert.equal(refetchOnReturn(true, 'visible', false), false);
+  assert.equal(refetchOnReturn(false, 'hidden', false), false);
+  assert.equal(refetchOnReturn(false, 'visible', true), false);
+  assert.equal(refetchOnReturn(true, 'hidden', true), false);
+});
+
+test('F8: the poll set is the displayed-running ids, the server running included; ctx.inspecting is the same set', () => {
+  const rows = [
+    cm(1, 'draft', { reviewState: 'none' }), // overlay pending start -> running
+    cm(2, 'paused', { reviewState: 'running' }), // server running (campaign page / another user), no overlay
+    cm(3, 'draft', { reviewState: 'passed' }), // overlay failed, server passed -> passed
+    cm(4, 'draft', { reviewState: 'blocked' }), // nothing running
+    cm(5, 'draft', { reviewState: 'running' }), // server running, a poll read saw it end -> awaits the refetch
+    cm(6, 'draft', { reviewState: 'none' }), // start refused -> failed
+    cm(7, 'finished', { reviewState: 'edited' }), // overlay latest running
+  ];
+  const overlay = {
+    1: ov(),
+    3: ov({ startFailed: true }),
+    5: ov({ latest: latestOf('complete') }),
+    6: ov({ startFailed: true, message: 'nope' }),
+    7: ov({ latest: latestOf('running') }),
+  };
+  assert.deepEqual(displayedRunningIds(rows, overlay), [1, 2, 5, 7]);
+  assert.deepEqual(pollIds(rows, overlay), [1, 2, 7]);
+  assert.equal(overlaySettled(overlay[5]), true);
+  assert.equal(overlaySettled(overlay[1]), false);
+  assert.equal(overlaySettled(overlay[6]), false);
+  assert.deepEqual(settledIds(overlay), [5]);
+  // groupActionState's ctx.inspecting is the displayed-running set: Start blocks those members.
+  const startable = rows.map((c) => ({ ...c, status: 'paused', reviewPassed: true }));
+  const st = groupActionState('start', startable, { ...CTX, inspecting: new Set(displayedRunningIds(rows, overlay)) });
+  assert.deepEqual(st.blocked.map((b) => b.id), [1, 2, 5, 7]);
+  // Nothing running -> nothing polled.
+  assert.deepEqual(pollIds([cm(9, 'draft', { reviewState: 'passed' })], {}), []);
+  assert.deepEqual(pollIds(null, null), []);
 });
 
 const httpErr = (status, message) => Object.assign(new Error(`status ${status}`), { response: { status, data: { message } } });
@@ -683,8 +782,9 @@ test('I5: runGroupInspect -- one quiet start per inspectable member; 409 running
     { id: 2, failed: false, message: '' },
     { id: 3, failed: true, message: 'Campaign review is not configured.' },
   ]);
-  assert.equal(inspectChip(members[1], null, out[1].failed), 'running');
-  assert.equal(inspectChip(members[2], null, out[2].failed), 'failed');
+  // As recorded in the overlay (CAMPAIGN-INSPECT-ROW D3): a 409 reads running, a refusal failed.
+  assert.equal(displayedState('none', { startFailed: out[1].failed, latest: null }), 'running');
+  assert.equal(displayedState('none', { startFailed: out[2].failed, latest: null }), 'failed');
   // Gate off (or absent): nothing starts.
   calls.length = 0;
   assert.deepEqual(await runGroupInspect(members, stub, { reviewEnabled: false }), []);

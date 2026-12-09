@@ -235,18 +235,6 @@
             {{ $tc(props.row.kind === 'series' ? 'campaigns.group.seriesCount' : 'campaigns.group.setCount',
                    props.row.count, { num: props.row.count }) }}
           </p>
-          <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D3 -- the inspection strip: one chip per member
-               a group Inspect click on this row inspected, plus every member already accepted
-               (campaignGroups.mjs::stripIds, inspectChip), each opening that member's checklist window
-               with no opener (reviewLinkAttrs). -->
-          <b-taglist v-if="stripOf(props.row).length" class="group-inspect-strip" data-cy="group-inspect-strip">
-            <a v-for="id in stripOf(props.row)" :key="`chip-${id}`" v-bind="reviewLink(id)"
-              :title="chipTitle(props.row.key, id)" :data-cy="`group-chip-${id}`">
-              <b-tag :type="chipType(chipState(props.row.key, id))" class="is-small">
-                {{ chipLang(id) }} · {{ $t(`campaigns.group.chip.${chipState(props.row.key, id)}`) }}
-              </b-tag>
-            </a>
-          </b-taglist>
         </div>
         <div v-else>
           <p>
@@ -465,9 +453,10 @@
       <b-table-column v-slot="props" cell-class="actions" width="15%" align="right">
         <!-- Campaign mode (D9): the analytics glyph opens Campaign Analytics with every member id of the
              row as shown. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 and CAMPAIGN-GROUP-MANAGE-SPEC D2:
-             Inspect, Start, Pause, Cancel, Preview and Delete act when campaignGroups.mjs::groupActionState
+             Start, Pause, Cancel, Preview and Delete act when campaignGroups.mjs::groupActionState
              says so, else render disabled with its hover; Schedule "Not yet available", Clone "Not
-             available for a group". The glyphs are campaignGroups.mjs's GROUP_ACTIONS table. -->
+             available for a group". The glyphs are campaignGroups.mjs's GROUP_ACTIONS table.
+             CAMPAIGN-INSPECT-ROW-SPEC D4: Inspect is the inspection row below them. -->
         <div v-if="props.row.group" data-cy="group-actions">
           <template v-for="g in groupActions">
             <template v-if="g.action === 'analytics'">
@@ -493,20 +482,33 @@
               </b-tooltip>
             </a>
           </template>
+          <!-- Integrations CAMPAIGN-INSPECT-ROW-SPEC D4 -- the inspection row, while the gate is on: the
+               AI glyph (group Inspect, coloured by the group state) then one button per member in
+               member order, labelled with its language, each coloured/marked/labelled per D2 and
+               clicking per D5. -->
+          <div v-if="groupCtx.reviewEnabled" class="group-inspect-row" data-cy="group-inspect-row">
+            <inspect-button icon="creation" :state="groupInspectStateOf(props.row)"
+              :blockers="groupBlockersOf(props.row)"
+              :decision="groupGlyph(props.row, 'inspect').enabled ? 'start' : 'disabled'"
+              :tip="$t(groupGlyph(props.row, 'inspect').tip)" cy="group-btn-inspect"
+              @activate="onGroupInspect(props.row, $event)" />
+            <inspect-button v-for="c in groupMembers(props.row)" :key="`inspect-${c.id}`"
+              :state="inspectStateOfRow(c)" :blockers="c.reviewBlockers || 0" :decision="inspectDecision(c)"
+              :attrs="inspectAttrs(c)" :tip="inspectMessage(c)" :prefix="c.name" :text="langText(c)"
+              :cy="`group-inspect-${c.id}`" @activate="onInspectClick(c, $event)" />
+          </div>
         </div>
         <div v-else>
-          <!-- Fork (campaign review, CAMPAIGN-INSPECT-SPEC §3.2) -- with the gate on, Start/Resume/
-               Schedule are replaced by one "Open to inspect" glyph, OUTSIDE the campaigns:send block
-               so Marketing sees it; the status endpoint would refuse an uninspected start anyway.
-               A row the server marks review_passed (and a user who can send) gets its ordinary
-               Start/Resume/Schedule glyph instead (LIST-START-GLYPH-SPEC D3, campaignGlyph.mjs). -->
-          <router-link v-if="$can('campaigns:manage_all', 'campaigns:manage')
-            && glyph(props.row) === 'inspect'" :to="{ name: 'campaign', params: { id: props.row.id } }"
-            data-cy="btn-open-inspect" :aria-label="$t('campaigns.review.openToInspect')">
-            <b-tooltip :label="$t('campaigns.review.openToInspect')" type="is-dark">
-              <b-icon icon="creation" size="is-small" />
-            </b-tooltip>
-          </router-link>
+          <!-- Integrations CAMPAIGN-INSPECT-ROW-SPEC D6 -- with the gate on, every non-optin row shows
+               the Inspect glyph for every user who sees the row, always: coloured/marked/labelled per
+               D2 (the server's review_state and the page's click overlay), clicking per D5 (open the
+               checklist, or start a quiet inspection with the checklist window opened first).
+               Start / Resume / Schedule sit beside it exactly when listGlyph says (a passed row and a
+               user who can send, LIST-START-GLYPH-SPEC D3); otherwise that slot is the placeholder. -->
+          <inspect-button v-if="groupCtx.reviewEnabled && props.row.type !== 'optin'" icon="creation"
+            :state="inspectStateOfRow(props.row)" :blockers="props.row.reviewBlockers || 0"
+            :decision="inspectDecision(props.row)" :attrs="inspectAttrs(props.row)"
+            :tip="inspectMessage(props.row)" cy="btn-inspect" @activate="onInspectClick(props.row, $event)" />
 
           <!-- start / pause / resume / scheduled -->
           <template v-if="$can('campaigns:send')">
@@ -542,8 +544,9 @@
               </b-tooltip>
             </a>
 
-            <!-- placeholder for finished campaigns -->
-            <a v-if="!canCancel(props.row) && !canSchedule(props.row) && !canStart(props.row)" href="#" data-disabled
+            <!-- placeholder: no start-side glyph and not running (finished, cancelled, scheduled, or
+                 -- CAMPAIGN-INSPECT-ROW-SPEC D6 -- a gated row not yet accepted / a user who cannot send). -->
+            <a v-if="glyph(props.row) === 'none' && !canPause(props.row)" href="#" data-disabled
               aria-label=" ">
               <b-icon icon="rocket-launch-outline" size="is-small" />
             </a>
@@ -617,6 +620,7 @@ import CampaignPreview from '../components/CampaignPreview.vue';
 import CopyText from '../components/CopyText.vue';
 import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import GroupActionModal from '../components/GroupActionModal.vue';
+import InspectButton from '../components/InspectButton.vue';
 import { isSendPlus } from '../langs';
 import {
   cloneAttribs, hasEnSplit, enSplit, skipSplitOf, smartSendingOf, toSendOf, audienceMembersOf,
@@ -632,7 +636,8 @@ import {
   campaignBrandOf, chipsFor, cloneBaseOf, cloneName, formerNameOf, isNameBlocked, langColumnText, nameCounter,
   nameWarnings, showLangColumn,
 } from '../naming.mjs'; // eslint-disable-line import/extensions
-import { listGlyph } from '../campaignGlyph.mjs'; // eslint-disable-line import/extensions
+import { inspectClick, inspectLinkAttrs, listGlyph } from '../campaignGlyph.mjs'; // eslint-disable-line import/extensions
+import { newToken } from '../reviewNavigate.mjs'; // eslint-disable-line import/extensions
 import {
   LEGACY_SCOPE_PREF, ROUTE_SCOPE_OPTION, SCOPE_KIND_PREF, afterBrandChange, afterScopeChange, campaignListOptions,
   campaignsRouteQuery, canSelectAll, deleteEvergreenParam, displayedRunning, evergreenOfKind, kindOfEvergreen,
@@ -649,7 +654,8 @@ import {
 import {
   GROUP_ACTIONS, flattenGroups, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
-  inspectChip, resumeBacklog, reviewLinkAttrs, runGroupInspect, stripIds,
+  resumeBacklog, runGroupInspect, isInspectable,
+  displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
   audienceState, failAudience, fillFromList, pendingIds,
@@ -678,6 +684,7 @@ export default Vue.extend({
     EmptyPlaceholder,
     CopyText,
     GroupActionModal,
+    InspectButton,
   },
 
   // Fork (global brand, integrations GLOBAL-BRAND-SPEC D4/D7).
@@ -717,10 +724,11 @@ export default Vue.extend({
       // keys of the expanded group rows (in-page state only).
       groupActions: GROUP_ACTIONS,
       expandedGroups: [],
-      // Integrations CAMPAIGN-GROUP-ACTIONS-SPEC -- page session state, never stored: the inspection
-      // strips (row key -> { ids, byId: id -> { startFailed, message, latest } }, D3), the rows with
-      // a group action in flight (D6), the Start / Pause modal (D4/D5) and the strip's poll (D3.4).
-      groupInspect: {},
+      // Integrations CAMPAIGN-GROUP-ACTIONS-SPEC -- page session state, never stored: the click
+      // overlay (CAMPAIGN-INSPECT-ROW-SPEC D3: campaign id -> { startFailed, message, latest }, both
+      // modes), the rows with a group action in flight (D6), the Start / Pause modal (D4/D5) and the
+      // inspection poll (D3.4).
+      inspectOverlay: {},
       groupBusy: {},
       groupModal: null,
       inspectPollID: null,
@@ -859,9 +867,7 @@ export default Vue.extend({
       if (this.groupBusy[row.key]) {
         return;
       }
-      if (action === 'inspect') {
-        this.groupInspectRow(row);
-      } else if (action === 'preview') {
+      if (action === 'preview') {
         this.groupPreview(row);
       } else {
         // CAMPAIGN-GROUP-MANAGE-SPEC D2a -- every modal action is its plan (null: nothing).
@@ -877,8 +883,18 @@ export default Vue.extend({
       }
     },
 
-    // D3 -- every inspectable member's inspection, in parallel, quiet; no confirm, no window. The
-    // row's strip shows one chip per member the click inspected.
+    // CAMPAIGN-INSPECT-ROW-SPEC D4 -- the inspection row's AI glyph: group Inspect. A click while a
+    // previous group action on the row is in flight does nothing (CAMPAIGN-GROUP-ACTIONS D6).
+    onGroupInspect(row, ev) {
+      if (ev) ev.preventDefault();
+      if (this.groupBusy[row.key]) {
+        return;
+      }
+      this.groupInspectRow(row);
+    },
+
+    // D3 -- every inspectable member's inspection, in parallel, quiet; no confirm, no window. Each
+    // start is recorded in the page's click overlay (CAMPAIGN-INSPECT-ROW D3).
     async groupInspectRow(row) {
       const members = this.groupMembers(row);
       if (!groupActionState('inspect', members, this.groupCtx).enabled) {
@@ -886,76 +902,111 @@ export default Vue.extend({
       }
       Vue.set(this.groupBusy, row.key, true);
       try {
-        const outcomes = await runGroupInspect(members, this.$api, { reviewEnabled: this.groupCtx.reviewEnabled });
-        const byId = {};
-        outcomes.forEach((o) => {
-          const c = members.find((m) => m.id === o.id);
-          byId[o.id] = {
-            startFailed: o.failed, message: o.message, latest: null, lang: langColumnText(c && c.attribs ? c.attribs.lang : ''),
-          };
-        });
-        Vue.set(this.groupInspect, row.key, { ids: outcomes.map((o) => o.id), byId });
+        const outcomes = await this.startInspections(members);
         const n = outcomes.filter((o) => !o.failed).length;
         if (n > 0) {
           this.$utils.toast(this.$tc('campaigns.group.inspectStarted', n, { num: n }));
         }
-        this.startInspectPoll();
       } finally {
         Vue.delete(this.groupBusy, row.key);
       }
     },
 
-    // D3 (amended 2026-12-09) -- the strip's member ids: clicked ones plus every accepted member.
-    stripOf(row) {
-      const s = this.groupInspect[row.key];
-      return stripIds(this.groupMembers(row), s ? s.ids : [], this.groupCtx.reviewEnabled);
-    },
-
-    chipState(key, id) {
-      const e = this.groupInspect[key] && this.groupInspect[key].byId[id];
-      const m = this.memberById(id);
-      // An accepted member no click inspected: the server's verdict alone.
-      if (!e) return m && m.reviewPassed === true ? 'ready' : 'open';
-      // Stage 4b F1: the server's accepted verdict outranks a sticky failure (a dropped poll read).
-      return inspectChip(m, e.latest, e.startFailed && !(m && m.reviewPassed === true));
-    },
-
-    chipType(state) {
-      return {
-        failed: 'is-danger', ready: 'is-success', open: 'is-warning',
-      }[state] || null;
-    },
-
-    chipLang(id) {
-      const e = Object.values(this.groupInspect).map((s) => s.byId[id]).find(Boolean);
-      if (e) return e.lang;
-      const m = this.memberById(id);
-      return langColumnText(m && m.attribs ? m.attribs.lang : '');
-    },
-
-    chipTitle(key, id) {
-      const e = this.groupInspect[key] && this.groupInspect[key].byId[id];
-      return e && e.startFailed && e.message ? e.message : this.$t('campaigns.group.chipHelp');
-    },
-
-    reviewLink(id) {
-      return reviewLinkAttrs(id, this.$router);
-    },
-
-    // D3.4 -- the member ids whose chip is `running`, across every strip.
-    runningInspectIds() {
-      const out = new Set();
-      Object.keys(this.groupInspect).forEach((key) => {
-        this.groupInspect[key].ids.forEach((id) => {
-          if (this.chipState(key, id) === 'running') out.add(id);
-        });
+    // CAMPAIGN-INSPECT-ROW D3 -- one quiet start per inspectable member (campaignGroups.mjs::
+    // runGroupInspect), each recorded in the overlay: running from the click (never a second start
+    // while it is pending), then the answer (200/409 running, any other refusal failed with the
+    // server's message). Then the poll.
+    async startInspections(members) {
+      const { reviewEnabled } = this.groupCtx;
+      const targets = members.filter((c) => isInspectable(c, reviewEnabled));
+      targets.forEach((c) => Vue.set(this.inspectOverlay, c.id, { startFailed: false, message: '', latest: null }));
+      const outcomes = await runGroupInspect(targets, this.$api, { reviewEnabled });
+      outcomes.forEach((o) => {
+        Vue.set(this.inspectOverlay, o.id, { startFailed: o.failed, message: o.message, latest: null });
       });
-      return [...out];
+      this.startInspectPoll();
+      return outcomes;
+    },
+
+    // CAMPAIGN-INSPECT-ROW D3 -- a row's displayed state (the server's review_state and the overlay).
+    inspectStateOfRow(c) {
+      return displayedState(c.reviewState, this.inspectOverlay[c.id]);
+    },
+
+    // D5 -- the click's decision, on the server's state (overlay running -> open).
+    inspectDecision(c) {
+      return inspectClick(c, c.reviewState, overlayRunning(this.inspectOverlay[c.id]), {
+        reviewEnabled: this.groupCtx.reviewEnabled, canManage: this.groupCtx.canManage,
+      });
+    },
+
+    // D5 -- an `open` control links to the checklist (no run); a `start` control's window is opened
+    // by the click with a fresh run token (onInspectClick), so its href is '#'.
+    inspectAttrs(c) {
+      const d = this.inspectDecision(c);
+      return d === 'open' ? inspectLinkAttrs(c.id, 'open', this.$router) : null;
+    },
+
+    // A refused start's server message, as the control's hover.
+    inspectMessage(c) {
+      const o = this.inspectOverlay[c.id];
+      return o && o.startFailed && o.message ? o.message : '';
+    },
+
+    // D5 -- open: the link itself opens the checklist. start: the checklist tab FIRST, synchronously
+    // in the click (`?run=<fresh token>&base=none`; a tab opened after an awaited request is
+    // popup-blocked), then one quiet start recorded in the overlay. disabled: nothing.
+    onInspectClick(c, ev) {
+      const d = this.inspectDecision(c);
+      if (d === 'open') {
+        return;
+      }
+      if (ev) ev.preventDefault();
+      if (d !== 'start') {
+        return;
+      }
+      const attrs = inspectLinkAttrs(c.id, 'start', this.$router, newToken());
+      window.open(attrs.href, attrs.target, attrs.rel);
+      this.startInspections([c]);
+    },
+
+    // D4 -- a group's state (campaignGroups.mjs::groupInspectState over its members' displayed states).
+    groupInspectStateOf(row) {
+      return groupInspectState(this.groupMembers(row).map((c) => this.inspectStateOfRow(c)));
+    },
+
+    // The group's "Needs decisions ({n})": the blockers of its blocked members.
+    groupBlockersOf(row) {
+      return this.groupMembers(row)
+        .filter((c) => this.inspectStateOfRow(c) === 'blocked')
+        .reduce((n, c) => n + (Number(c.reviewBlockers) || 0), 0);
+    },
+
+    // The page's rows (members in Campaign mode).
+    pageRows() {
+      return memberRows((this.campaigns && this.campaigns.results) || []);
+    },
+
+    // D3 -- the ids whose displayed state is `running` (groupActionState's ctx.inspecting).
+    runningInspectIds() {
+      return displayedRunningIds(this.pageRows(), this.inspectOverlay);
+    },
+
+    // D3 (Stage 2 S3) -- the poll set (campaignGroups.mjs::pollIds).
+    inspectPollIds() {
+      return pollIds(this.pageRows(), this.inspectOverlay);
+    },
+
+    // After every list fetch: drop the overlay entries the fetch superseded, then poll whatever is
+    // running (an inspection started on the campaign page or by another user too).
+    afterListFetch() {
+      settledIds(this.inspectOverlay).forEach((id) => Vue.delete(this.inspectOverlay, id));
+      this.startInspectPoll();
     },
 
     startInspectPoll() {
       // Stage 4 R1: never start a timer on a left page (an Inspect click whose starts answered late).
-      if (this.isGone || this.inspectPollID || this.runningInspectIds().length === 0) {
+      if (this.isGone || this.inspectPollID || this.inspectPollIds().length === 0) {
         return;
       }
       this.inspectPollID = setInterval(this.pollInspect, 5000);
@@ -966,25 +1017,23 @@ export default Vue.extend({
       this.inspectPollID = null;
     },
 
-    // D3.4 -- every 5 s, the quiet latest-review read of each running chip's member; once none is
-    // running, ONE list refetch (review_passed, and with it `ready`, comes from the server) and stop.
-    // A failed read marks the chip `failed` (Stage 4 R2: it ends that member's poll and never leaves
-    // it blocking Start as "Inspecting"); its link still opens the checklist, and Inspect re-runs it.
+    // D3.4 -- every 5 s, the quiet latest-review read of each polled id; once none is left, ONE list
+    // refetch (review_state comes from the server) and stop. A failed read marks the id `failed`
+    // (Stage 4 R2: it ends that id's poll and never leaves it blocking Start as "Inspecting"); its
+    // control still opens the checklist.
     async pollInspect() {
       if (this.inspectPolling) {
         return;
       }
-      const ids = this.runningInspectIds();
+      const ids = this.inspectPollIds();
       if (ids.length > 0) {
         this.inspectPolling = true;
-        const each = (id, fn) => Object.values(this.groupInspect).forEach((s) => {
-          if (s.byId[id]) fn(s.byId[id]);
-        });
+        const entry = (id) => this.inspectOverlay[id] || { startFailed: false, message: '', latest: null };
         try {
           await Promise.all(ids.map((id) => this.$api.getCampaignReview(id, true).then((latest) => {
-            each(id, (e) => Vue.set(e, 'latest', latest));
+            Vue.set(this.inspectOverlay, id, { ...entry(id), latest });
           }, () => {
-            each(id, (e) => Vue.set(e, 'startFailed', true));
+            Vue.set(this.inspectOverlay, id, { ...entry(id), startFailed: true });
           })));
         } finally {
           this.inspectPolling = false;
@@ -993,8 +1042,20 @@ export default Vue.extend({
       if (this.isGone) {
         return;
       }
-      if (this.inspectPollID && this.runningInspectIds().length === 0) {
+      if (this.inspectPollID && this.inspectPollIds().length === 0) {
         this.stopInspectPoll();
+        this.refreshCampaigns();
+      }
+    },
+
+    // CAMPAIGN-INSPECT-ROW D7 -- back on the page (visible again, or the window regains focus): one
+    // list refetch, so an acceptance made in a checklist tab shows without a reload.
+    onReturn() {
+      // Never before the page's own first fetch (it waits for the lists, GLOBAL-BRAND D3).
+      if (!this.listFetchStarted) {
+        return;
+      }
+      if (refetchOnReturn(this.isGone, document.visibilityState, this.listFetchInFlight > 0)) {
         this.refreshCampaigns();
       }
     },
@@ -1124,7 +1185,7 @@ export default Vue.extend({
     canStart(c) {
       return c.status === 'draft' && !c.sendAt;
     },
-    // Fork (campaign review, LIST-START-GLYPH-SPEC D3): the row's start-side glyph -- 'inspect',
+    // Fork (campaign review, LIST-START-GLYPH-SPEC D3; CAMPAIGN-INSPECT-ROW D6): the row's start-side glyph --
     // 'start', 'resume', 'schedule' or 'none'. The row is camelCased by the API client.
     glyph(c) {
       return listGlyph(
@@ -1405,6 +1466,8 @@ export default Vue.extend({
         order_by: this.queryParams.orderBy,
         order: this.queryParams.order,
         no_body: true,
+        // Integrations CAMPAIGN-INSPECT-ROW-SPEC D1 -- this page opts in to every row's review_state.
+        review_state: true,
       };
       // Integrations PAGE-STATE-SPEC D6 -- what this fetch applies is what the session keeps.
       savePageState(sessionStore(window), CAMPAIGNS_PAGE, saveCampaignsPage(this.queryParams), pageContextOf(this.$store.getters));
@@ -1412,18 +1475,26 @@ export default Vue.extend({
       // Campaign mode; the ungrouped request is unchanged otherwise (G4).
       // G5 amendment -- and, like the plain list, without the audience count: To send fills after
       // the rows land (fillAudiences walks memberRows).
+      // CAMPAIGN-INSPECT-ROW-SPEC D3/D7 -- after every fetch the overlay drops what it superseded and
+      // the inspection poll picks up any running row; the in-flight count guards the return refetch.
+      this.listFetchInFlight += 1;
+      this.listFetchStarted = true;
+      const landed = (data) => {
+        this.listFetchInFlight -= 1;
+        this.fillAudiences();
+        this.afterListFetch();
+        return data;
+      };
+      const failed = () => {
+        this.listFetchInFlight -= 1;
+        return null;
+      };
       if (this.groupMode) {
-        return this.$api.getCampaignGroups({ ...params, no_audience: true }).then((data) => {
-          this.fillAudiences();
-          return data;
-        }, () => null);
+        return this.$api.getCampaignGroups({ ...params, no_audience: true }).then(landed, failed);
       }
       // LIST-AUDIENCE-SPEED-SPEC D3 -- the plain list skips the audience count; To send is read for
       // the pending rows after the rows land.
-      return this.$api.getCampaigns({ ...params, no_audience: true }).then((data) => {
-        this.fillAudiences();
-        return data;
-      }, () => null);
+      return this.$api.getCampaigns({ ...params, no_audience: true }).then(landed, failed);
     },
 
     // D4 -- the Paused row's value (null = no row).
@@ -1871,6 +1942,11 @@ export default Vue.extend({
 
   created() {
     this.$root.$on('page.refresh', this.refreshCampaigns);
+    // CAMPAIGN-INSPECT-ROW-SPEC D7 (non-reactive) -- list fetches in flight; the return refetch waits.
+    this.listFetchInFlight = 0;
+    this.listFetchStarted = false;
+    document.addEventListener('visibilitychange', this.onReturn);
+    window.addEventListener('focus', this.onReturn);
   },
 
   mounted() {
@@ -1901,6 +1977,8 @@ export default Vue.extend({
     // stops any group action still awaiting from starting a timer or a refetch afterwards (Stage 4 R1).
     this.isGone = true;
     this.stopInspectPoll();
+    document.removeEventListener('visibilitychange', this.onReturn);
+    window.removeEventListener('focus', this.onReturn);
   },
 });
 </script>

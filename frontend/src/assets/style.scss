@@ -1267,6 +1267,40 @@ body.is-noscroll {
     cursor: not-allowed;
     color: $grey-light;
   }
+  // Integrations CAMPAIGN-INSPECT-ROW-SPEC D2/D4/D6 -- an inspection control (InspectButton.vue): a
+  // tag coloured by its state, with a non-colour mark (or the spinner); the Campaign mode inspection
+  // row sits right-aligned under the group glyphs. A disabled one keeps its hover.
+  .actions a.inspect-btn {
+    margin: 0 4px;
+    .inspect-tag { cursor: pointer; }
+    .inspect-text { font-weight: 600; }
+    .inspect-mark,
+    .inspect-spinner { margin-left: 0.25em; }
+    .inspect-spinner {
+      display: inline-block;
+      vertical-align: middle;
+      width: 0.7em;
+      height: 0.7em;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: inspect-spin 0.8s linear infinite;
+    }
+    &.is-disabled .inspect-tag {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+  .actions .group-inspect-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 0;
+    margin-top: 0.4rem;
+  }
+  @keyframes inspect-spin {
+    to { transform: rotate(360deg); }
+  }
 
   td {
     .fields {

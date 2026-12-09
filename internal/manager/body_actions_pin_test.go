@@ -154,6 +154,22 @@ func plainPinType(t reflect.Type) bool {
 	return false
 }
 
+// TestBodyActionsReviewStatePlain (integrations CAMPAIGN-INSPECT-ROW-SPEC R4) -- the list rows'
+// review_state / review_blockers are inert template data: plain-typed fields, which the data pin
+// below treats as values (a plain field cannot be listed there, so the pin is this assertion).
+func TestBodyActionsReviewStatePlain(t *testing.T) {
+	typ := reflect.TypeOf(models.Campaign{})
+	for _, name := range []string{"ReviewState", "ReviewBlockers"} {
+		f, ok := typ.FieldByName(name)
+		if !ok {
+			t.Fatalf("Campaign.%s missing", name)
+		}
+		if !plainPinType(f.Type) {
+			t.Errorf("Campaign.%s (%s) is not plain: list it in the data pin as inert with a reason", name, f.Type)
+		}
+	}
+}
+
 func TestBodyActionsDataPin(t *testing.T) {
 	found := map[string]bool{}
 	for _, typ := range []reflect.Type{

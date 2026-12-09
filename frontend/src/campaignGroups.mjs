@@ -16,7 +16,7 @@ import { LANG_VALUES } from './naming.mjs'; // eslint-disable-line import/extens
 import { langApplicability } from './langScope.mjs'; // eslint-disable-line import/extensions
 import { pickerLabel as promoPickerLabel } from './promoSeries.mjs'; // eslint-disable-line import/extensions
 import { nameKey } from './nameKey.mjs'; // eslint-disable-line import/extensions
-import { isGated } from './campaignGlyph.mjs'; // eslint-disable-line import/extensions
+import { isGated, isInspectableRow, inspectStateOf } from './campaignGlyph.mjs'; // eslint-disable-line import/extensions
 import { toSendOf as audienceToSendOf } from './audience-box.mjs'; // eslint-disable-line import/extensions
 import { audienceState } from './audienceFill.mjs'; // eslint-disable-line import/extensions
 
@@ -427,16 +427,14 @@ export function statusTdAttrs(row) {
   return { 'data-id': String(row.id) };
 }
 
-// D9 (I12) -- a group row's actions. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (I1): Inspect,
-// Start and Pause work (each per groupActionState, below), and Analytics; Start sends `running`,
+// D9 (I12) -- a group row's actions. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (I1): Start and
+// Pause work (each per groupActionState, below), and Analytics; Start sends `running`,
 // which starts a draft and resumes a paused member, so there is no separate Resume.
 // CAMPAIGN-GROUP-MANAGE-SPEC D2 (M1): Cancel, Preview and Delete work too. Schedule stays disabled
 // ("Not yet available for a group"); Clone is "not available" permanently. An enabled entry's hover
-// is its label.
+// is its label. CAMPAIGN-INSPECT-ROW-SPEC D4: Inspect left this row -- it is the inspection row's
+// AI glyph (groupActionState('inspect') still decides it).
 export const GROUP_ACTIONS = Object.freeze([
-  {
-    action: 'inspect', icon: 'creation', label: 'campaigns.group.inspectAll', tip: 'campaigns.group.inspectAll', enabled: true,
-  },
   {
     action: 'start', icon: 'rocket-launch-outline', label: 'campaigns.start', tip: 'campaigns.start', enabled: true,
   },
@@ -472,9 +470,9 @@ export const GROUP_ACTIONS = Object.freeze([
 // The gate test of campaignGlyph.mjs::listGlyph, over a camelCased member (§1 "Gated").
 const gatedMember = (c, reviewEnabled) => isGated({ status: c.status, type: c.type }, reviewEnabled);
 
-// §1 -- the member predicates.
+// §1 -- the member predicates. Inspectable is campaignGlyph.mjs's one rule (CAMPAIGN-INSPECT-ROW D5).
 export function isInspectable(c, reviewEnabled) {
-  return gatedMember(c, reviewEnabled) && c.reviewPassed !== true;
+  return isInspectableRow(c, reviewEnabled);
 }
 
 export function isStartable(c) {
@@ -541,8 +539,9 @@ const disabledState = (tip) => ({
 });
 
 // D2 (I2, I3) -- whether a group glyph acts, its hover, and the members it would act on.
-// ctx = { canSend, canManage, reviewEnabled, inspecting: Set<id> } (inspecting: the ids whose chip
-// is `running`). eligible / skipped / blocked are in member order; blocked is non-empty only for
+// ctx = { canSend, canManage, reviewEnabled, inspecting: Set<id> } (inspecting: the ids whose
+// displayed inspection state is `running`, CAMPAIGN-INSPECT-ROW D3). Inspect is the inspection row's
+// AI glyph (CAMPAIGN-INSPECT-ROW D4). eligible / skipped / blocked are in member order; blocked is non-empty only for
 // Start (the eligible members not ready, or still inspecting -- the confirm sends nothing then).
 // A user without the permission gets nothing eligible. Schedule, Cancel, Delete, Clone and Preview
 // return their table hover, disabled; Analytics its table entry (its permission is the view's).
@@ -561,7 +560,7 @@ export function groupActionState(action, members, ctx = {}) {
     }));
     return {
       enabled: eligible.length > 0,
-      tip: eligible.length > 0 ? entry.tip : 'campaigns.group.noneToInspect',
+      tip: eligible.length > 0 ? 'campaigns.group.inspectAll' : 'campaigns.group.noneToInspect',
       eligible,
       skipped,
       blocked: [],
@@ -678,28 +677,80 @@ export function groupActionPlan(action) {
   });
 }
 
-// D3 (I4) -- an inspection chip's state, first match: `running` (the latest review is running, or
-// the start answered 200/409 and no poll has read it yet: latest null), `failed` (the start was
-// refused, or the latest review failed), `ready` (the server's review_passed only), else `open`
-// ("Needs decisions"). latest is GET /reviews/latest's document (null before the first poll).
-export function inspectChip(member, latest, startFailed) {
-  const st = latest && latest.review ? latest.review.status : null;
-  if (!startFailed && (latest === null || latest === undefined || st === 'running')) return 'running';
-  if (startFailed || st === 'failed') return 'failed';
-  if (member && member.reviewPassed === true) return 'ready';
-  return 'open';
+// --- Integrations CAMPAIGN-INSPECT-ROW-SPEC D3/D4/D7 ------------------------------------------------
+//
+// The page's click overlay is one map keyed by campaign id, { startFailed, message, latest }, written
+// by any Inspect click on the page (the group AI glyph, a language button, a row glyph) and by the
+// quiet poll. latest is GET /reviews/latest's document: null after a start answered 200/409 and
+// before the first poll read.
+
+const latestStatus = (o) => (o && o.latest && o.latest.review ? o.latest.review.status : null);
+
+// The overlay's `running`: a start answered 200/409 and no poll read yet, or the latest read is running.
+export function overlayRunning(o) {
+  if (!o || o.startFailed) return false;
+  return o.latest === null || o.latest === undefined || latestStatus(o) === 'running';
 }
 
-// D3 (amended 2026-12-09) -- a group row's strip ids, in member order: every member a group Inspect
-// click inspected on this page visit (clicked), plus every member the server already accepted
-// (review_passed === true), so each accepted member's checklist is one click away without an
-// inspection. None while the review gate is off.
-export function stripIds(members, clicked, reviewEnabled) {
-  if (!reviewEnabled) return [];
-  const inspected = new Set(Array.isArray(clicked) ? clicked : []);
-  return (Array.isArray(members) ? members : [])
-    .filter((c) => c && (inspected.has(c.id) || c.reviewPassed === true))
+// The overlay's `failed`: the start was refused, a poll read failed, or the latest review failed.
+export function overlayFailed(o) {
+  return !!o && (!!o.startFailed || latestStatus(o) === 'failed');
+}
+
+// A poll read saw the inspection end (neither running nor failed): the entry waits for the list
+// refetch, which carries the server's verdict; it is dropped after that fetch (settledIds).
+export function overlaySettled(o) {
+  if (!o || o.startFailed || !o.latest) return false;
+  const st = latestStatus(o);
+  return st !== 'running' && st !== 'failed';
+}
+
+// D3 -- a row's displayed state, first match: the overlay's running; the server's passed (it
+// outranks a sticky overlay failure -- CAMPAIGN-GROUP-ACTIONS Stage 4b F1); the overlay's failed;
+// the server's review_state (absent -> none).
+export function displayedState(serverState, o) {
+  if (overlayRunning(o)) return 'running';
+  const s = inspectStateOf(serverState);
+  if (s === 'passed') return 'passed';
+  if (overlayFailed(o)) return 'failed';
+  return s;
+}
+
+// D4 -- a group's state: the first of running, failed, blocked, edited, none, passed held by any
+// member's displayed state; passed only when every member is. No member reads none.
+const GROUP_STATE_ORDER = Object.freeze(['running', 'failed', 'blocked', 'edited', 'none', 'passed']);
+export function groupInspectState(states) {
+  const held = new Set((Array.isArray(states) ? states : []).map(inspectStateOf));
+  if (held.size === 0) return 'none';
+  return GROUP_STATE_ORDER.find((s) => held.has(s));
+}
+
+const overlayOf = (overlay, id) => (overlay && Object.prototype.hasOwnProperty.call(overlay, id) ? overlay[id] : null);
+
+// D3 -- the ids among rows (camelCased, reviewState from the server) whose displayed state is
+// running: groupActionState's ctx.inspecting.
+export function displayedRunningIds(rows, overlay) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter((c) => c && displayedState(c.reviewState, overlayOf(overlay, c.id)) === 'running')
     .map((c) => c.id);
+}
+
+// D3 (Stage 2 S3) -- the poll set: every displayed-running id (overlay or server -- an inspection
+// started on the campaign page or by another user is polled too), less the ids a poll read already
+// saw end (they wait for the one refetch, which then carries the server's state).
+export function pollIds(rows, overlay) {
+  return displayedRunningIds(rows, overlay).filter((id) => !overlaySettled(overlayOf(overlay, id)));
+}
+
+// The overlay ids a list fetch supersedes (settled entries); failures stay until the server passes.
+export function settledIds(overlay) {
+  return Object.keys(overlay || {}).filter((k) => overlaySettled(overlay[k])).map(Number);
+}
+
+// D7 -- refetch the list on return to the page (visible again / focus): never after the page was
+// left, never while hidden, never while a refetch is already in flight.
+export function refetchOnReturn(isGone, visibilityState, inFlight) {
+  return !isGone && visibilityState === 'visible' && !inFlight;
 }
 
 // A refused request's message: the server's text, else the error's own.
@@ -783,7 +834,7 @@ export function resultWarnings(r) {
   return r && Array.isArray(r.warnings) ? r.warnings : [];
 }
 
-// D3 step 3 (I7) -- a chip's (and a Blocked row's) link: the member's checklist window with no
+// D3 step 3 (I7) -- a checklist link (a Blocked row's): the member's checklist window with no
 // `run` or `base` (the window shows the latest report), in a new window with no opener.
 export function reviewLinkAttrs(id, router) {
   const { href } = router.resolve({ name: 'campaignReview', params: { id: String(id) } });

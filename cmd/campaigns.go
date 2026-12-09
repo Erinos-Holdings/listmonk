@@ -158,6 +158,9 @@ func (a *App) GetCampaigns(c echo.Context) error {
 		orderBy   = c.FormValue("order_by")
 		order     = c.FormValue("order")
 		noBody, _ = strconv.ParseBool(c.QueryParam("no_body"))
+
+		// Fork (integrations CAMPAIGN-INSPECT-ROW-SPEC D1) -- opt-in per-row review_state.
+		withState, _ = strconv.ParseBool(c.QueryParam("review_state"))
 	)
 
 	// Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D5) -- grouped=true returns top-level rows
@@ -170,7 +173,7 @@ func (a *App) GetCampaigns(c echo.Context) error {
 			return err
 		}
 		for i := range groups {
-			if err := a.finishCampaignRows(groups[i].Campaigns, noBody); err != nil {
+			if err := a.finishCampaignRows(groups[i].Campaigns, noBody, withState); err != nil {
 				return err
 			}
 		}
@@ -195,7 +198,7 @@ func (a *App) GetCampaigns(c echo.Context) error {
 		return err
 	}
 
-	if err := a.finishCampaignRows(res, noBody); err != nil {
+	if err := a.finishCampaignRows(res, noBody, withState); err != nil {
 		return err
 	}
 
@@ -217,22 +220,36 @@ func (a *App) GetCampaigns(c echo.Context) error {
 
 // finishCampaignRows is the list rows' last step, shared by the ungrouped list and the grouped
 // list's member rows (CAMPAIGN-MODE-SPEC D5: a member is exactly the ungrouped list's row).
-func (a *App) finishCampaignRows(res models.Campaigns, noBody bool) error {
+func (a *App) finishCampaignRows(res models.Campaigns, noBody, withState bool) error {
 	// Fork (integrations LIST-START-GLYPH-SPEC D1/D2) -- the review gate's verdict per gated row,
 	// computed by the gate's own function and BEFORE the body is stripped (the hash reads it).
+	// Fork (integrations CAMPAIGN-INSPECT-ROW-SPEC D1) -- with review_state=true on the request,
+	// every non-optin row of every status also carries the verdict's state code (review_state)
+	// and, for blocked only, its blocker count; review_passed keeps its draft/paused-only rule.
 	if reviewEnabled() {
 		for i := range res {
 			cm := &res[i]
-			if (cm.Status != models.CampaignStatusDraft && cm.Status != models.CampaignStatusPaused) ||
-				cm.Type == models.CampaignTypeOptin {
+			if cm.Type == models.CampaignTypeOptin {
 				continue
 			}
-			reason, err := a.reviewGateReason(*cm)
+			gated := cm.Status == models.CampaignStatusDraft || cm.Status == models.CampaignStatusPaused
+			if !gated && !withState {
+				continue
+			}
+			code, _, blockers, err := a.reviewGateReason(*cm)
 			if err != nil {
 				return err
 			}
-			passed := reason == ""
-			cm.ReviewPassed = &passed
+			if gated {
+				passed := code == reviewStatePassed
+				cm.ReviewPassed = &passed
+			}
+			if withState {
+				cm.ReviewState = code
+				if code == reviewStateBlocked {
+					cm.ReviewBlockers = blockers
+				}
+			}
 		}
 	}
 

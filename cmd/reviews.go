@@ -396,7 +396,7 @@ func (a *App) reviewGate(id int, next string) error {
 	if err != nil {
 		return err
 	}
-	reason, err := a.reviewGateReason(cm)
+	_, reason, _, err := a.reviewGateReason(cm)
 	if err != nil {
 		return err
 	}
@@ -410,9 +410,14 @@ func (a *App) reviewGate(id int, next string) error {
 // shared by reviewGate and the campaigns list's review_passed: "" = pass (or type=optin, never
 // gated), otherwise the i18n refusal reason. cm is the campaign row (c.* + lists), which is all
 // CampaignBundleHash reads.
-func (a *App) reviewGateReason(cm models.Campaign) (string, error) {
+//
+// Fork (integrations CAMPAIGN-INSPECT-ROW-SPEC D1) -- it also returns the branch's state code
+// (reviewState*; "" for optin) and, for blocked only, the blocker count, read by the campaigns
+// list's review_state / review_blockers. Each branch maps to exactly one code; the reason text and
+// the gate's refuse-iff-reason rule are unchanged (failed keeps "not inspected").
+func (a *App) reviewGateReason(cm models.Campaign) (code, reason string, blockers int, err error) {
 	if cm.Type == models.CampaignTypeOptin {
-		return "", nil
+		return "", "", 0, nil
 	}
 
 	id := cm.ID
@@ -421,35 +426,45 @@ func (a *App) reviewGateReason(cm models.Campaign) (string, error) {
 	// campaign's pre-release Inspect stays current).
 	row, err := a.core.CurrentReview(cm)
 	if err != nil {
-		return "", err
+		return "", "", 0, err
 	}
 	if row == nil {
 		state, err := a.core.GetLatestReview(cm)
 		if err != nil {
-			return "", err
+			return "", "", 0, err
 		}
 		switch {
 		case state.Review == nil:
-			return a.i18n.T("campaigns.reviewReasonNotInspected"), nil
+			return reviewStateNone, a.i18n.T("campaigns.reviewReasonNotInspected"), 0, nil
 		case state.Review.Status == models.ReviewStatusRunning:
-			return a.i18n.T("campaigns.reviewReasonRunning"), nil
+			return reviewStateRunning, a.i18n.T("campaigns.reviewReasonRunning"), 0, nil
 		case !state.Current:
-			return a.i18n.T("campaigns.reviewReasonEdited"), nil
+			return reviewStateEdited, a.i18n.T("campaigns.reviewReasonEdited"), 0, nil
 		default:
-			return a.i18n.T("campaigns.reviewReasonNotInspected"), nil
+			return reviewStateFailed, a.i18n.T("campaigns.reviewReasonNotInspected"), 0, nil
 		}
 	}
 
 	ds, err := a.core.GetReviewDispositions(id)
 	if err != nil {
-		return "", err
+		return "", "", 0, err
 	}
 	v := review.Verdict(json.RawMessage(row.Report), ds)
 	if v.Verdict != review.VerdictPass {
-		return a.i18n.Ts("campaigns.reviewReasonBlocked", "n", itoaInt(len(v.Blockers))), nil
+		return reviewStateBlocked, a.i18n.Ts("campaigns.reviewReasonBlocked", "n", itoaInt(len(v.Blockers))), len(v.Blockers), nil
 	}
-	return "", nil
+	return reviewStatePassed, "", 0, nil
 }
+
+// The list rows' review_state codes (integrations CAMPAIGN-INSPECT-ROW-SPEC D1).
+const (
+	reviewStatePassed  = "passed"
+	reviewStateBlocked = "blocked"
+	reviewStateNone    = "none"
+	reviewStateRunning = "running"
+	reviewStateEdited  = "edited"
+	reviewStateFailed  = "failed"
+)
 
 // reviewGuardOnEdit (D6's save-path rule, the footer guard's own hole): a SCHEDULED campaign is
 // claimed by the scheduler by SQL with no further transition, so while the gate is on a save that

@@ -125,6 +125,13 @@ type Campaign struct {
 	// list glyph, never a control (the status PUT re-runs the gate).
 	ReviewPassed *bool `db:"-" json:"review_passed,omitempty"`
 
+	// ReviewState / ReviewBlockers (fork, integrations CAMPAIGN-INSPECT-ROW-SPEC D1) are set only
+	// by the campaigns list handler, only while the review gate is on and the request carries
+	// review_state=true, on every non-optin row: the gate's verdict code (passed | blocked | none |
+	// running | edited | failed) and, for blocked only, its blocker count. Display only.
+	ReviewState    string `db:"-" json:"review_state,omitempty"`
+	ReviewBlockers int    `db:"-" json:"review_blockers,omitempty"`
+
 	// SmartSendingOn (fork, smart sending, SMART-SENDING-SPEC D5) is the effective value of
 	// attribs.smart_sending (SmartSending) wherever the campaign JSON is served (core.FillAudience).
 	// Never stored: the attrib is the one record.

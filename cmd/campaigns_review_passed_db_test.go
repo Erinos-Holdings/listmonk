@@ -16,6 +16,7 @@ import (
 	"github.com/knadh/listmonk/internal/review"
 	"github.com/knadh/listmonk/models"
 	"github.com/knadh/paginator"
+	"github.com/labstack/echo/v4"
 )
 
 func TestCampaignsListReviewPassed(t *testing.T) {
@@ -137,4 +138,262 @@ func TestCampaignsListReviewPassed(t *testing.T) {
 		t.Fatalf("save: %d %s", code, msg)
 	}
 	agree("edited since the pass", rows(), passed, false)
+}
+
+// TestCampaignsListReviewState -- integrations CAMPAIGN-INSPECT-ROW-SPEC R1-R3 against a real
+// database. R1: each of reviewGateReason's seven branches yields its code and its unchanged
+// reason, and reviewGate refuses exactly when the reason is non-empty, with the same message.
+// R2: with the gate on and review_state=true, every non-optin row of every status carries
+// review_state (review_blockers only on blocked, = the gate's count), the grouped list's member rows
+// carry the same values, and optin rows, gate-off rows and requests without the param carry
+// neither. R3: review_passed keeps its draft/paused-only rule and equals review_state == passed.
+func TestCampaignsListReviewState(t *testing.T) {
+	h := newLinkHarness(t)
+	ensureReviewManager(h)
+	h.app.pg = paginator.New(paginator.Opt{DefaultPerPage: 20, MaxPerPage: 50, NumPageNums: 10,
+		PageParam: "page", PerPageParam: "per_page", AllowAll: true})
+
+	var list, optinList int
+	h.db.Get(&list, `INSERT INTO lists (uuid, name, type, optin, tags) VALUES (gen_random_uuid(), 'Acme', 'public', 'single', '{brand:acme,"from:Acme <hello@acme.test>"}') RETURNING id`)
+	h.db.Get(&optinList, `INSERT INTO lists (uuid, name, type, optin) VALUES (gen_random_uuid(), 'Double', 'public', 'double') RETURNING id`)
+
+	newDraft := func() int { return newReviewCampaign(t, h, models.CampaignTypeRegular, list).ID }
+	optin := newReviewCampaign(t, h, models.CampaignTypeOptin, optinList).ID
+	passed, blocked, none, running, edited, failed := newDraft(), newDraft(), newDraft(), newDraft(), newDraft(), newDraft()
+
+	insertReview(t, h, passed, currentHash(t, h, passed), "complete", reviewReport(currentHash(t, h, passed), passItems), 2)
+	insertReview(t, h, blocked, currentHash(t, h, blocked), "complete", reviewReport(currentHash(t, h, blocked), failItems), 2)
+	insertReview(t, h, running, currentHash(t, h, running), "running", "", 0)
+	insertReview(t, h, edited, "0000000000000000000000000000000000000000000000000000000000000000", "complete", reviewReport("x", passItems), 3)
+	insertReview(t, h, failed, currentHash(t, h, failed), "failed", "", 1)
+
+	lambda := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusAccepted) }))
+	defer lambda.Close()
+	setReviewGate(t, lambda.URL)
+
+	// R1: the seven branches, in the D1 table's order.
+	T := h.app.i18n.T
+	branches := []struct {
+		name, code, reason string
+		id, blockers       int
+	}{
+		{"optin", "", "", optin, 0},
+		{"passed", reviewStatePassed, "", passed, 0},
+		{"blocked", reviewStateBlocked, h.app.i18n.Ts("campaigns.reviewReasonBlocked", "n", "1"), blocked, 1},
+		{"none", reviewStateNone, T("campaigns.reviewReasonNotInspected"), none, 0},
+		{"running", reviewStateRunning, T("campaigns.reviewReasonRunning"), running, 0},
+		{"edited", reviewStateEdited, T("campaigns.reviewReasonEdited"), edited, 0},
+		{"failed", reviewStateFailed, T("campaigns.reviewReasonNotInspected"), failed, 0},
+	}
+	for _, b := range branches {
+		cm, err := h.app.core.GetCampaign(b.id, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, reason, n, err := h.app.reviewGateReason(cm)
+		if err != nil {
+			t.Fatalf("%s: %v", b.name, err)
+		}
+		if code != b.code || reason != b.reason || n != b.blockers {
+			t.Fatalf("%s: got (%q, %q, %d), want (%q, %q, %d)", b.name, code, reason, n, b.code, b.reason, b.blockers)
+		}
+		gerr := h.app.reviewGate(b.id, models.CampaignStatusRunning)
+		if b.reason == "" {
+			if gerr != nil {
+				t.Fatalf("%s: gate refused with no reason: %v", b.name, gerr)
+			}
+			continue
+		}
+		he, ok := gerr.(*echo.HTTPError)
+		if !ok || he.Code != http.StatusBadRequest {
+			t.Fatalf("%s: gate did not refuse: %v", b.name, gerr)
+		}
+		if want := h.app.i18n.Ts("campaigns.reviewRequired", "reason", b.reason); fmt.Sprint(he.Message) != want {
+			t.Fatalf("%s: gate message %q, want %q", b.name, he.Message, want)
+		}
+	}
+
+	// Every other status, each with no review (state none) -- and a finished one with a blocked review.
+	others := map[string]int{}
+	for _, st := range []string{"paused", "running", "scheduled", "finished", "cancelled"} {
+		id := newDraft()
+		h.db.MustExec(`UPDATE campaigns SET status = $2::campaign_status, send_at = CASE WHEN $2 = 'scheduled' THEN NOW() + INTERVAL '2 days' END WHERE id = $1`, id, st)
+		others[st] = id
+	}
+	finishedBlocked := newDraft()
+	insertReview(t, h, finishedBlocked, currentHash(t, h, finishedBlocked), "complete", reviewReport(currentHash(t, h, finishedBlocked), failItems), 2)
+	h.db.MustExec(`UPDATE campaigns SET status = 'finished' WHERE id = $1`, finishedBlocked)
+
+	want := map[int]string{passed: "passed", blocked: "blocked", none: "none", running: "running", edited: "edited", failed: "failed", finishedBlocked: "blocked"}
+	for _, id := range others {
+		want[id] = "none"
+	}
+	wantBlockers := map[int]int{blocked: 1, finishedBlocked: 1}
+
+	type row = map[string]json.RawMessage
+	flat := func(q string) map[int]row {
+		t.Helper()
+		code, body := baCall(t, reviewSender, "/api/campaigns?per_page=all&no_body=true"+q, h.app.GetCampaigns)
+		if code != http.StatusOK {
+			t.Fatalf("GetCampaigns%s: %d %s", q, code, body)
+		}
+		var resp struct {
+			Data struct {
+				Results []row `json:"results"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(body), &resp); err != nil {
+			t.Fatalf("GetCampaigns: %s: %v", body, err)
+		}
+		out := map[int]row{}
+		for _, r := range resp.Data.Results {
+			var id int
+			json.Unmarshal(r["id"], &id)
+			out[id] = r
+		}
+		return out
+	}
+	grouped := func(q string) map[int]row {
+		t.Helper()
+		code, body := baCall(t, reviewSender, "/api/campaigns?grouped=true&per_page=all&no_body=true"+q, h.app.GetCampaigns)
+		if code != http.StatusOK {
+			t.Fatalf("grouped%s: %d %s", q, code, body)
+		}
+		var resp struct {
+			Data struct {
+				Results []struct {
+					Campaigns []row `json:"campaigns"`
+				} `json:"results"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(body), &resp); err != nil {
+			t.Fatalf("grouped: %s: %v", body, err)
+		}
+		out := map[int]row{}
+		for _, g := range resp.Data.Results {
+			for _, r := range g.Campaigns {
+				var id int
+				json.Unmarshal(r["id"], &id)
+				out[id] = r
+			}
+		}
+		return out
+	}
+	str := func(r row, k string) (string, bool) {
+		raw, ok := r[k]
+		if !ok {
+			return "", false
+		}
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			t.Fatalf("%s %s: %v", k, raw, err)
+		}
+		return s, true
+	}
+	num := func(r row, k string) (int, bool) {
+		raw, ok := r[k]
+		if !ok {
+			return 0, false
+		}
+		var n int
+		if err := json.Unmarshal(raw, &n); err != nil {
+			t.Fatalf("%s %s: %v", k, raw, err)
+		}
+		return n, true
+	}
+	noState := func(name string, rs map[int]row, id int) {
+		t.Helper()
+		if rs[id] == nil {
+			t.Fatalf("%s: campaign %d missing", name, id)
+		}
+		if _, ok := rs[id]["review_state"]; ok {
+			t.Fatalf("%s: review_state present on %d: %s", name, id, rs[id]["review_state"])
+		}
+		if _, ok := rs[id]["review_blockers"]; ok {
+			t.Fatalf("%s: review_blockers present on %d", name, id)
+		}
+	}
+	// check asserts R2 and R3 over one response.
+	check := func(name string, rs map[int]row) {
+		t.Helper()
+		noState(name+" optin", rs, optin)
+		if _, ok := rs[optin]["review_passed"]; ok {
+			t.Fatalf("%s: review_passed on optin", name)
+		}
+		for id, w := range want {
+			r := rs[id]
+			if r == nil {
+				t.Fatalf("%s: campaign %d missing", name, id)
+			}
+			got, ok := str(r, "review_state")
+			if !ok || got != w {
+				t.Fatalf("%s: campaign %d review_state %q (present %v), want %q", name, id, got, ok, w)
+			}
+			n, ok := num(r, "review_blockers")
+			if wb := wantBlockers[id]; wb > 0 {
+				if !ok || n != wb {
+					t.Fatalf("%s: campaign %d review_blockers %d (present %v), want %d", name, id, n, ok, wb)
+				}
+				cm, _ := h.app.core.GetCampaign(id, "", "")
+				if _, _, gn, _ := h.app.reviewGateReason(cm); gn != n {
+					t.Fatalf("%s: campaign %d review_blockers %d, gate count %d", name, id, n, gn)
+				}
+			} else if ok {
+				t.Fatalf("%s: campaign %d review_blockers on a %s row", name, id, w)
+			}
+			// R3: review_passed only on draft/paused, equal to review_state == passed.
+			var status string
+			json.Unmarshal(r["status"], &status)
+			raw, has := r["review_passed"]
+			gatedRow := status == models.CampaignStatusDraft || status == models.CampaignStatusPaused
+			if has != gatedRow {
+				t.Fatalf("%s: campaign %d (%s) review_passed present=%v", name, id, status, has)
+			}
+			if has {
+				var v bool
+				json.Unmarshal(raw, &v)
+				if v != (got == reviewStatePassed) {
+					t.Fatalf("%s: campaign %d review_passed %v vs review_state %q", name, id, v, got)
+				}
+			}
+		}
+	}
+
+	// R2: gate on, opted in -- the ungrouped list and the grouped list's members agree.
+	on := flat("&review_state=true")
+	check("ungrouped", on)
+	g := grouped("&review_state=true")
+	check("grouped", g)
+	for id := range want {
+		if string(on[id]["review_state"]) != string(g[id]["review_state"]) ||
+			string(on[id]["review_blockers"]) != string(g[id]["review_blockers"]) {
+			t.Fatalf("campaign %d: grouped member differs from the ungrouped row", id)
+		}
+	}
+
+	// R2: without the param -- no row carries either field; review_passed unchanged (R3).
+	for name, rs := range map[string]map[int]row{"ungrouped": flat(""), "grouped": grouped("")} {
+		for id := range rs {
+			noState(name+" without param", rs, id)
+		}
+		for id, w := range want {
+			var status string
+			json.Unmarshal(rs[id]["status"], &status)
+			raw, has := rs[id]["review_passed"]
+			if has != (status == models.CampaignStatusDraft || status == models.CampaignStatusPaused) {
+				t.Fatalf("%s without param: campaign %d (%s) review_passed present=%v", name, id, status, has)
+			}
+			if has && string(raw) != fmt.Sprint(w == reviewStatePassed) {
+				t.Fatalf("%s without param: campaign %d review_passed %s, state %s", name, id, raw, w)
+			}
+		}
+	}
+
+	// R2: gate off -- neither field, even opted in.
+	setReviewGate(t, "")
+	for name, rs := range map[string]map[int]row{"ungrouped": flat("&review_state=true"), "grouped": grouped("&review_state=true")} {
+		for id := range rs {
+			noState(name+" gate off", rs, id)
+		}
+	}
 }
