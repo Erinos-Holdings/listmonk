@@ -14,10 +14,15 @@ function ungated(row, canSend) {
   return 'none';
 }
 
-// eslint-disable-next-line import/prefer-default-export
-export function listGlyph(row, reviewEnabled, canSend) {
-  const gated = !!reviewEnabled && row.type !== 'optin'
+// The review gate applies to the row: gate on, not opt-in, draft or paused. Shared with the
+// Campaigns page's group actions (integrations CAMPAIGN-GROUP-ACTIONS-SPEC §1 "Gated").
+export function isGated(row, reviewEnabled) {
+  return !!reviewEnabled && row.type !== 'optin'
     && (row.status === 'draft' || row.status === 'paused');
+}
+
+export function listGlyph(row, reviewEnabled, canSend) {
+  const gated = isGated(row, reviewEnabled);
   if (!gated) return ungated(row, canSend);
   if (row.review_passed === true && canSend) return ungated(row, canSend);
   return 'inspect';

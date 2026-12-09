@@ -667,10 +667,12 @@ export const getCampaignStats = async () => http.get('/api/campaigns/running/sta
 // Fork (campaign review, integrations CAMPAIGN-INSPECT-SPEC §3.2). Documents verbatim
 // (camelCase: false) -- the report is the Lambda's document and the window renders it as written,
 // the brand-health precedent. Polls pass `quiet` to skip the loading overlay and the error toast.
-export const startCampaignReview = async (id) => http.post(
+// Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (review S3) -- `quiet` (the Campaigns page's group
+// Inspect) adds disableToast: the group's strip shows every outcome instead.
+export const startCampaignReview = async (id, { quiet = false } = {}) => http.post(
   `/api/campaigns/${id}/reviews`,
   {},
-  { loading: models.reviews, camelCase: false },
+  { loading: models.reviews, camelCase: false, disableToast: quiet },
 );
 
 // integrations ALT-AUTOGEN-SPEC D2: the signed alt generation through the fork (the review Lambda's
@@ -871,13 +873,15 @@ export const updateCampaign = async (id, data) => http.put(
   { loading: models.campaigns, camelCase: campaignCamel('') },
 );
 
-export const changeCampaignStatus = async (id, status) => http.put(
+// Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (review S3) -- `quiet` (the group Start / Pause)
+// adds disableToast: the modal's result list shows every refusal instead.
+export const changeCampaignStatus = async (id, status, { quiet = false } = {}) => http.put(
   `/api/campaigns/${id}/status`,
   { status },
 
   // Fork: the editor assigns this response to its campaign (unschedule), so headers must
   // keep their names here too -- see createCampaign.
-  { loading: models.campaigns, camelCase: campaignCamel('') },
+  { loading: models.campaigns, camelCase: campaignCamel(''), disableToast: quiet },
 );
 
 export const updateCampaignArchive = async (id, data) => http.put(

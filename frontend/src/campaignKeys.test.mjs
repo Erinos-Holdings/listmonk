@@ -111,3 +111,22 @@ test('I2: every D2 campaign read/write in api/index.js uses campaignCamel', () =
     assert.deepEqual(uses, [`camelCase: campaignCamel(${prefix})`], name);
   });
 });
+
+// Integrations CAMPAIGN-GROUP-ACTIONS-SPEC I12 -- the group runners' `quiet` option adds
+// disableToast to the two existing calls (default off, so every other caller still toasts), and
+// changeCampaignStatus keeps its campaignCamel('') pin (I2 above).
+test('I12: startCampaignReview and changeCampaignStatus take { quiet } -> disableToast', () => {
+  const src = readFileSync(new URL('./api/index.js', import.meta.url), 'utf8');
+  const block = (name) => {
+    const start = src.indexOf(`export const ${name} = `);
+    assert.ok(start >= 0, `${name} exported`);
+    const end = src.indexOf('\nexport ', start + 1);
+    return src.slice(start, end < 0 ? undefined : end);
+  };
+  const status = block('changeCampaignStatus');
+  assert.match(status, /^export const changeCampaignStatus = async \(id, status, \{ quiet = false \} = \{\}\) =>/);
+  assert.match(status, /\{ loading: models\.campaigns, camelCase: campaignCamel\(''\), disableToast: quiet \}/);
+  const review = block('startCampaignReview');
+  assert.match(review, /^export const startCampaignReview = async \(id, \{ quiet = false \} = \{\}\) =>/);
+  assert.match(review, /\{ loading: models\.reviews, camelCase: false, disableToast: quiet \}/);
+});

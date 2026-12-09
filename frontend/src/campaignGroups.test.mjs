@@ -11,6 +11,8 @@ import {
   GROUP_ACTIONS, MODES, MODE_APPLICABILITY, MODE_PREF, bucketMatrix, flattenGroups, flattenTree, groupAnalyticsRoute,
   groupCellTip, groupRow, groupedTableRows, langCodes, memberRows, modeApplicability, modeNote, nameKey, nodeMembers,
   normalizeMode, pickerFill, pickerLabel, sortTree, statusSummary, statusSummaryText, statusTdAttrs, groupSendLine,
+  confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, inspectChip, isInspectable, isReady,
+  memberToSend, modalSections, outcomeKey, reasonKey, resumeBacklog, reviewLinkAttrs, runGroupInspect, runGroupStatus,
 } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
   cellText, gpTip, rateOf, shapeRow, sumRows, totalsRow,
@@ -385,15 +387,16 @@ test('flattenGroups and memberRows', () => {
   assert.equal(stepRow.code, 'BF');
   assert.equal(stepRow.step, 2);
   assert.deepEqual(groupAnalyticsRoute(v), { name: 'campaignAnalytics', query: { id: [3, 1] } });
-  // Group rows carry only the analytics action.
-  assert.deepEqual(GROUP_ACTIONS.filter((a) => a.enabled).map((a) => a.action), ['analytics']);
+  // CAMPAIGN-GROUP-ACTIONS-SPEC I1 -- Inspect, Start, Pause and Analytics act; Resume is gone; the
+  // disabled hovers are "Not yet available" or "Not available for a group".
+  assert.deepEqual(GROUP_ACTIONS.filter((a) => a.enabled).map((a) => a.action).sort(), ['analytics', 'inspect', 'pause', 'start']);
   GROUP_ACTIONS.filter((a) => !a.enabled).forEach((a) => {
-    const want = ['clone', 'preview'].includes(a.action) ? 'campaigns.group.notForGroups' : 'campaigns.group.phase2';
+    const want = ['clone', 'preview'].includes(a.action) ? 'campaigns.group.notForGroups' : 'campaigns.group.later';
     assert.equal(a.tip, want, a.action);
   });
   assert.deepEqual(
     GROUP_ACTIONS.map((a) => a.action).sort(),
-    ['analytics', 'cancel', 'clone', 'delete', 'inspect', 'pause', 'preview', 'resume', 'schedule', 'start'],
+    ['analytics', 'cancel', 'clone', 'delete', 'inspect', 'pause', 'preview', 'schedule', 'start'],
   );
 
   // memberRows: every member, collapsed or not; a running member of a collapsed group is displayed-running.
@@ -451,7 +454,8 @@ test('flattenGroups and memberRows', () => {
   const rule = /\.actions a\.group-disabled \{([^}]*)\}/.exec(css);
   assert.ok(rule && !rule[1].includes('pointer-events'));
   // G5 amendment -- Campaign mode skips the audience count and fills To send after the rows land.
-  assert.match(page, /getCampaignGroups\(\{ \.\.\.params, no_audience: true \}\)\.then\(\(\) => \{\s*this\.fillAudiences\(\);/);
+  // (CAMPAIGN-GROUP-ACTIONS-SPEC D4: the fetch now returns its data for the group modal.)
+  assert.match(page, /getCampaignGroups\(\{ \.\.\.params, no_audience: true \}\)\.then\(\(data\) => \{\s*this\.fillAudiences\(\);/);
   const toggle = read('./components/CampaignModeToggle.vue');
   assert.ok(!toggle.includes('campaign-mode-note'));
   assert.match(toggle, /:title="noteText \|\| /);
@@ -495,4 +499,279 @@ test('pickerFill and pickerLabel', () => {
   assert.deepEqual(existing.map((c) => c.id), [1, 9]); // not mutated
   assert.deepEqual(pickerFill([], series).map((c) => [c.id, c.name]), [[5, '#5: N5 · BF S1'], [4, '#4: N4']]);
   assert.deepEqual(pickerFill(out, set).map((c) => c.id), [1, 9, 3]);
+});
+
+// --- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC I2-I7, I10, I11 -----------------------------------
+
+// A Campaigns-page member row, camelCased as the API client delivers it.
+const cm = (id, status, over = {}) => ({
+  id,
+  name: `C${id}`,
+  status,
+  type: 'regular',
+  sendAt: null,
+  evergreen: false,
+  attribs: { lang: 'en' },
+  lists: [{ id: 1, name: 'L1' }],
+  ...over,
+});
+const CTX = {
+  canSend: true, canManage: true, reviewEnabled: true, inspecting: new Set(),
+};
+
+test('I2: groupActionState -- Inspect per permission, gate, inspectable members', () => {
+  const members = [
+    cm(1, 'draft'), // gated, not passed -> inspectable
+    cm(2, 'paused', { reviewPassed: true }), // accepted -> not inspectable
+    cm(3, 'paused', { type: 'optin' }), // opt-in -> never inspectable
+    cm(4, 'running'), // not gated
+    cm(5, 'draft', { reviewPassed: false, sendAt: '2026-12-24T00:00:00Z' }), // gated draft with send_at -> inspectable
+  ];
+  const st = groupActionState('inspect', members, CTX);
+  assert.equal(st.enabled, true);
+  assert.equal(st.tip, 'campaigns.review.openToInspect');
+  assert.deepEqual(st.eligible, [1, 5]);
+  assert.deepEqual(st.skipped, [{ id: 2, reason: 'accepted' }, { id: 3, reason: 'notGated' }, { id: 4, reason: 'notGated' }]);
+  assert.deepEqual(st.blocked, []);
+  // No manage permission: disabled with the permission hover, nothing eligible.
+  const noPerm = groupActionState('inspect', members, { ...CTX, canManage: false });
+  assert.deepEqual([noPerm.enabled, noPerm.tip, noPerm.eligible], [false, 'campaigns.group.noPermission', []]);
+  // Gate off: reviewOff.
+  const off = groupActionState('inspect', members, { ...CTX, reviewEnabled: false });
+  assert.deepEqual([off.enabled, off.tip, off.eligible], [false, 'campaigns.group.reviewOff', []]);
+  // Nothing inspectable (accepted, opt-in, finished): noneToInspect.
+  const none = groupActionState('inspect', [members[1], members[2], cm(6, 'finished')], CTX);
+  assert.deepEqual([none.enabled, none.tip, none.eligible], [false, 'campaigns.group.noneToInspect', []]);
+  assert.equal(isInspectable(cm(7, 'draft', { type: 'optin' }), true), false);
+  assert.equal(isInspectable(cm(7, 'draft'), false), false);
+  // Inspect is never blocked by canSend.
+  assert.equal(groupActionState('inspect', members, { ...CTX, canSend: false }).enabled, true);
+});
+
+test('I2: groupActionState -- Start and Pause per permission and mixed statuses', () => {
+  const members = [
+    cm(1, 'paused', { reviewPassed: true }),
+    cm(2, 'draft', { reviewPassed: true }),
+    cm(3, 'draft', { reviewPassed: true, sendAt: '2026-12-24T00:00:00Z' }), // would Schedule: skipped
+    cm(4, 'running'),
+    cm(5, 'finished'),
+    cm(6, 'scheduled'),
+    cm(7, 'cancelled'),
+  ];
+  const st = groupActionState('start', members, CTX);
+  assert.equal(st.enabled, true);
+  assert.equal(st.tip, 'campaigns.start');
+  assert.deepEqual(st.eligible, [1, 2]);
+  assert.deepEqual(st.blocked, []);
+  assert.deepEqual(st.skipped, [
+    { id: 3, reason: 'draftSendAt' }, { id: 4, reason: 'running' }, { id: 5, reason: 'finished' },
+    { id: 6, reason: 'scheduled' }, { id: 7, reason: 'cancelled' },
+  ]);
+  const noSend = groupActionState('start', members, { ...CTX, canSend: false });
+  assert.deepEqual([noSend.enabled, noSend.tip, noSend.eligible], [false, 'campaigns.group.noPermission', []]);
+  // Start needs no manage permission.
+  assert.equal(groupActionState('start', members, { ...CTX, canManage: false }).enabled, true);
+  const none = groupActionState('start', [members[2], members[3], members[4]], CTX);
+  assert.deepEqual([none.enabled, none.tip, none.eligible], [false, 'campaigns.group.noneToStart', []]);
+
+  const pause = groupActionState('pause', members, CTX);
+  assert.deepEqual([pause.enabled, pause.tip, pause.eligible, pause.blocked], [true, 'campaigns.pause', [4], []]);
+  assert.equal(pause.skipped.length, 6);
+  const pauseNoSend = groupActionState('pause', members, { ...CTX, canSend: false });
+  assert.deepEqual([pauseNoSend.enabled, pauseNoSend.tip], [false, 'campaigns.group.noPermission']);
+  const pauseNone = groupActionState('pause', [members[0], members[4]], CTX);
+  assert.deepEqual([pauseNone.enabled, pauseNone.tip], [false, 'campaigns.group.noneToPause']);
+
+  // The static glyphs keep their table hover.
+  ['schedule', 'cancel', 'delete'].forEach((a) => {
+    assert.deepEqual([groupActionState(a, members, CTX).enabled, groupActionState(a, members, CTX).tip], [false, 'campaigns.group.later'], a);
+  });
+  ['clone', 'preview'].forEach((a) => {
+    assert.equal(groupActionState(a, members, CTX).tip, 'campaigns.group.notForGroups', a);
+  });
+  assert.equal(reasonKey('draftSendAt'), 'campaigns.group.reason.draftSendAt');
+  assert.equal(reasonKey('running'), 'campaigns.status.running');
+  const en = JSON.parse(read('../../i18n/en.json'));
+  ['later', 'noPermission', 'reviewOff', 'noneToInspect', 'noneToStart', 'noneToPause', 'inspectStarted', 'filterOn',
+    'duplicateLang', 'resumeBacklog', 'reason.draftSendAt', 'reason.notAccepted', 'reason.inspecting', 'reason.accepted',
+    'reason.notGated', 'chip.running', 'chip.failed', 'chip.ready', 'chip.open', 'result.started', 'result.resumed',
+    'result.paused'].forEach((k) => assert.ok(en[`campaigns.group.${k}`], k));
+  assert.equal(en['campaigns.group.phase2'], undefined);
+});
+
+test('I3: the Start preflight is all-or-nothing', () => {
+  const members = [
+    cm(1, 'paused', { reviewPassed: true }),
+    cm(2, 'paused', { reviewPassed: false }), // not accepted -> blocked
+    cm(3, 'draft'), // review_passed absent -> blocked
+    cm(4, 'paused', { reviewPassed: true }), // accepted but still inspecting -> blocked
+    cm(5, 'draft', { type: 'optin' }), // opt-in with the gate on -> ready
+  ];
+  const st = groupActionState('start', members, { ...CTX, inspecting: new Set([4]) });
+  assert.deepEqual(st.eligible, [1, 2, 3, 4, 5]);
+  assert.deepEqual(st.blocked, [
+    { id: 2, reason: 'notAccepted' }, { id: 3, reason: 'notAccepted' }, { id: 4, reason: 'inspecting' },
+  ]);
+  assert.equal(confirmable(st), false);
+  assert.equal(isReady(members[4], true), true);
+  // Gate off: none blocked.
+  const off = groupActionState('start', members, { ...CTX, reviewEnabled: false });
+  assert.deepEqual(off.blocked, []);
+  assert.equal(confirmable(off), true);
+  // All accepted: confirmable.
+  const ok = groupActionState('start', [members[0], members[4]], CTX);
+  assert.deepEqual(ok.blocked, []);
+  assert.equal(confirmable(ok), true);
+  assert.equal(confirmable(groupActionState('start', [cm(9, 'finished')], CTX)), false);
+  // The modal's sections: will = eligible minus blocked; blocked and skipped in member order.
+  const sec = modalSections([...members, cm(6, 'running')], st);
+  assert.deepEqual(sec.will.map((c) => c.id), [1, 5]);
+  assert.deepEqual(sec.blocked.map((b) => [b.member.id, b.reason]), [[2, 'notAccepted'], [3, 'notAccepted'], [4, 'inspecting']]);
+});
+
+test('I4: inspectChip follows running, failed, ready, open', () => {
+  const passed = cm(1, 'paused', { reviewPassed: true });
+  const open = cm(2, 'paused', { reviewPassed: false });
+  const latest = (status) => ({ review: { status } });
+  assert.equal(inspectChip(open, null, false), 'running'); // the start answered 200/409, not yet polled
+  assert.equal(inspectChip(passed, latest('running'), false), 'running');
+  assert.equal(inspectChip(passed, null, true), 'failed'); // the start was refused
+  assert.equal(inspectChip(passed, latest('failed'), false), 'failed');
+  assert.equal(inspectChip(passed, latest('complete'), false), 'ready');
+  assert.equal(inspectChip(open, latest('complete'), false), 'open');
+  assert.equal(inspectChip(cm(3, 'paused'), latest('complete'), false), 'open'); // absent review_passed
+  assert.equal(inspectChip(null, latest('complete'), false), 'open');
+  assert.equal(inspectChip(open, { review: null }, false), 'open');
+});
+
+const httpErr = (status, message) => Object.assign(new Error(`status ${status}`), { response: { status, data: { message } } });
+
+test('I5: runGroupInspect -- one quiet start per inspectable member; 409 running, 503 failed', async () => {
+  const calls = [];
+  const stub = {
+    startCampaignReview: async (id, opts) => {
+      calls.push([id, opts]);
+      if (id === 2) throw httpErr(409, 'An inspection of this campaign is already running.');
+      if (id === 3) throw httpErr(503, 'Campaign review is not configured.');
+      return { id };
+    },
+  };
+  const members = [
+    cm(1, 'draft'), cm(2, 'paused'), cm(3, 'draft'),
+    cm(4, 'paused', { reviewPassed: true }), cm(5, 'draft', { type: 'optin' }), cm(6, 'running'),
+  ];
+  const out = await runGroupInspect(members, stub, { reviewEnabled: true });
+  assert.deepEqual(calls, [[1, { quiet: true }], [2, { quiet: true }], [3, { quiet: true }]]);
+  assert.deepEqual(out, [
+    { id: 1, failed: false, message: '' },
+    { id: 2, failed: false, message: '' },
+    { id: 3, failed: true, message: 'Campaign review is not configured.' },
+  ]);
+  assert.equal(inspectChip(members[1], null, out[1].failed), 'running');
+  assert.equal(inspectChip(members[2], null, out[2].failed), 'failed');
+  // Gate off (or absent): nothing starts.
+  calls.length = 0;
+  assert.deepEqual(await runGroupInspect(members, stub, { reviewEnabled: false }), []);
+  assert.deepEqual(await runGroupInspect(members, stub), []);
+  assert.deepEqual(calls, []);
+});
+
+test('I6: runGroupStatus -- the snapshotted ids, quiet, sequential, every one attempted', async () => {
+  const calls = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const stub = {
+    changeCampaignStatus: async (id, status, opts) => {
+      calls.push([id, status, opts]);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => { setTimeout(r, 1); });
+      inFlight -= 1;
+      if (id === 2) throw httpErr(400, 'The campaign has no passing inspection.');
+      return { id, status, warnings: id === 3 ? ['Gmail may clip this email'] : undefined };
+    },
+  };
+  const snapshot = [1, 2, 3];
+  const run = runGroupStatus(snapshot, 'running', stub);
+  snapshot.push(4); // a list change after the snapshot changes nothing
+  snapshot[0] = 99;
+  const out = await run;
+  assert.deepEqual(calls, [[1, 'running', { quiet: true }], [2, 'running', { quiet: true }], [3, 'running', { quiet: true }]]);
+  assert.equal(maxInFlight, 1);
+  assert.deepEqual(out, [
+    {
+      id: 1, ok: true, warnings: [], message: '',
+    },
+    {
+      id: 2, ok: false, warnings: [], message: 'The campaign has no passing inspection.',
+    },
+    {
+      id: 3, ok: true, warnings: ['Gmail may clip this email'], message: '',
+    },
+  ]);
+  assert.equal(outcomeKey('paused', 'running'), 'resumed');
+  assert.equal(outcomeKey('draft', 'running'), 'started');
+  assert.equal(outcomeKey('running', 'paused'), 'paused');
+  const p = await runGroupStatus([7], 'paused', stub);
+  assert.deepEqual(calls.at(-1), [7, 'paused', { quiet: true }]);
+  assert.equal(p[0].ok, true);
+});
+
+test('I7: reviewLinkAttrs -- the campaignReview route, no run/base, a new window with no opener', () => {
+  const seen = [];
+  const router = {
+    resolve: (loc) => {
+      seen.push(loc);
+      return { href: `/admin/campaigns/${loc.params.id}/review` };
+    },
+  };
+  const attrs = reviewLinkAttrs(42, router);
+  assert.deepEqual(attrs, { href: '/admin/campaigns/42/review', target: '_blank', rel: 'noopener' });
+  assert.equal(seen[0].name, 'campaignReview');
+  assert.equal(seen[0].query, undefined);
+  assert.ok(!/[?&](run|base)=/.test(attrs.href));
+});
+
+test('I10: the resume-backlog line iff a startable member is a paused evergreen', () => {
+  assert.equal(resumeBacklog([cm(1, 'paused', { evergreen: true })]), true);
+  assert.equal(resumeBacklog([cm(1, 'paused'), cm(2, 'draft', { evergreen: true })]), false);
+  assert.equal(resumeBacklog([cm(1, 'running', { evergreen: true }), cm(2, 'finished', { evergreen: true })]), false);
+  assert.equal(resumeBacklog([]), false);
+});
+
+test('I11: duplicateLangPairs names startable members sharing a language and a list', () => {
+  const a = cm(1, 'draft');
+  const b = cm(2, 'paused', { lists: [{ id: 9, name: 'L9' }, { id: 1, name: 'L1' }] });
+  const pairs = duplicateLangPairs([a, b, cm(3, 'draft', { attribs: { lang: 'es' } })]);
+  assert.equal(pairs.length, 1);
+  assert.deepEqual([pairs[0].a.id, pairs[0].b.id, pairs[0].lang, pairs[0].list.id], [1, 2, 'en', 1]);
+  // Different lists, different languages, or a non-startable member: none.
+  assert.deepEqual(duplicateLangPairs([a, cm(2, 'draft', { lists: [{ id: 2, name: 'L2' }] })]), []);
+  assert.deepEqual(duplicateLangPairs([a, cm(2, 'draft', { attribs: { lang: 'de' } })]), []);
+  assert.deepEqual(duplicateLangPairs([a, cm(2, 'running'), cm(3, 'finished')]), []);
+  assert.deepEqual(duplicateLangPairs([a, cm(2, 'draft', { sendAt: '2026-12-24T00:00:00Z' })]), []);
+  // Three sharing: every pair.
+  assert.equal(duplicateLangPairs([a, cm(2, 'draft'), cm(3, 'paused')]).length, 3);
+});
+
+test('D4 helpers: filterOn, memberToSend, freshGroupMembers', () => {
+  assert.equal(filterOn({ query: 'x' }), false);
+  assert.equal(filterOn({ query: '' }), false);
+  assert.equal(filterOn({ query: '', list_id: [3] }), true);
+  assert.equal(filterOn({ query: '', lang: 'en' }), true);
+  assert.equal(filterOn({ query: '', status: 'paused' }), true);
+
+  assert.equal(memberToSend(cm(1, 'paused', { evergreen: true })), null);
+  assert.deepEqual(memberToSend(cm(1, 'draft', { audiencePending: true })), { state: 'pending', count: null });
+  assert.deepEqual(memberToSend(cm(1, 'draft', { audienceUnknown: true })), { state: 'unknown', count: null });
+  assert.deepEqual(memberToSend(cm(1, 'draft', { audience: 120 })), { state: null, count: 120 });
+  assert.deepEqual(memberToSend(cm(1, 'paused', { toSend: 80 })), { state: null, count: 80 });
+
+  const g = (kind, ids) => ({ kind, campaigns: ids.map((id) => cm(id, 'paused')) });
+  const results = [g('set', [5, 4]), g('campaign', [3]), g('set', [8, 7, 6])];
+  assert.deepEqual(freshGroupMembers(results, 'set:8', []).map((c) => c.id), [8, 7, 6]);
+  // A new newest member changed the key: the row sharing the most previous ids.
+  assert.deepEqual(freshGroupMembers(results, 'set:2', [7, 6]).map((c) => c.id), [8, 7, 6]);
+  assert.equal(freshGroupMembers(results, 'set:2', [99]), null);
+  assert.equal(freshGroupMembers([cm(1, 'draft')], 'set:1', [1]), null);
 });

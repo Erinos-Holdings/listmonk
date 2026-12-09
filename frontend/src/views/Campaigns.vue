@@ -235,6 +235,18 @@
             {{ $tc(props.row.kind === 'series' ? 'campaigns.group.seriesCount' : 'campaigns.group.setCount',
                    props.row.count, { num: props.row.count }) }}
           </p>
+          <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D3 -- the inspection strip, only after a group
+               Inspect click on this row in this page visit: one chip per member the click inspected
+               (campaignGroups.mjs::inspectChip), each opening that member's checklist window with no
+               opener (reviewLinkAttrs). -->
+          <b-taglist v-if="groupInspect[props.row.key]" class="group-inspect-strip" data-cy="group-inspect-strip">
+            <a v-for="id in groupInspect[props.row.key].ids" :key="`chip-${id}`" v-bind="reviewLink(id)"
+              :title="chipTitle(props.row.key, id)" :data-cy="`group-chip-${id}`">
+              <b-tag :type="chipType(chipState(props.row.key, id))" class="is-small">
+                {{ chipLang(id) }} · {{ $t(`campaigns.group.chip.${chipState(props.row.key, id)}`) }}
+              </b-tag>
+            </a>
+          </b-taglist>
         </div>
         <div v-else>
           <p>
@@ -451,22 +463,32 @@
       </b-table-column>
 
       <b-table-column v-slot="props" cell-class="actions" width="15%" align="right">
-        <!-- Campaign mode (D9): on a group row only the analytics glyph works -- Campaign Analytics with
-             every member id of the row as shown; every other glyph is disabled with its hover (Phase 2,
-             or "Not available for a group" for Clone and Preview). The glyphs are campaignGroups.mjs's
-             GROUP_ACTIONS table. -->
+        <!-- Campaign mode (D9): the analytics glyph opens Campaign Analytics with every member id of the
+             row as shown. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2: Inspect, Start and Pause act when
+             campaignGroups.mjs::groupActionState says so, else render disabled with its hover; Schedule,
+             Cancel and Delete "Not yet available", Clone and Preview "Not available for a group". The
+             glyphs are campaignGroups.mjs's GROUP_ACTIONS table. -->
         <div v-if="props.row.group" data-cy="group-actions">
           <template v-for="g in groupActions">
-            <router-link v-if="g.enabled && $can('campaigns:get_analytics')" :key="g.action" :to="groupAnalyticsRoute(props.row)"
-              :data-cy="`group-btn-${g.action}`" :aria-label="$t(g.label)">
-              <b-tooltip :label="$t(g.tip)" type="is-dark">
+            <template v-if="g.action === 'analytics'">
+              <router-link v-if="$can('campaigns:get_analytics')" :key="g.action" :to="groupAnalyticsRoute(props.row)"
+                :data-cy="`group-btn-${g.action}`" :aria-label="$t(g.label)">
+                <b-tooltip :label="$t(g.tip)" type="is-dark">
+                  <b-icon :icon="g.icon" size="is-small" />
+                </b-tooltip>
+              </router-link>
+            </template>
+            <a v-else-if="groupGlyph(props.row, g.action).enabled" :key="g.action" href="#"
+              :data-cy="`group-btn-${g.action}`" :aria-label="$t(g.label)"
+              @click.prevent="onGroupAction(props.row, g.action)">
+              <b-tooltip :label="$t(groupGlyph(props.row, g.action).tip)" type="is-dark">
                 <b-icon :icon="g.icon" size="is-small" />
               </b-tooltip>
-            </router-link>
-            <a v-else-if="!g.enabled" :key="g.action" href="#" class="group-disabled" aria-disabled="true"
+            </a>
+            <a v-else :key="g.action" href="#" class="group-disabled" aria-disabled="true"
               :data-cy="`group-btn-${g.action}`"
               :aria-label="$t(g.label)" @click.prevent>
-              <b-tooltip :label="$t(g.tip)" type="is-dark">
+              <b-tooltip :label="$t(groupGlyph(props.row, g.action).tip)" type="is-dark">
                 <b-icon :icon="g.icon" size="is-small" />
               </b-tooltip>
             </a>
@@ -574,6 +596,15 @@
 
     <campaign-preview v-if="previewItem" type="campaign" :id="previewItem.id" :title="previewItem.name"
       @close="closePreview" />
+
+    <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D4/D5 -- the group Start / Pause confirm. -->
+    <b-modal scroll="keep" :aria-modal="true" :active="!!groupModal" :width="760"
+      :can-cancel="groupModal && groupModal.busy ? false : ['escape', 'x', 'outside']" @close="closeGroupModal">
+      <group-action-modal v-if="groupModal" :action="groupModal.action" :members="groupModal.members"
+        :state="groupModal.state" :prev-status="groupModal.prevStatus" :filter-on="groupModal.filterOn"
+        :duplicates="groupModal.duplicates" :backlog="groupModal.backlog" :results="groupModal.results"
+        :busy="groupModal.busy" @confirm="confirmGroupModal" @close="closeGroupModal" />
+    </b-modal>
   </section>
 </template>
 
@@ -584,6 +615,7 @@ import { mapGetters, mapState } from 'vuex';
 import CampaignPreview from '../components/CampaignPreview.vue';
 import CopyText from '../components/CopyText.vue';
 import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
+import GroupActionModal from '../components/GroupActionModal.vue';
 import { isSendPlus } from '../langs';
 import {
   cloneAttribs, hasEnSplit, enSplit, skipSplitOf, smartSendingOf, toSendOf, audienceMembersOf,
@@ -615,6 +647,8 @@ import {
 } from '../campaignStatusFilter.mjs'; // eslint-disable-line import/extensions
 import {
   GROUP_ACTIONS, flattenGroups, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
+  confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, inspectChip, resumeBacklog,
+  reviewLinkAttrs, runGroupInspect, runGroupStatus,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
   audienceState, failAudience, fillFromList, pendingIds,
@@ -642,6 +676,7 @@ export default Vue.extend({
     CampaignPreview,
     EmptyPlaceholder,
     CopyText,
+    GroupActionModal,
   },
 
   // Fork (global brand, integrations GLOBAL-BRAND-SPEC D4/D7).
@@ -681,6 +716,14 @@ export default Vue.extend({
       // keys of the expanded group rows (in-page state only).
       groupActions: GROUP_ACTIONS,
       expandedGroups: [],
+      // Integrations CAMPAIGN-GROUP-ACTIONS-SPEC -- page session state, never stored: the inspection
+      // strips (row key -> { ids, byId: id -> { startFailed, message, latest } }, D3), the rows with
+      // a group action in flight (D6), the Start / Pause modal (D4/D5) and the strip's poll (D3.4).
+      groupInspect: {},
+      groupBusy: {},
+      groupModal: null,
+      inspectPollID: null,
+      inspectPolling: false,
       // PAGE-STATE-SPEC D7 -- true while a restored list id awaits validation (mounted).
       restoredListCheck: !!restored,
       queryParams: {
@@ -790,6 +833,204 @@ export default Vue.extend({
       } else {
         this.expandedGroups.splice(i, 1);
       }
+    },
+
+    // --- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC: group Inspect, Start and Pause. Every decision is
+    // campaignGroups.mjs's; these methods wire it to the API and the page state. ---
+
+    // A group row's members as the page shows them, in member order.
+    groupMembers(row) {
+      const byId = new Map(memberRows((this.campaigns && this.campaigns.results) || []).map((c) => [c.id, c]));
+      return (row.memberIds || []).map((id) => byId.get(id)).filter(Boolean);
+    },
+
+    memberById(id) {
+      return memberRows((this.campaigns && this.campaigns.results) || []).find((c) => c.id === id) || null;
+    },
+
+    // D2 -- a group glyph's { enabled, tip, ... }.
+    groupGlyph(row, action) {
+      return groupActionState(action, this.groupMembers(row), this.groupCtx);
+    },
+
+    // D6 -- a click while a previous group action on the row is in flight does nothing.
+    onGroupAction(row, action) {
+      if (this.groupBusy[row.key]) {
+        return;
+      }
+      if (action === 'inspect') {
+        this.groupInspectRow(row);
+      } else if (action === 'start' || action === 'pause') {
+        this.openGroupModal(row, action);
+      }
+    },
+
+    // D3 -- every inspectable member's inspection, in parallel, quiet; no confirm, no window. The
+    // row's strip shows one chip per member the click inspected.
+    async groupInspectRow(row) {
+      const members = this.groupMembers(row);
+      if (!groupActionState('inspect', members, this.groupCtx).enabled) {
+        return;
+      }
+      Vue.set(this.groupBusy, row.key, true);
+      try {
+        const outcomes = await runGroupInspect(members, this.$api, { reviewEnabled: this.groupCtx.reviewEnabled });
+        const byId = {};
+        outcomes.forEach((o) => {
+          const c = members.find((m) => m.id === o.id);
+          byId[o.id] = {
+            startFailed: o.failed, message: o.message, latest: null, lang: langColumnText(c && c.attribs ? c.attribs.lang : ''),
+          };
+        });
+        Vue.set(this.groupInspect, row.key, { ids: outcomes.map((o) => o.id), byId });
+        const n = outcomes.filter((o) => !o.failed).length;
+        if (n > 0) {
+          this.$utils.toast(this.$tc('campaigns.group.inspectStarted', n, { num: n }));
+        }
+        this.startInspectPoll();
+      } finally {
+        Vue.delete(this.groupBusy, row.key);
+      }
+    },
+
+    chipState(key, id) {
+      const e = this.groupInspect[key] && this.groupInspect[key].byId[id];
+      return e ? inspectChip(this.memberById(id), e.latest, e.startFailed) : 'open';
+    },
+
+    chipType(state) {
+      return {
+        failed: 'is-danger', ready: 'is-success', open: 'is-warning',
+      }[state] || null;
+    },
+
+    chipLang(id) {
+      const e = Object.values(this.groupInspect).map((s) => s.byId[id]).find(Boolean);
+      return e ? e.lang : langColumnText('');
+    },
+
+    chipTitle(key, id) {
+      const e = this.groupInspect[key] && this.groupInspect[key].byId[id];
+      return e && e.startFailed && e.message ? e.message : this.$t('campaigns.group.chipHelp');
+    },
+
+    reviewLink(id) {
+      return reviewLinkAttrs(id, this.$router);
+    },
+
+    // D3.4 -- the member ids whose chip is `running`, across every strip.
+    runningInspectIds() {
+      const out = new Set();
+      Object.keys(this.groupInspect).forEach((key) => {
+        this.groupInspect[key].ids.forEach((id) => {
+          if (this.chipState(key, id) === 'running') out.add(id);
+        });
+      });
+      return [...out];
+    },
+
+    startInspectPoll() {
+      if (this.inspectPollID || this.runningInspectIds().length === 0) {
+        return;
+      }
+      this.inspectPollID = setInterval(this.pollInspect, 5000);
+    },
+
+    stopInspectPoll() {
+      clearInterval(this.inspectPollID);
+      this.inspectPollID = null;
+    },
+
+    // D3.4 -- every 5 s, the quiet latest-review read of each running chip's member; once none is
+    // running, ONE list refetch (review_passed, and with it `ready`, comes from the server) and stop.
+    // A failed read keeps the chip as it was.
+    async pollInspect() {
+      if (this.inspectPolling) {
+        return;
+      }
+      const ids = this.runningInspectIds();
+      if (ids.length > 0) {
+        this.inspectPolling = true;
+        try {
+          await Promise.all(ids.map((id) => this.$api.getCampaignReview(id, true).then((latest) => {
+            Object.values(this.groupInspect).forEach((s) => {
+              if (s.byId[id]) Vue.set(s.byId[id], 'latest', latest);
+            });
+          }, () => {})));
+        } finally {
+          this.inspectPolling = false;
+        }
+      }
+      if (this.inspectPollID && this.runningInspectIds().length === 0) {
+        this.stopInspectPoll();
+        this.refreshCampaigns();
+      }
+    },
+
+    // D4/D5 -- refetch the list first (review S1), then the modal from that response; its state
+    // (and so the ids the confirm sends) is snapshotted here.
+    async openGroupModal(row, action) {
+      if (!this.groupCtx.canSend) {
+        return;
+      }
+      Vue.set(this.groupBusy, row.key, true);
+      let data = null;
+      try {
+        data = await this.refreshCampaigns();
+      } finally {
+        Vue.delete(this.groupBusy, row.key);
+      }
+      const members = freshGroupMembers(data && data.results, row.key, row.memberIds);
+      if (!members) {
+        return;
+      }
+      const state = groupActionState(action, members, this.groupCtx);
+      const prevStatus = {};
+      members.forEach((c) => {
+        prevStatus[c.id] = c.status;
+      });
+      this.groupModal = {
+        action,
+        rowKey: row.key,
+        members: [...members],
+        state: {
+          ...state,
+          eligible: [...state.eligible],
+          skipped: [...state.skipped],
+          blocked: [...state.blocked],
+        },
+        prevStatus,
+        filterOn: filterOn(campaignFilterParams(this.filterState())),
+        duplicates: action === 'start' ? duplicateLangPairs(members) : [],
+        backlog: action === 'start' && resumeBacklog(members),
+        results: null,
+        busy: false,
+      };
+    },
+
+    // D4/D5 -- the confirm: exactly the snapshotted ids, quiet, one at a time, every one attempted;
+    // then the result list and one refetch. No rollback.
+    async confirmGroupModal() {
+      const m = this.groupModal;
+      if (!m || m.busy || m.results || !confirmable(m.state)) {
+        return;
+      }
+      m.busy = true;
+      Vue.set(this.groupBusy, m.rowKey, true);
+      try {
+        m.results = await runGroupStatus(m.state.eligible, m.action === 'pause' ? 'paused' : 'running', this.$api);
+      } finally {
+        m.busy = false;
+        Vue.delete(this.groupBusy, m.rowKey);
+      }
+      this.refreshCampaigns();
+    },
+
+    closeGroupModal() {
+      if (this.groupModal && this.groupModal.busy) {
+        return;
+      }
+      this.groupModal = null;
     },
 
     // D7 -- the clone prompt: `Clone<N> <name>`, N over every campaign whose name carries the base
@@ -1085,9 +1326,12 @@ export default Vue.extend({
     // whatever state the previous view left it: stopped (a running campaign then sits
     // frozen) or running against rows that are gone. Keeping the pair in one method is
     // what stops the next handler from forgetting half of it.
+    // Returns the fetch (the response data, null on a failure) -- the group Start / Pause modal is
+    // built from it (CAMPAIGN-GROUP-ACTIONS-SPEC D4, review S1).
     refreshCampaigns() {
-      this.getCampaigns();
+      const p = this.getCampaigns();
       this.pollStats();
+      return p;
     },
 
     // Fork (integrations CAMPAIGN-STATUS-FILTER-SPEC D7) -- the page state the ONE filter-params
@@ -1125,16 +1369,17 @@ export default Vue.extend({
       // G5 amendment -- and, like the plain list, without the audience count: To send fills after
       // the rows land (fillAudiences walks memberRows).
       if (this.groupMode) {
-        this.$api.getCampaignGroups({ ...params, no_audience: true }).then(() => {
+        return this.$api.getCampaignGroups({ ...params, no_audience: true }).then((data) => {
           this.fillAudiences();
-        }, () => {});
-        return;
+          return data;
+        }, () => null);
       }
       // LIST-AUDIENCE-SPEED-SPEC D3 -- the plain list skips the audience count; To send is read for
       // the pending rows after the rows land.
-      this.$api.getCampaigns({ ...params, no_audience: true }).then(() => {
+      return this.$api.getCampaigns({ ...params, no_audience: true }).then((data) => {
         this.fillAudiences();
-      }, () => {});
+        return data;
+      }, () => null);
     },
 
     // D4 -- the Paused row's value (null = no row).
@@ -1422,6 +1667,17 @@ export default Vue.extend({
       return this.groupMode ? flattenGroups(results, new Set(this.expandedGroups)) : memberRows(results);
     },
 
+    // Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 -- groupActionState's ctx: the permissions, the
+    // review gate and the ids whose inspection chip is running.
+    groupCtx() {
+      return {
+        canSend: this.$can('campaigns:send'),
+        canManage: this.$can('campaigns:manage_all', 'campaigns:manage'),
+        reviewEnabled: !!this.serverConfig.review_enabled,
+        inspecting: new Set(this.runningInspectIds()),
+      };
+    },
+
     // Review S1 -- the member ids of the expanded group rows (the row-class function's input).
     expandedMemberIds() {
       const results = (this.campaigns && this.campaigns.results) || [];
@@ -1597,6 +1853,8 @@ export default Vue.extend({
   destroyed() {
     this.$root.$off('page.refresh', this.refreshCampaigns);
     clearInterval(this.pollID);
+    // CAMPAIGN-GROUP-ACTIONS-SPEC D3.4 -- the strip's poll stops on route leave.
+    this.stopInspectPoll();
   },
 });
 </script>

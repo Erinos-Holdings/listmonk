@@ -16,6 +16,9 @@ import { LANG_VALUES } from './naming.mjs'; // eslint-disable-line import/extens
 import { langApplicability } from './langScope.mjs'; // eslint-disable-line import/extensions
 import { pickerLabel as promoPickerLabel } from './promoSeries.mjs'; // eslint-disable-line import/extensions
 import { nameKey } from './nameKey.mjs'; // eslint-disable-line import/extensions
+import { isGated } from './campaignGlyph.mjs'; // eslint-disable-line import/extensions
+import { toSendOf as audienceToSendOf } from './audience-box.mjs'; // eslint-disable-line import/extensions
+import { audienceState } from './audienceFill.mjs'; // eslint-disable-line import/extensions
 
 // D3 -- the name key (defined in the leaf module nameKey.mjs so naming.mjs can import it without an
 // import cycle; this module's nameKey is that function).
@@ -422,26 +425,26 @@ export function statusTdAttrs(row) {
   return { 'data-id': String(row.id) };
 }
 
-// D9 (I12) -- a group row's actions: only Analytics works; the rest render disabled with their
-// hover -- Phase 2 for the status actions, Inspect and Delete, "not available" for Clone and Preview.
+// D9 (I12) -- a group row's actions. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (I1): Inspect,
+// Start and Pause work (each per groupActionState, below), and Analytics; Start sends `running`,
+// which starts a draft and resumes a paused member, so there is no separate Resume. Schedule,
+// Cancel and Delete stay disabled ("Not yet available for a group"); Clone and Preview are "not
+// available" permanently. An enabled entry's hover is its label.
 export const GROUP_ACTIONS = Object.freeze([
   {
-    action: 'inspect', icon: 'creation', label: 'campaigns.review.openToInspect', tip: 'campaigns.group.phase2',
+    action: 'inspect', icon: 'creation', label: 'campaigns.review.openToInspect', tip: 'campaigns.review.openToInspect', enabled: true,
   },
   {
-    action: 'start', icon: 'rocket-launch-outline', label: 'campaigns.start', tip: 'campaigns.group.phase2',
+    action: 'start', icon: 'rocket-launch-outline', label: 'campaigns.start', tip: 'campaigns.start', enabled: true,
   },
   {
-    action: 'pause', icon: 'pause-circle-outline', label: 'campaigns.pause', tip: 'campaigns.group.phase2',
+    action: 'pause', icon: 'pause-circle-outline', label: 'campaigns.pause', tip: 'campaigns.pause', enabled: true,
   },
   {
-    action: 'resume', icon: 'rocket-launch-outline', label: 'campaigns.send', tip: 'campaigns.group.phase2',
+    action: 'schedule', icon: 'clock-start', label: 'campaigns.schedule', tip: 'campaigns.group.later',
   },
   {
-    action: 'schedule', icon: 'clock-start', label: 'campaigns.schedule', tip: 'campaigns.group.phase2',
-  },
-  {
-    action: 'cancel', icon: 'cancel', label: 'globals.buttons.cancel', tip: 'campaigns.group.phase2',
+    action: 'cancel', icon: 'cancel', label: 'globals.buttons.cancel', tip: 'campaigns.group.later',
   },
   {
     action: 'preview', icon: 'file-find-outline', label: 'campaigns.preview', tip: 'campaigns.group.notForGroups',
@@ -453,9 +456,276 @@ export const GROUP_ACTIONS = Object.freeze([
     action: 'analytics', icon: 'chart-bar', label: 'globals.terms.analytics', tip: 'globals.terms.analytics', enabled: true,
   },
   {
-    action: 'delete', icon: 'trash-can-outline', label: 'globals.buttons.delete', tip: 'campaigns.group.phase2',
+    action: 'delete', icon: 'trash-can-outline', label: 'globals.buttons.delete', tip: 'campaigns.group.later',
   },
 ].map((a) => Object.freeze({ enabled: false, ...a })));
+
+// --- Group Inspect, Start and Pause (integrations CAMPAIGN-GROUP-ACTIONS-SPEC) -------------------
+//
+// Every function below reads the Campaigns page's member rows as the API client delivers them
+// (camelCased: status, type, sendAt, reviewPassed, evergreen, attribs.lang, lists). The client's
+// enablement and preflight are courtesy (D1): the server's per-campaign checks are the control.
+
+// The gate test of campaignGlyph.mjs::listGlyph, over a camelCased member (§1 "Gated").
+const gatedMember = (c, reviewEnabled) => isGated({ status: c.status, type: c.type }, reviewEnabled);
+
+// §1 -- the member predicates.
+export function isInspectable(c, reviewEnabled) {
+  return gatedMember(c, reviewEnabled) && c.reviewPassed !== true;
+}
+
+export function isStartable(c) {
+  return c.status === 'paused' || (c.status === 'draft' && !c.sendAt);
+}
+
+export function isReady(c, reviewEnabled) {
+  return !gatedMember(c, reviewEnabled) || c.reviewPassed === true;
+}
+
+export function isPausable(c) {
+  return c.status === 'running';
+}
+
+// A Start/Pause skip reason: 'draftSendAt' for a draft with a send time, else the status.
+const statusReason = (c) => (c.status === 'draft' && c.sendAt ? 'draftSendAt' : c.status);
+
+// The i18n key of a skip / block reason (statuses read as the status label).
+export function reasonKey(reason) {
+  if (['draftSendAt', 'notAccepted', 'inspecting', 'accepted', 'notGated'].includes(reason)) {
+    return `campaigns.group.reason.${reason}`;
+  }
+  return `campaigns.status.${reason}`;
+}
+
+const actionEntry = (action) => GROUP_ACTIONS.find((a) => a.action === action) || null;
+const disabledState = (tip) => ({
+  enabled: false, tip, eligible: [], skipped: [], blocked: [],
+});
+
+// D2 (I2, I3) -- whether a group glyph acts, its hover, and the members it would act on.
+// ctx = { canSend, canManage, reviewEnabled, inspecting: Set<id> } (inspecting: the ids whose chip
+// is `running`). eligible / skipped / blocked are in member order; blocked is non-empty only for
+// Start (the eligible members not ready, or still inspecting -- the confirm sends nothing then).
+// A user without the permission gets nothing eligible. Schedule, Cancel, Delete, Clone and Preview
+// return their table hover, disabled; Analytics its table entry (its permission is the view's).
+export function groupActionState(action, members, ctx = {}) {
+  const m = Array.isArray(members) ? members.filter(Boolean) : [];
+  const reviewEnabled = !!ctx.reviewEnabled;
+  const inspecting = ctx.inspecting instanceof Set ? ctx.inspecting : new Set();
+  const entry = actionEntry(action);
+
+  if (action === 'inspect') {
+    if (!ctx.canManage) return disabledState('campaigns.group.noPermission');
+    if (!reviewEnabled) return disabledState('campaigns.group.reviewOff');
+    const eligible = m.filter((c) => isInspectable(c, reviewEnabled)).map((c) => c.id);
+    const skipped = m.filter((c) => !isInspectable(c, reviewEnabled)).map((c) => ({
+      id: c.id, reason: gatedMember(c, reviewEnabled) ? 'accepted' : 'notGated',
+    }));
+    return {
+      enabled: eligible.length > 0,
+      tip: eligible.length > 0 ? entry.tip : 'campaigns.group.noneToInspect',
+      eligible,
+      skipped,
+      blocked: [],
+    };
+  }
+
+  if (action === 'start') {
+    if (!ctx.canSend) return disabledState('campaigns.group.noPermission');
+    const startable = m.filter(isStartable);
+    const blocked = [];
+    startable.forEach((c) => {
+      if (inspecting.has(c.id)) {
+        blocked.push({ id: c.id, reason: 'inspecting' });
+      } else if (!isReady(c, reviewEnabled)) {
+        blocked.push({ id: c.id, reason: 'notAccepted' });
+      }
+    });
+    return {
+      enabled: startable.length > 0,
+      tip: startable.length > 0 ? entry.tip : 'campaigns.group.noneToStart',
+      eligible: startable.map((c) => c.id),
+      skipped: m.filter((c) => !isStartable(c)).map((c) => ({ id: c.id, reason: statusReason(c) })),
+      blocked,
+    };
+  }
+
+  if (action === 'pause') {
+    if (!ctx.canSend) return disabledState('campaigns.group.noPermission');
+    const eligible = m.filter(isPausable).map((c) => c.id);
+    return {
+      enabled: eligible.length > 0,
+      tip: eligible.length > 0 ? entry.tip : 'campaigns.group.noneToPause',
+      eligible,
+      skipped: m.filter((c) => !isPausable(c)).map((c) => ({ id: c.id, reason: statusReason(c) })),
+      blocked: [],
+    };
+  }
+
+  return { ...disabledState(entry ? entry.tip : ''), enabled: !!(entry && entry.enabled) };
+}
+
+// D3 (I4) -- an inspection chip's state, first match: `running` (the latest review is running, or
+// the start answered 200/409 and no poll has read it yet: latest null), `failed` (the start was
+// refused, or the latest review failed), `ready` (the server's review_passed only), else `open`
+// ("Needs decisions"). latest is GET /reviews/latest's document (null before the first poll).
+export function inspectChip(member, latest, startFailed) {
+  const st = latest && latest.review ? latest.review.status : null;
+  if (!startFailed && (latest === null || latest === undefined || st === 'running')) return 'running';
+  if (startFailed || st === 'failed') return 'failed';
+  if (member && member.reviewPassed === true) return 'ready';
+  return 'open';
+}
+
+// A refused request's message: the server's text, else the error's own.
+export function errorMessage(e) {
+  if (e && e.response && e.response.data && typeof e.response.data.message === 'string') {
+    return e.response.data.message;
+  }
+  return String((e && e.message) || e || '');
+}
+
+// D3 step 1 (I5) -- one quiet startCampaignReview per inspectable member, all in parallel. ctx
+// carries the gate flag (inspectable needs it; absent reads off, so nothing starts). Returns, in
+// member order, [{ id, failed, message }]: a 200 or a 409 (an inspection already running) is not
+// failed; any other refusal is, with the server's message. Never rejects.
+export async function runGroupInspect(members, api, ctx = {}) {
+  const targets = (Array.isArray(members) ? members : []).filter((c) => c && isInspectable(c, !!ctx.reviewEnabled));
+  const settled = await Promise.allSettled(targets.map((c) => api.startCampaignReview(c.id, { quiet: true })));
+  return settled.map((s, i) => {
+    const { id } = targets[i];
+    if (s.status === 'fulfilled') return { id, failed: false, message: '' };
+    const e = s.reason;
+    if (e && e.response && e.response.status === 409) return { id, failed: false, message: '' };
+    return { id, failed: true, message: errorMessage(e) };
+  });
+}
+
+// D4/D5 (I6) -- the confirm: changeCampaignStatus(id, status, { quiet }) for exactly the given
+// (snapshotted) ids, one at a time in their order, every id attempted after a refusal. Returns
+// [{ id, ok, warnings, message }] (warnings: the response's, [] when none). Never rejects.
+export async function runGroupStatus(ids, status, api) {
+  const out = [];
+  const list = Array.isArray(ids) ? [...ids] : [];
+  for (let i = 0; i < list.length; i += 1) {
+    const id = list[i];
+    try {
+      // Sequential by design (D4: one at a time, in member order).
+      // eslint-disable-next-line no-await-in-loop
+      const d = await api.changeCampaignStatus(id, status, { quiet: true });
+      out.push({
+        id, ok: true, warnings: d && Array.isArray(d.warnings) ? d.warnings : [], message: '',
+      });
+    } catch (e) {
+      out.push({
+        id, ok: false, warnings: [], message: errorMessage(e),
+      });
+    }
+  }
+  return out;
+}
+
+// D4/D5 -- a successful result's word: `paused`, or for `running` `resumed` (the member was paused
+// when the modal opened) / `started`.
+export function outcomeKey(prevStatus, status) {
+  if (status === 'paused') return 'paused';
+  return prevStatus === 'paused' ? 'resumed' : 'started';
+}
+
+// D3 step 3 (I7) -- a chip's (and a Blocked row's) link: the member's checklist window with no
+// `run` or `base` (the window shows the latest report), in a new window with no opener.
+export function reviewLinkAttrs(id, router) {
+  const { href } = router.resolve({ name: 'campaignReview', params: { id: String(id) } });
+  return { href, target: '_blank', rel: 'noopener' };
+}
+
+const memberLang = (c) => String((c && c.attribs && c.attribs.lang) || '').trim().toLowerCase();
+
+// D4 (I11) -- every pair of STARTABLE members sharing a language and a list, in member order:
+// [{ a, b, lang, list }] (a, b the members; list the first shared { id, name }). Two members with no
+// language share the empty language.
+export function duplicateLangPairs(members) {
+  const m = (Array.isArray(members) ? members : []).filter((c) => c && isStartable(c));
+  const out = [];
+  for (let i = 0; i < m.length; i += 1) {
+    for (let j = i + 1; j < m.length; j += 1) {
+      const a = m[i];
+      const b = m[j];
+      if (memberLang(a) === memberLang(b)) {
+        const bLists = new Set((Array.isArray(b.lists) ? b.lists : []).map((l) => l && l.id));
+        const list = (Array.isArray(a.lists) ? a.lists : []).find((l) => l && bLists.has(l.id));
+        if (list) {
+          out.push({
+            a, b, lang: memberLang(a), list,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// D4 (I10) -- the resume-backlog line: a startable member is a paused evergreen.
+export function resumeBacklog(members) {
+  return (Array.isArray(members) ? members : []).some((c) => c && isStartable(c) && c.status === 'paused' && c.evergreen === true);
+}
+
+// D4 (review S10) -- a page filter narrows the members: any list-request filter but the search
+// (D10: a search returns whole groups). params is campaignStatusFilter.mjs::campaignFilterParams'.
+export function filterOn(params) {
+  return Object.keys(params || {}).some((k) => k !== 'query' && params[k] !== undefined && params[k] !== null && params[k] !== '');
+}
+
+// D4 -- a member's To send for the modal: null for an automation; { state } while its audience
+// read is pending / failed; else { count } -- the live audience of an unstarted broadcast
+// (audience-box.mjs::toSendOf), or the row's stored To send.
+export function memberToSend(c) {
+  if (!c || c.evergreen) return null;
+  const state = audienceState(c);
+  if (state) return { state, count: null };
+  const ts = audienceToSendOf(c);
+  return { state: null, count: ts ? ts.count : (Number(c.toSend) || 0) };
+}
+
+// D4/D5 -- the modal's sections over its members and the snapshotted state: `will` (the eligible
+// members not blocked), `blocked` and `skipped` ({ member, reason }), each in member order.
+export function modalSections(members, state) {
+  const byId = new Map((Array.isArray(members) ? members : []).filter(Boolean).map((c) => [c.id, c]));
+  const s = state || {};
+  const blockedIds = new Set((s.blocked || []).map((b) => b.id));
+  const pick = (list) => (list || []).filter((e) => byId.has(e.id)).map((e) => ({ member: byId.get(e.id), reason: e.reason }));
+  return {
+    will: (s.eligible || []).filter((id) => !blockedIds.has(id) && byId.has(id)).map((id) => byId.get(id)),
+    blocked: pick(s.blocked),
+    skipped: pick(s.skipped),
+  };
+}
+
+// D4 -- the preflight is all-or-nothing: the primary button acts only with something eligible and
+// nothing blocked.
+export function confirmable(state) {
+  return !!state && Array.isArray(state.eligible) && state.eligible.length > 0
+    && Array.isArray(state.blocked) && state.blocked.length === 0;
+}
+
+// D4/D5 (review S1) -- the clicked row's members in a refetched grouped response: the top-level
+// row with the same key, else the one sharing most of the previous member ids; null when none.
+export function freshGroupMembers(results, key, memberIds = []) {
+  const rows = isGroupedResults(results) ? results.filter((g) => g.kind !== 'campaign') : [];
+  const byKey = rows.find((g) => groupKey(g) === key);
+  if (byKey) return byKey.campaigns;
+  const prev = new Set(memberIds);
+  let best = null;
+  let bestN = 0;
+  rows.forEach((g) => {
+    const n = g.campaigns.filter((c) => prev.has(c.id)).length;
+    if (n > bestN) {
+      best = g;
+      bestN = n;
+    }
+  });
+  return best ? best.campaigns : null;
+}
 
 // D9 -- the analytics glyph's route: every member id of the row as shown.
 export function groupAnalyticsRoute(view) {
