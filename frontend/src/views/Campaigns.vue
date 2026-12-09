@@ -235,12 +235,12 @@
             {{ $tc(props.row.kind === 'series' ? 'campaigns.group.seriesCount' : 'campaigns.group.setCount',
                    props.row.count, { num: props.row.count }) }}
           </p>
-          <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D3 -- the inspection strip, only after a group
-               Inspect click on this row in this page visit: one chip per member the click inspected
-               (campaignGroups.mjs::inspectChip), each opening that member's checklist window with no
-               opener (reviewLinkAttrs). -->
-          <b-taglist v-if="groupInspect[props.row.key]" class="group-inspect-strip" data-cy="group-inspect-strip">
-            <a v-for="id in groupInspect[props.row.key].ids" :key="`chip-${id}`" v-bind="reviewLink(id)"
+          <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D3 -- the inspection strip: one chip per member
+               a group Inspect click on this row inspected, plus every member already accepted
+               (campaignGroups.mjs::stripIds, inspectChip), each opening that member's checklist window
+               with no opener (reviewLinkAttrs). -->
+          <b-taglist v-if="stripOf(props.row).length" class="group-inspect-strip" data-cy="group-inspect-strip">
+            <a v-for="id in stripOf(props.row)" :key="`chip-${id}`" v-bind="reviewLink(id)"
               :title="chipTitle(props.row.key, id)" :data-cy="`group-chip-${id}`">
               <b-tag :type="chipType(chipState(props.row.key, id))" class="is-small">
                 {{ chipLang(id) }} · {{ $t(`campaigns.group.chip.${chipState(props.row.key, id)}`) }}
@@ -649,7 +649,7 @@ import {
 import {
   GROUP_ACTIONS, flattenGroups, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
-  inspectChip, resumeBacklog, reviewLinkAttrs, runGroupInspect,
+  inspectChip, resumeBacklog, reviewLinkAttrs, runGroupInspect, stripIds,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
   audienceState, failAudience, fillFromList, pendingIds,
@@ -905,11 +905,18 @@ export default Vue.extend({
       }
     },
 
+    // D3 (amended 2026-12-09) -- the strip's member ids: clicked ones plus every accepted member.
+    stripOf(row) {
+      const s = this.groupInspect[row.key];
+      return stripIds(this.groupMembers(row), s ? s.ids : [], this.groupCtx.reviewEnabled);
+    },
+
     chipState(key, id) {
       const e = this.groupInspect[key] && this.groupInspect[key].byId[id];
-      if (!e) return 'open';
-      // Stage 4b F1: the server's accepted verdict outranks a sticky failure (a dropped poll read).
       const m = this.memberById(id);
+      // An accepted member no click inspected: the server's verdict alone.
+      if (!e) return m && m.reviewPassed === true ? 'ready' : 'open';
+      // Stage 4b F1: the server's accepted verdict outranks a sticky failure (a dropped poll read).
       return inspectChip(m, e.latest, e.startFailed && !(m && m.reviewPassed === true));
     },
 
@@ -921,7 +928,9 @@ export default Vue.extend({
 
     chipLang(id) {
       const e = Object.values(this.groupInspect).map((s) => s.byId[id]).find(Boolean);
-      return e ? e.lang : langColumnText('');
+      if (e) return e.lang;
+      const m = this.memberById(id);
+      return langColumnText(m && m.attribs ? m.attribs.lang : '');
     },
 
     chipTitle(key, id) {

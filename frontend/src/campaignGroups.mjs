@@ -690,6 +690,18 @@ export function inspectChip(member, latest, startFailed) {
   return 'open';
 }
 
+// D3 (amended 2026-12-09) -- a group row's strip ids, in member order: every member a group Inspect
+// click inspected on this page visit (clicked), plus every member the server already accepted
+// (review_passed === true), so each accepted member's checklist is one click away without an
+// inspection. None while the review gate is off.
+export function stripIds(members, clicked, reviewEnabled) {
+  if (!reviewEnabled) return [];
+  const inspected = new Set(Array.isArray(clicked) ? clicked : []);
+  return (Array.isArray(members) ? members : [])
+    .filter((c) => c && (inspected.has(c.id) || c.reviewPassed === true))
+    .map((c) => c.id);
+}
+
 // A refused request's message: the server's text, else the error's own.
 export function errorMessage(e) {
   if (e && e.response && e.response.data && typeof e.response.data.message === 'string') {

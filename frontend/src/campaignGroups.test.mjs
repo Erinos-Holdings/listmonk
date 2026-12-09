@@ -14,7 +14,7 @@ import {
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, inspectChip, isInspectable, isReady,
   memberToSend, modalSections, outcomeKey, reasonKey, resumeBacklog, reviewLinkAttrs, runGroupInspect, runGroupStatus,
   GROUP_PREVIEW_ROUTE, groupActionPlan, groupPreviewRoute, hasSent, isCancellable, parsePreviewIds, previewCards,
-  reasonDanger, resultWarnings, runGroupDelete,
+  reasonDanger, resultWarnings, runGroupDelete, stripIds,
 } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { GUIDE_MIN_COLUMN } from './brandUsage.mjs'; // eslint-disable-line import/extensions
 import {
@@ -631,6 +631,18 @@ test('I3: the Start preflight is all-or-nothing', () => {
   const sec = modalSections([...members, cm(6, 'running')], st);
   assert.deepEqual(sec.will.map((c) => c.id), [1, 5]);
   assert.deepEqual(sec.blocked.map((b) => [b.member.id, b.reason]), [[2, 'notAccepted'], [3, 'notAccepted'], [4, 'inspecting']]);
+});
+
+test('D3 strip: clicked members plus every accepted member, in member order; none with the gate off', () => {
+  const members = [
+    cm(1, 'draft', { reviewPassed: true }), cm(2, 'draft', { reviewPassed: false }),
+    cm(3, 'paused', { reviewPassed: true }), cm(4, 'draft'),
+  ];
+  assert.deepEqual(stripIds(members, [], true), [1, 3]); // no click: the accepted members only
+  assert.deepEqual(stripIds(members, [4, 2], true), [1, 2, 3, 4]); // a click adds its members, member order
+  assert.deepEqual(stripIds(members, [1], true), [1, 3]); // no duplicate
+  assert.deepEqual(stripIds(members, [2], false), []);
+  assert.deepEqual(stripIds(null, null, true), []);
 });
 
 test('I4: inspectChip follows running, failed, ready, open', () => {
