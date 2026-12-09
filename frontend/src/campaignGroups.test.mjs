@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import {
   GROUP_ACTIONS, MODES, MODE_APPLICABILITY, MODE_PREF, bucketMatrix, flattenGroups, flattenTree, groupAnalyticsRoute, tablePaging,
+  inspectButtonOrder, groupOpenPlan,
   groupCellTip, groupRow, groupedTableRows, langCodes, memberRows, modeApplicability, modeNote, nameKey, nodeMembers,
   normalizeMode, pickerFill, pickerLabel, sortTree, statusSummary, statusSummaryText, statusTdAttrs, groupSendLine,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, isInspectable, isReady,
@@ -1179,4 +1180,22 @@ test('tablePaging: an expanded page is never sliced and the page count is unchan
   // Non-numeric sizes pass through.
   assert.deepEqual(tablePaging(25, 'all', 131), { perPage: 'all', total: 131 });
   assert.deepEqual(tablePaging(25, undefined, undefined), { perPage: undefined, total: undefined });
+});
+
+test('D4 (amended 2026-12-09): language buttons in EN ES FR DE IT order, others after, ties in member order', () => {
+  const m = (id, lang) => ({ id, attribs: lang === undefined ? {} : { lang } });
+  const ids = (xs) => inspectButtonOrder(xs).map((c) => c.id);
+  assert.deepEqual(ids([m(1, 'it'), m(2, 'de'), m(3, 'fr'), m(4, 'es'), m(5, 'en')]), [5, 4, 3, 2, 1]);
+  assert.deepEqual(ids([m(1, 'pt'), m(2, 'EN+'), m(3, undefined), m(4, 'es')]), [2, 4, 1, 3]);
+  assert.deepEqual(ids([m(1, 'en'), m(2, 'fr'), m(3, 'en')]), [1, 3, 2]); // a series' steps keep member order
+  assert.deepEqual(ids(null), []);
+});
+
+test('D4 (amended 2026-12-09): the AI glyph opens every member per its own D5 decision, in button order', () => {
+  const m = (id, lang, d) => ({ id, attribs: { lang }, d });
+  const plan = groupOpenPlan([m(1, 'it', 'open'), m(2, 'en', 'start'), m(3, 'fr', 'disabled'), m(4, 'es', 'open')], (c) => c.d);
+  assert.deepEqual(plan.map((p) => [p.c.id, p.decision]), [[2, 'start'], [4, 'open'], [1, 'open']]);
+  // Nothing to open or start -> empty (the glyph is disabled).
+  assert.deepEqual(groupOpenPlan([m(1, 'en', 'disabled')], (c) => c.d), []);
+  assert.deepEqual(groupOpenPlan(null, () => 'open'), []);
 });

@@ -8,7 +8,7 @@ import {
   campaignsRouteQuery, canSelectAll, deleteEvergreenParam, displayedRunning, evergreenOfKind, kindOfEvergreen,
   kindStatusParams, listParam, listSelectValue, pollsStats, preEnablesEvergreen, routeEvergreen, routeIdsAfter,
   routeIdsOf, routeStatusAfter, routeStatusOf, scopeKindPref, selectList, STATUS_CLEARING,
-  CAMPAIGNS_LINK_KEYS, offeredCampaignListIds, restoreCampaignsPage, saveCampaignsPage,
+  CAMPAIGNS_LINK_KEYS, expandedKeysOf, offeredCampaignListIds, restoreCampaignsPage, saveCampaignsPage,
 } from './campaignsRouteQuery.mjs'; // eslint-disable-line import/extensions
 
 test('I8: a numeric list_id string selects the list; garbage is ignored', () => {
@@ -405,21 +405,33 @@ const PAGE_LISTS = [
 
 test('PAGE-STATE I3: only the visible page-set fields round-trip -- never a link scope, selection or modal', () => {
   const shown = {
-    query: 'bfcm', listID: 5, routeStatus: 'finished', orderBy: 'name', order: 'asc', page: 3,
+    query: 'bfcm', listID: 5, routeStatus: 'finished', orderBy: 'name', order: 'asc', page: 3, expanded: ['set:younique:11-05-26 active'],
   };
   const scopes = {
     routeIDs: [1, 2], routeListIDs: [5, 7], evergreen: true, bulk: { checked: [{ id: 1 }], all: true }, previewItem: { id: 1 },
   };
   const others = { evergreen: true, bulk: { checked: [{ id: 1 }], all: true }, previewItem: { id: 1 } };
   const saved = saveCampaignsPage({ ...shown, ...others });
-  assert.deepEqual(Object.keys(saved).sort(), ['listID', 'order', 'orderBy', 'page', 'query', 'routeStatus']);
+  assert.deepEqual(Object.keys(saved).sort(), ['expanded', 'listID', 'order', 'orderBy', 'page', 'query', 'routeStatus']);
   assert.deepEqual(restoreCampaignsPage(JSON.parse(JSON.stringify(saved)), {}, [5, 7]), {
-    query: 'bfcm', listID: 5, routeStatus: 'finished', orderBy: 'name', order: 'asc', page: 3,
+    query: 'bfcm', listID: 5, routeStatus: 'finished', orderBy: 'name', order: 'asc', page: 3, expanded: ['set:younique:11-05-26 active'],
   });
   // Even a stored object carrying them never restores a scope or a selection.
   const r = restoreCampaignsPage({ ...saved, ...scopes }, {}, [5]);
   ['routeIDs', 'routeListIDs', 'bulk', 'evergreen', 'previewItem'].forEach((k) => assert.equal(k in r, false, k));
   assert.equal(r.page, 3);
+});
+
+test('2026-12-09: expanded group keys are kept -- distinct non-empty strings, capped', () => {
+  assert.deepEqual(expandedKeysOf(['a', 'a', '', 7, null, 'b']), ['a', 'b']);
+  assert.deepEqual(expandedKeysOf('a'), []);
+  assert.deepEqual(expandedKeysOf(undefined), []);
+  assert.equal(expandedKeysOf(Array.from({ length: 150 }, (_, i) => `k${i}`)).length, 100);
+  assert.deepEqual(expandedKeysOf(['x'.repeat(301)]), []);
+  assert.deepEqual(saveCampaignsPage({}).expanded, []);
+  // An entry carrying a link restores nothing, expansion included.
+  assert.equal(restoreCampaignsPage({ expanded: ['a'] }, { id: '5' }, []), null);
+  assert.deepEqual(restoreCampaignsPage({ expanded: ['a', 3] }, {}, []).expanded, ['a']);
 });
 
 test('Review R1(c): a fetch under a route id or route list scope saves page 1', () => {

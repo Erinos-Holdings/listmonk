@@ -358,6 +358,32 @@ export function groupView(g) {
   };
 }
 
+// CAMPAIGN-INSPECT-ROW D4 (amended 2026-12-09, the user) -- the inspection row's language buttons in
+// the fixed order EN ES FR DE IT (the language picker's), any other language after them; members
+// sharing a language (a series' steps) keep member order. `EN+` reads as EN.
+const INSPECT_LANG_ORDER = Object.freeze(['en', 'es', 'fr', 'de', 'it']);
+export function inspectButtonOrder(members) {
+  const rank = (c) => {
+    const l = String((c && c.attribs && c.attribs.lang) || '').trim().toLowerCase().replace(/\+$/, '');
+    const i = INSPECT_LANG_ORDER.indexOf(l);
+    return i === -1 ? INSPECT_LANG_ORDER.length : i;
+  };
+  return (Array.isArray(members) ? members : []).filter(Boolean)
+    .map((c, i) => ({ c, i, r: rank(c) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.c);
+}
+
+// CAMPAIGN-INSPECT-ROW D4 (amended 2026-12-09, the user: multi-tab) -- the group AI glyph's click:
+// every member's own D5 decision (decide(c) -> 'open' | 'start' | 'disabled'), in button order,
+// disabled members dropped -- one checklist tab per member, a never-inspected inspectable member
+// started first. The glyph is enabled exactly when this is non-empty.
+export function groupOpenPlan(members, decide) {
+  return inspectButtonOrder(members)
+    .map((c) => ({ c, decision: decide(c) }))
+    .filter((p) => p.decision === 'open' || p.decision === 'start');
+}
+
 // The Campaigns table's per-page and total (2026-12-09 fix). The server pages; but Buefy's b-table,
 // even with backend-pagination, SLICES its data client-side whenever it holds more rows than
 // per-page ((page-1)*perPage onward) -- so an expanded group (member rows added to the page's top-level

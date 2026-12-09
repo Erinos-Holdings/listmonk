@@ -388,6 +388,16 @@ export const CAMPAIGN_SORT_FIELDS = Object.freeze(['created_at', 'name', 'status
 // (its own pref), a selection or a modal.
 // Review R1(c): a fetch under a route id or route list scope saves page 1 -- its page belongs to the
 // linked set, which a later bare entry does not show.
+// 2026-12-09 (the user) -- Campaign mode's expanded group keys are kept too, so going into a
+// campaign and back re-opens the same groups: distinct non-empty strings, at most 100 of 300 chars.
+export function expandedKeysOf(v) {
+  const out = [];
+  (Array.isArray(v) ? v : []).forEach((k) => {
+    if (typeof k === 'string' && k && k.length <= 300 && !out.includes(k) && out.length < 100) out.push(k);
+  });
+  return out;
+}
+
 export function saveCampaignsPage(qp) {
   const q = qp || {};
   const linked = hasRouteScope(q.routeIDs) || hasRouteScope(q.routeListIDs);
@@ -398,6 +408,7 @@ export function saveCampaignsPage(qp) {
     orderBy: enumOf(q.orderBy, CAMPAIGN_SORT_FIELDS, 'created_at'),
     order: enumOf(q.order, SORT_ORDERS, 'desc'),
     page: linked ? 1 : pageNumberOf(q.page),
+    expanded: expandedKeysOf(q.expanded),
   };
 }
 
@@ -417,6 +428,7 @@ export function restoreCampaignsPage(stored, query, offeredIds) {
     orderBy: stored.orderBy,
     order: stored.order,
     page: stored.page,
+    expanded: stored.expanded,
   });
   return {
     ...s,

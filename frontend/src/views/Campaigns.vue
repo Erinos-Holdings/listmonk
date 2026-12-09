@@ -493,10 +493,10 @@
           <div v-if="groupCtx.reviewEnabled" class="group-inspect-row inspect-strip" data-cy="group-inspect-row">
             <inspect-button icon="creation" :state="groupInspectStateOf(props.row)"
               :blockers="groupBlockersOf(props.row)"
-              :decision="groupGlyph(props.row, 'inspect').enabled ? 'start' : 'disabled'"
-              :tip="$t(groupGlyph(props.row, 'inspect').tip)" cy="group-btn-inspect"
+              :decision="groupInspectGlyph(props.row).decision"
+              :tip="groupInspectGlyph(props.row).tip" cy="group-btn-inspect"
               @activate="onGroupInspect(props.row, $event)" />
-            <inspect-button v-for="c in groupMembers(props.row)" :key="`inspect-${c.id}`"
+            <inspect-button v-for="c in inspectButtonOrder(groupMembers(props.row))" :key="`inspect-${c.id}`"
               :state="inspectStateOfRow(c)" :blockers="c.reviewBlockers || 0" :decision="inspectDecision(c)"
               :attrs="inspectAttrs(c)" :tip="inspectMessage(c)" :prefix="c.name" :text="langText(c)"
               :cy="`group-inspect-${c.id}`" @activate="onInspectClick(c, $event)" />
@@ -656,7 +656,7 @@ import {
   campaignFilterParams, campaignSearchText, pausedAtOf, statusCountParams, statusOptions,
 } from '../campaignStatusFilter.mjs'; // eslint-disable-line import/extensions
 import {
-  GROUP_ACTIONS, flattenGroups, tablePaging, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
+  GROUP_ACTIONS, flattenGroups, tablePaging, inspectButtonOrder, groupOpenPlan, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
   resumeBacklog, runGroupInspect, isInspectable,
   displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds, supersededIds,
@@ -725,9 +725,10 @@ export default Vue.extend({
       previewItem: null,
       rateFields: RATE_FIELDS,
       // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D9) -- a group row's glyphs, and the
-      // keys of the expanded group rows (in-page state only).
+      // keys of the expanded group rows -- kept with the page state (2026-12-09, the user: back from
+      // a campaign, the same groups are open; PAGE-STATE-SPEC D5's restore rules apply).
       groupActions: GROUP_ACTIONS,
-      expandedGroups: [],
+      expandedGroups: restored ? restored.expanded : [],
       // Integrations CAMPAIGN-GROUP-ACTIONS-SPEC -- page session state, never stored: the click
       // overlay (CAMPAIGN-INSPECT-ROW-SPEC D3: campaign id -> { startFailed, message, latest }, both
       // modes), the rows with a group action in flight (D6), the Start / Pause modal (D4/D5) and the
@@ -846,12 +847,25 @@ export default Vue.extend({
       } else {
         this.expandedGroups.splice(i, 1);
       }
+      this.savePage();
+    },
+
+    // Integrations PAGE-STATE-SPEC D6 -- what the page shows is what the session keeps (the fetch's
+    // fields and, 2026-12-09, the expanded groups).
+    savePage() {
+      const kept = saveCampaignsPage({ ...this.queryParams, expanded: this.expandedGroups });
+      savePageState(sessionStore(window), CAMPAIGNS_PAGE, kept, pageContextOf(this.$store.getters));
     },
 
     // --- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC: group Inspect, Start and Pause. Every decision is
     // campaignGroups.mjs's; these methods wire it to the API and the page state. ---
 
     // A group row's members as the page shows them, in member order.
+    // CAMPAIGN-INSPECT-ROW D4 -- the inspection row's buttons in EN ES FR DE IT order.
+    inspectButtonOrder(members) {
+      return inspectButtonOrder(members);
+    },
+
     groupMembers(row) {
       const byId = new Map(memberRows((this.campaigns && this.campaigns.results) || []).map((c) => [c.id, c]));
       return (row.memberIds || []).map((id) => byId.get(id)).filter(Boolean);
@@ -887,26 +901,59 @@ export default Vue.extend({
       }
     },
 
-    // CAMPAIGN-INSPECT-ROW-SPEC D4 -- the inspection row's AI glyph: group Inspect. A click while a
-    // previous group action on the row is in flight does nothing (CAMPAIGN-GROUP-ACTIONS D6).
-    onGroupInspect(row, ev) {
+    // CAMPAIGN-INSPECT-ROW-SPEC D4 (amended 2026-12-09, the user: multi-tab) -- the AI glyph's plan:
+    // each member's own D5 decision in button order (campaignGroups.mjs::groupOpenPlan).
+    groupOpenPlanOf(row) {
+      return groupOpenPlan(this.groupMembers(row), (c) => this.inspectDecision(c));
+    },
+
+    // The AI glyph's decision ('start' = enabled: it acts) and hover.
+    groupInspectGlyph(row) {
+      const enabled = this.groupOpenPlanOf(row).length > 0;
+      return {
+        decision: enabled ? 'start' : 'disabled',
+        tip: this.$t(enabled ? 'campaigns.group.openAllChecklists' : 'campaigns.group.noChecklists'),
+      };
+    },
+
+    // The AI glyph's click: one checklist tab per member, every tab opened synchronously in the click
+    // (a never-inspected member's on the run protocol, as D5), each without an opener; then the quiet
+    // starts. Opening several tabs from one click needs the site's pop-ups allowed: a blocked tab is
+    // counted and the toast says how to allow them. A click while a previous group action on the row
+    // is in flight does nothing (CAMPAIGN-GROUP-ACTIONS D6).
+    async onGroupInspect(row, ev) {
       if (ev) ev.preventDefault();
       if (this.groupBusy[row.key]) {
         return;
       }
-      this.groupInspectRow(row);
-    },
-
-    // D3 -- every inspectable member's inspection, in parallel, quiet; no confirm, no window. Each
-    // start is recorded in the page's click overlay (CAMPAIGN-INSPECT-ROW D3).
-    async groupInspectRow(row) {
-      const members = this.groupMembers(row);
-      if (!groupActionState('inspect', members, this.groupCtx).enabled) {
+      const plan = this.groupOpenPlanOf(row);
+      if (plan.length === 0) {
+        return;
+      }
+      let blocked = 0;
+      plan.forEach(({ c, decision }) => {
+        const attrs = inspectLinkAttrs(c.id, decision, this.$router, decision === 'start' ? newToken() : undefined);
+        const w = window.open(attrs.href, '_blank');
+        if (w) {
+          try {
+            w.opener = null;
+          } catch (e) {
+            // Same-origin; never expected.
+          }
+        } else {
+          blocked += 1;
+        }
+      });
+      if (blocked > 0) {
+        this.$utils.toast(this.$tc('campaigns.group.popupsBlocked', blocked, { num: blocked }), 'is-warning');
+      }
+      const starts = plan.filter((p) => p.decision === 'start').map((p) => p.c);
+      if (starts.length === 0) {
         return;
       }
       Vue.set(this.groupBusy, row.key, true);
       try {
-        const outcomes = await this.startInspections(members);
+        const outcomes = await this.startInspections(starts);
         const n = outcomes.filter((o) => !o.failed).length;
         if (n > 0) {
           this.$utils.toast(this.$tc('campaigns.group.inspectStarted', n, { num: n }));
@@ -1480,7 +1527,7 @@ export default Vue.extend({
         review_state: true,
       };
       // Integrations PAGE-STATE-SPEC D6 -- what this fetch applies is what the session keeps.
-      savePageState(sessionStore(window), CAMPAIGNS_PAGE, saveCampaignsPage(this.queryParams), pageContextOf(this.$store.getters));
+      this.savePage();
       // Fork (campaign mode, CAMPAIGN-MODE-SPEC D5/D9) -- top-level rows (grouped=true) only in
       // Campaign mode; the ungrouped request is unchanged otherwise (G4).
       // G5 amendment -- and, like the plain list, without the audience count: To send fills after
