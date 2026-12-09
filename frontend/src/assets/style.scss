@@ -3489,6 +3489,14 @@ section.campaigns {
       height: 1rem;
       font-size: inherit;
     }
+    // A single row's AI glyph on a dark fill (white ink: passed, running, failed) 1px smaller --
+    // light-on-dark ink reads larger than the same glyph blue on white (the user, 2026-12-09). Not
+    // the strip (its parent is .inspect-strip), not the light tints or blocked's dark ink.
+    td.actions div:not(.inspect-strip) > a.inspect-btn:not(.inspect-disabled):is(.is-passed, .is-running, .is-failed) .icon.is-small {
+      width: 1rem;
+      height: 1rem;
+      font-size: 1rem;
+    }
 
     td {
       .tags {
