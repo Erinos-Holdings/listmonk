@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import {
-  GROUP_ACTIONS, MODES, MODE_APPLICABILITY, MODE_PREF, bucketMatrix, flattenGroups, flattenTree, groupAnalyticsRoute,
+  GROUP_ACTIONS, MODES, MODE_APPLICABILITY, MODE_PREF, bucketMatrix, flattenGroups, flattenTree, groupAnalyticsRoute, tablePaging,
   groupCellTip, groupRow, groupedTableRows, langCodes, memberRows, modeApplicability, modeNote, nameKey, nodeMembers,
   normalizeMode, pickerFill, pickerLabel, sortTree, statusSummary, statusSummaryText, statusTdAttrs, groupSendLine,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionState, isInspectable, isReady,
@@ -1158,4 +1158,25 @@ test('M2/M3: every new reason and hover key exists in en.json', () => {
   ['noneToCancel', 'noneToDelete', 'stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst', 'cancelFinal', 'deleteFinal',
     'hasSent', 'previewUnavailable'].forEach((k) => assert.ok(en[`campaigns.group.${k}`], k));
   ['stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst'].forEach((r) => assert.ok(en[reasonKey(r)], r));
+});
+
+// 2026-12-09 fix -- Buefy b-table slices rows client-side ((page-1)*perPage onward) whenever it holds
+// more than per-page, even with backend-pagination: an expanded group on page 4 showed "Nothing here".
+test('tablePaging: an expanded page is never sliced and the page count is unchanged', () => {
+  // Buefy's own visibleData rule, applied to what the table is given.
+  const visible = (rows, perPage, page) => (rows <= perPage ? rows : Math.max(0, Math.min(rows, page * perPage) - (page - 1) * perPage));
+  const pages = (total, perPage) => Math.ceil(total / perPage);
+  [1, 2, 4, 7].forEach((page) => {
+    [20, 21, 25, 60].forEach((rows) => {
+      const p = tablePaging(rows, 20, 131);
+      assert.equal(visible(rows, p.perPage, page), rows, `page ${page}, ${rows} rows: every row shown`);
+      assert.equal(pages(p.total, p.perPage), pages(131, 20), `page ${page}, ${rows} rows: 7 pages`);
+    });
+  });
+  // At or under the page size: unchanged.
+  assert.deepEqual(tablePaging(20, 20, 131), { perPage: 20, total: 131 });
+  assert.deepEqual(tablePaging(3, 20, 3), { perPage: 20, total: 3 });
+  // Non-numeric sizes pass through.
+  assert.deepEqual(tablePaging(25, 'all', 131), { perPage: 'all', total: 131 });
+  assert.deepEqual(tablePaging(25, undefined, undefined), { perPage: undefined, total: undefined });
 });

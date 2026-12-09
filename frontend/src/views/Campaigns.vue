@@ -33,7 +33,7 @@
       @check-all="onTableCheck" @check="onTableCheck" :checked-rows.sync="bulk.checked"
       :custom-is-checked="(a, b) => a.id === b.id" paginated backend-pagination
       pagination-position="both" @page-change="onPageChange" :current-page="queryParams.page"
-      :per-page="campaigns.perPage" :total="campaigns.total" hoverable :checkable="!groupMode" backend-sorting @sort="onSort">
+      :per-page="tablePaging.perPage" :total="tablePaging.total" hoverable :checkable="!groupMode" backend-sorting @sort="onSort">
       <template #top-left>
         <!-- Fork (integrations JOURNEY-UX-SPEC A1.15) -- the scope toggle far left, then the list
              filter, then the search. -->
@@ -656,7 +656,7 @@ import {
   campaignFilterParams, campaignSearchText, pausedAtOf, statusCountParams, statusOptions,
 } from '../campaignStatusFilter.mjs'; // eslint-disable-line import/extensions
 import {
-  GROUP_ACTIONS, flattenGroups, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
+  GROUP_ACTIONS, flattenGroups, tablePaging, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
   resumeBacklog, runGroupInspect, isInspectable,
   displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds, supersededIds,
@@ -1793,6 +1793,12 @@ export default Vue.extend({
       // A response of the other mode can sit in the store until the re-fetch lands: flattenGroups
       // passes ungrouped rows through, memberRows unwraps grouped ones.
       return this.groupMode ? flattenGroups(results, new Set(this.expandedGroups)) : memberRows(results);
+    },
+
+    // The table's per-page and total: expanded group members never get sliced away by the table
+    // (campaignGroups.mjs::tablePaging).
+    tablePaging() {
+      return tablePaging(this.tableData.length, this.campaigns.perPage, this.campaigns.total);
     },
 
     // Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 -- groupActionState's ctx: the permissions, the

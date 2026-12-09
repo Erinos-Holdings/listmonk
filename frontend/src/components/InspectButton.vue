@@ -5,19 +5,24 @@
        and the aria-label). Enabled, it is a link (the checklist window, `attrs`) and emits `activate`
        with the click event; the parent decides (D5). Disabled, it keeps its colour and hover and
        prevents the click. -->
-  <b-tooltip :label="label" type="is-dark" class="inspect-tip">
-    <a v-if="!disabled" :href="linkAttrs.href" :target="linkAttrs.target" :rel="linkAttrs.rel"
-      :class="['inspect-btn', `is-${spec.state}`]" :aria-label="label" :data-cy="cy"
-      :data-state="spec.state" @click="$emit('activate', $event)">
+  <!-- The link is the root and the tooltip sits inside it, exactly as every other row glyph (a
+       wrapping tooltip inside the clipped strip lost its hover, 2026-12-09). `inspect-disabled`, never
+       `is-disabled` (a global rule fades that to 30%). -->
+  <a v-if="!disabled" :href="linkAttrs.href" :target="linkAttrs.target" :rel="linkAttrs.rel"
+    :class="['inspect-btn', `is-${spec.state}`]" :aria-label="label" :data-cy="cy"
+    :data-state="spec.state" @click="$emit('activate', $event)">
+    <b-tooltip :label="label" type="is-dark">
       <b-icon v-if="icon" :icon="$props.icon" size="is-small" />
       <span v-if="text" class="inspect-text">{{ text }}</span>
-    </a>
-    <a v-else href="#" :class="['inspect-btn', `is-${spec.state}`, 'is-disabled']" aria-disabled="true"
-      :aria-label="label" :data-cy="cy" :data-state="spec.state" @click.prevent>
+    </b-tooltip>
+  </a>
+  <a v-else href="#" :class="['inspect-btn', `is-${spec.state}`, 'inspect-disabled']" aria-disabled="true"
+    :aria-label="label" :data-cy="cy" :data-state="spec.state" @click.prevent>
+    <b-tooltip :label="label" type="is-dark">
       <b-icon v-if="icon" :icon="$props.icon" size="is-small" />
       <span v-if="text" class="inspect-text">{{ text }}</span>
-    </a>
-  </b-tooltip>
+    </b-tooltip>
+  </a>
 </template>
 
 <script>

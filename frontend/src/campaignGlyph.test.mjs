@@ -106,11 +106,14 @@ test('F1: every state has its own colour rule in style.scss and an en.json label
     const e = INSPECT_STATES[s];
     assert.equal(e.mark, undefined, `${s}: no mark (D2 amended 2026-12-09)`);
     assert.ok(en[e.label], `${s}: ${e.label} in en.json`);
-    const m = scss.match(new RegExp(`&\\.is-${s}\\s*\\{\\s*background:\\s*([^;]+);\\s*color:\\s*([^;]+);`));
+    const m = scss.match(new RegExp(`&\\.is-${s}\\s*\\{\\s*background:\\s*([^;]+);\\s*color:\\s*([^;]+);([^}]*)\\}`));
     assert.ok(m, `${s}: a .inspect-btn.is-${s} rule with background and color`);
-    fills.add(m[1].trim());
+    // A state's look: its fill, its ink and its frame (edited = the not-inspected look in a dotted
+    // square, the user 2026-12-09).
+    fills.add(`${m[1].trim()}|${m[2].trim()}|${m[3].trim()}`);
   });
-  assert.equal(fills.size, STATES.length, 'colours are distinct');
+  assert.equal(fills.size, STATES.length, 'looks are distinct');
+  assert.match(scss, /&\.is-edited\s*\{[^}]*border:\s*1px dotted/, 'edited carries the dotted square');
   assert.match(en[INSPECT_STATES.blocked.label], /\{n\}/, 'the blocked label carries the count');
   assert.deepEqual(
     [en['campaigns.inspect.state.passed'], en['campaigns.inspect.state.running'], en['campaigns.inspect.state.failed'],

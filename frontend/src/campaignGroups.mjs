@@ -358,6 +358,20 @@ export function groupView(g) {
   };
 }
 
+// The Campaigns table's per-page and total (2026-12-09 fix). The server pages; but Buefy's b-table,
+// even with backend-pagination, SLICES its data client-side whenever it holds more rows than
+// per-page ((page-1)*perPage onward) -- so an expanded group (member rows added to the page's top-level
+// rows) emptied any page past 1 ("Nothing here") and cut the tail off page 1. With more rows than
+// per-page the table is told per-page = the rows shown and a total of the same page count at that
+// size: nothing is sliced and the pager is unchanged. Non-numeric sizes pass through.
+export function tablePaging(rowCount, perPage, total) {
+  const pp = Number(perPage);
+  const n = Number(rowCount);
+  const t = Number(total);
+  if (!(pp > 0) || !(n > pp) || !(t >= 0)) return { perPage, total };
+  return { perPage: n, total: Math.ceil(t / pp) * n };
+}
+
 // D9 (I12) -- the table's data: a singleton (kind campaign) is its own unmodified row; a series / set
 // is its group row, followed by its members -- the unmodified server rows -- only when expanded.
 export function flattenGroups(results, expanded = new Set()) {
