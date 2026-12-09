@@ -224,7 +224,7 @@
              members keep their own chip, review R9) and the newest member's name, with the count. -->
         <div v-if="props.row.group">
           <p>
-            <button type="button" class="expand-btn" :aria-expanded="props.row.expanded ? 'true' : 'false'"
+            <button type="button" class="expand-btn is-inline" :aria-expanded="props.row.expanded ? 'true' : 'false'"
               :aria-label="$t(props.row.expanded ? 'campaigns.group.collapse' : 'campaigns.group.expand')"
               data-cy="group-toggle" @click.prevent="toggleGroup(props.row, $event)" />
             <b-tag v-if="groupChip(props.row)" class="is-small brand-chip" data-cy="group-brand-chip">

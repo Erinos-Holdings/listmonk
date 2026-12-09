@@ -456,7 +456,7 @@ test('flattenGroups and memberRows', () => {
   assert.match(page, /:td-attrs="statusTdAttrs"/);
   // G5 amendment -- the group toggle is the standard +/- box (the icon subset has no chevron-down,
   // so an expanded group drew nothing), and the switch shows no caption line beside it.
-  assert.match(page, /<button type="button" class="expand-btn"[^>]*data-cy="group-toggle"/);
+  assert.match(page, /<button type="button" class="expand-btn is-inline"[^>]*data-cy="group-toggle"/);
   assert.ok(!page.includes('chevron-down'));
   assert.match(page, /:set="line = groupSendLine\(props\.row\)"/);
   // G5 Step 4 -- a group row's disabled glyph keeps pointer events (upstream's [data-disabled] sets

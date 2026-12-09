@@ -368,8 +368,11 @@ test('LAUNCH-STAGE I8 launchOptionDisabled: true at count 0 or pending, false ot
 test('LAUNCH-STAGE I11 i18n: brand.launch.waitlist and brand.launch.presend exist, brand.launch.unlaunched is gone', () => {
   const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
   // Page model 2 (the user 2026-12-02): no count in the labels; the count is the hover.
-  assert.equal(en['brand.launch.waitlist'], 'Waitlist');
-  assert.equal(en['brand.launch.presend'], 'Pre-send');
+  // The user 2026-12-09 (Kaylinn's names): stored stage `waitlist` (sending, not launched) displays
+  // "Pre-launch"; stored `presend` (not launched, not yet configured to send) displays "Waitlist".
+  // Display labels only -- the stored stage values and the `brand.launch` pref keys are unchanged.
+  assert.equal(en['brand.launch.waitlist'], 'Pre-launch');
+  assert.equal(en['brand.launch.presend'], 'Waitlist');
   assert.equal(en['brand.launch.launched'], 'Launched');
   assert.equal(en['brand.launch.count'], '{n} brands');
   assert.equal('brand.launch.unlaunched' in en, false);

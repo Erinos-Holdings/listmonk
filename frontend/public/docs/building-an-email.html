@@ -99,6 +99,19 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>An imported template gets the official footers.</b> If it has none, the editor adds them at the end. Official footers are the one kind of template whose changes do reach existing campaigns.</li>
 </ul>
 
+<h2 id="copy-content">How do I copy the content of one campaign into another?</h2>
+<p>To start a new campaign from an existing one, <b>clone</b> it (see <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>). To copy the body of one visual campaign into a campaign that already exists, use the two JSON buttons at the top right of the visual editor, left of the Desktop and Mobile view buttons:</p>
+<ol>
+  <li><b>In the campaign you are copying from,</b> click <b>Download JSON file</b> (the download arrow). It saves the whole email body as a file named emailTemplate.json. You can instead open the <b>JSON output</b> tab (the <code>{ }</code> icon beside the HTML output tab) and copy all of its text.</li>
+  <li><b>In the campaign you are copying to,</b> click <b>Import JSON</b> (the upload arrow), paste the file's text into the box and press <b>Import</b>.</li>
+  <li><b>Save the campaign.</b> Nothing is stored until you do.</li>
+</ol>
+<ul class="plain">
+  <li><b>The import replaces everything in the body.</b> Whatever the campaign held before is gone once you save.</li>
+  <li><b>Only the body moves.</b> The subject, preheader, list, language and other campaign settings stay as they are on the receiving campaign.</li>
+  <li><b>The footers follow the receiving campaign.</b> The official footer blocks show the footer for that campaign's own brand and language.</li>
+</ul>
+
 <h2 id="official-footers">What are the official footer blocks, and why can't I edit them?</h2>
 <p>Every new visual campaign opens with two locked blocks at the bottom: the <b>Brand footer</b>, then the <b>Corporate footer</b>. They hold the brand's and the company's standard footer, including the unsubscribe link and the link to the preferences page (see <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>). They are locked: they can be moved but not edited or deleted, and to change a footer you edit its official footer template, not the campaign.</p>
 <p>A footer block stores no content of its own. It shows the official footer template that matches the campaign's brand and language, found by the template's name:</p>

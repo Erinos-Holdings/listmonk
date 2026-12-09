@@ -1,6 +1,8 @@
 <template>
   <!-- Fork (launch filter, integrations LAUNCH-FILTER-SPEC D4; LAUNCH-STAGE-SPEC D6). The navbar's
-       All | Launched | Waitlist | Pre-send filter, right of the brand selector. A presentation filter on the selector's
+       All | Launched | Pre-launch | Waitlist filter, right of the brand selector (labels of the stored
+       stages launched | waitlist | presend -- the user 2026-12-09: the label "Waitlist" is the presend
+       stage, "Pre-launch" the waitlist stage; the stage values never changed). A presentation filter on the selector's
        options and the Brands / SES health tables only -- never a list scope (D7, S1). Counts are
        over the FULL roster. Hidden when the selector is hidden or locked; disabled while the
        selection is pending. Fork (brand roles, integrations BRAND-ROLES-SPEC D8) -- no brands:get

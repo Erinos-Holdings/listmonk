@@ -14,6 +14,9 @@ import ColorInput, { NullableColorInput } from './helpers/inputs/ColorInput';
 import { NullableFontFamily } from './helpers/inputs/FontFamily';
 import SliderInput from './helpers/inputs/SliderInput';
 
+// Off: the Outlook compatibility toggle is not shown (see the panel's last field).
+const SHOW_OUTLOOK_TOGGLE = false;
+
 type EmailLayoutSidebarFieldsProps = {
   data: EmailLayoutProps;
   setData: (v: EmailLayoutProps) => void;
@@ -85,11 +88,18 @@ export default function EmailLayoutSidebarFields({ data, setData }: EmailLayoutS
         defaultValue={data.linkColor ?? null}
         onChange={(linkColor) => updateData({ ...data, linkColor })}
       />
-      <BooleanInput
-        label="Outlook compatibility"
-        defaultValue={data.outlook ?? false}
-        onChange={(outlook) => updateData({ ...data, outlook })}
-      />
+      {/* The "Outlook compatibility" toggle is hidden (the user 2026-12-09): new and converted
+          documents are always ON (empty-email-message.ts, the converter), and every live visual
+          campaign was ON. Kept in source, not removed: the render catalog's axis table names it
+          (integrations lib/campaign-review/catalog.ts, class "fixed"), and the stored `outlook`
+          field and postProcess's gate are unchanged. */}
+      {SHOW_OUTLOOK_TOGGLE && (
+        <BooleanInput
+          label="Outlook compatibility"
+          defaultValue={data.outlook ?? false}
+          onChange={(outlook) => updateData({ ...data, outlook })}
+        />
+      )}
     </BaseSidebarPanel>
   );
 }

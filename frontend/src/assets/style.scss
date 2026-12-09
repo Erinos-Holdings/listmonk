@@ -167,6 +167,15 @@ $expand-frame: "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fi
   &:hover {
     color: $primary;
   }
+
+  // The inline variant: the box beside a text label (the Campaigns group row's name), sized to the
+  // text (1em) in the link blue, one space before the label (the user, 2026-12-09).
+  &.is-inline {
+    width: 1em;
+    height: 1em;
+    margin-right: 0.35em;
+    color: $link;
+  }
 }
 
 .content pre {
@@ -1832,6 +1841,80 @@ centre. Never align a column header in a page's own rules. */
 
     > form {
       flex: 1 1 18rem;
+    }
+
+    // The search's submit button: a page control, so the page-control look (light-blue fill, blue
+    // frame and glyph) like the toolbar's toggles and + New, not a solid primary (the user, 2026-12-09).
+    .button.is-primary {
+      background: $page-control-bg;
+      border-color: $primary;
+      color: $primary;
+
+      &:hover,
+      &:focus {
+        background: darken($page-control-bg, 4%);
+        color: $primary;
+      }
+    }
+  }
+
+  // A toolbar select's arrow in the page blue (the toggles' selected text colour).
+  .select:not(.is-multiple):not(.is-loading)::after,
+  .select:not(.is-multiple):not(.is-loading):hover::after {
+    border-color: $primary;
+  }
+
+  // A toolbar select's open list: the highlighted and chosen option in the page-control look (not
+  // the OS's solid highlight). Only where the browser draws a stylable picker (Chrome 135+,
+  // appearance: base-select); elsewhere the native list is unchanged. The closed box keeps every
+  // Control model rule; Bulma's ::after arrow stays the only arrow.
+  @supports (appearance: base-select) {
+    .select select,
+    .select select::picker(select) {
+      appearance: base-select;
+    }
+
+    .select select::picker-icon {
+      display: none;
+    }
+
+    .select select::picker(select) {
+      border: 1px solid $grey-lighter;
+      border-radius: 4px;
+      padding: 4px 0;
+      background: $white;
+      box-shadow: 0 4px 12px rgba($black, 0.12);
+    }
+
+    .select option {
+      padding: 4px 12px;
+      color: $grey-dark;
+      font-weight: 400;
+
+      &::checkmark {
+        display: none;
+      }
+
+      &:hover,
+      &:focus-visible,
+      &:checked {
+        background: $page-control-bg;
+        color: $primary;
+      }
+
+      &:checked {
+        font-weight: 600;
+      }
+
+      &:disabled {
+        color: $grey-light;
+        background: transparent;
+      }
+    }
+
+    .select optgroup {
+      color: $grey;
+      font-weight: 600;
     }
   }
 }

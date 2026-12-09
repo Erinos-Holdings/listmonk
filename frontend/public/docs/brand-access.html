@@ -172,7 +172,20 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>One brand means no choice.</b> If you have access to exactly one brand and no unbranded list, the dropdown is fixed on that brand.</li>
   <li><b>A record of another brand you have access to still opens.</b> If you open a campaign or list of a brand other than the one selected, it opens with a notice saying which brand is selected.</li>
 </ul>
-<p>Next to the Brand dropdown, the launch filter (All, Launched, Waitlist, Pre-send) narrows which brands the dropdown offers and the tables on the Brands page. It starts on Launched. It is also a view only.</p>
+<p>Next to the Brand dropdown, the launch filter (All, Launched, Pre-launch, Waitlist) narrows which brands the dropdown offers and the tables on the Brands page. It starts on Launched. It is also a view only. What each stage means is below.</p>
+
+<h2 id="launch-stages">What do Launched, Pre-launch and Waitlist mean?</h2>
+<p>Every brand is in one launch stage. The app works it out from the brand's launch date and its sending; nobody sets it by hand.</p>
+<div class="tablewrap"><table>
+  <tr><th>Stage</th><th>What it means</th><th>On the Manage Preferences page</th></tr>
+  <tr><td>Launched</td><td>The brand is on sale.</td><td>In the main list of brands</td></tr>
+  <tr><td>Pre-launch</td><td>Not on sale yet, but already set up to send campaign emails.</td><td>In the main list of brands, with the launched ones (the page has no Pre-launch heading)</td></tr>
+  <tr><td>Waitlist</td><td>Not on sale yet, and not yet set up to send campaign emails. People can still join its waitlist.</td><td>Under the <b>Waitlist</b> heading</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>A greyed-out stage has no brands in it right now.</b> Hover over a stage to see how many brands it holds.</li>
+  <li><b>Brands move on their own.</b> A Waitlist brand becomes Pre-launch once it starts sending, and Launched at its launch date.</li>
+</ul>
 <p>One thing does depend on the selection: creating a campaign needs exactly one brand selected, and a group counts as several brands. See <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>.</p>
 
 <h2 id="sources">Sources</h2>
