@@ -852,21 +852,47 @@ export default Vue.extend({
     },
 
     // The user, 2026-12-09: expanding a group near the bottom of the screen scrolls just enough to
-    // show its last member row (nothing moves when it is already in view).
+    // show its last member row (nothing moves when it is already in view). The table scrolls inside
+    // its own box (.table-wrapper, fitted to the window -- style.scss), so the box is scrolled by the
+    // measured overflow, never past the group row (it stays under the sticky header). Measured again
+    // once the scroll has settled, in case the rows grew after the first paint.
     revealGroup(btn) {
       const tr = btn && btn.closest('tr');
       if (!tr) {
         return;
       }
-      this.$nextTick(() => {
+      const reveal = () => {
+        if (!tr.isConnected) {
+          return;
+        }
         let last = tr;
         while (last.nextElementSibling && last.nextElementSibling.classList.contains('campaign-group-member')) {
           last = last.nextElementSibling;
         }
-        if (last !== tr) {
-          last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (last === tr) {
+          return;
         }
-      });
+        const box = tr.closest('.table-wrapper');
+        if (!box) {
+          last.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        const boxRect = box.getBoundingClientRect();
+        const overflow = last.getBoundingClientRect().bottom - Math.min(boxRect.bottom, window.innerHeight);
+        if (overflow <= 1) {
+          return;
+        }
+        const head = box.querySelector('thead');
+        const room = tr.getBoundingClientRect().top - (head ? head.getBoundingClientRect().bottom : boxRect.top);
+        const by = Math.min(overflow, Math.max(room, 0));
+        if (by > 0) {
+          box.scrollTo({ top: box.scrollTop + by, behavior: 'smooth' });
+        }
+      };
+      this.$nextTick(() => requestAnimationFrame(() => {
+        reveal();
+        setTimeout(reveal, 600);
+      }));
     },
 
     // Integrations PAGE-STATE-SPEC D6 -- what the page shows is what the session keeps (the fetch's

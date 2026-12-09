@@ -3476,12 +3476,18 @@ section.campaigns {
     }
 
     // The user, 2026-12-09: the row action glyphs (Start, Cancel, Preview, Clone, Analytics, Delete;
-    // a group's glyph row too) a tad larger -- 16px over the 14px text. The inspection toggles
-    // (.inspect-btn) keep their size.
-    td.actions a:not(.inspect-btn) .icon.is-small {
-      width: 1.15rem;
-      height: 1.15rem;
-      font-size: 1.15rem;
+    // a group's glyph row too) a tad larger -- 15px over the 14px text (16px was too much). A single
+    // row's AI glyph matches them; the group's inspection strip (its AI glyph and language toggles)
+    // keeps its size.
+    td.actions a .icon.is-small {
+      width: 1.075rem;
+      height: 1.075rem;
+      font-size: 1.075rem;
+    }
+    td.actions .inspect-strip a.inspect-btn .icon.is-small {
+      width: 1rem;
+      height: 1rem;
+      font-size: inherit;
     }
 
     td {
