@@ -1286,13 +1286,14 @@ body.is-noscroll {
     align-items: center;
     justify-content: center;
     vertical-align: middle; // the row glyph sits level with the icon glyphs beside it
-    // The page's own text size and weight (the user, 2026-12-09: 14px, not bold), in a shorter box.
+    // The table's own text size and weight (the user, 2026-12-09: the size of the row's dates,
+    // $size-7, not bold), in a shorter box.
     height: 1.25rem;
     min-width: 1.75rem;
     margin: 0 10px;
     padding: 0 6px;
     border-radius: 4px;
-    font-size: 1rem;
+    font-size: $size-7;
     font-weight: normal;
     line-height: 1;
     cursor: pointer;
@@ -1308,7 +1309,8 @@ body.is-noscroll {
     // The AI glyph (mdi creation) draws its ink ~0.11em above its icon box's centre (measured at 8x,
     // 2026-12-09): nudged down so it reads centred in the button.
     .icon { transform: translateY(0.11em); }
-    &.is-passed { background: darken($green, 10%); color: $white; }
+    // The checklist's own Passed green ($green, the success tag; the user, 2026-12-09).
+    &.is-passed { background: $green; color: $white; }
     &.is-blocked { background: #f5c242; color: #4a3500; }
     &.is-running { background: $primary; color: $white; }
     &.is-failed { background: darken($red, 8%); color: $white; }
