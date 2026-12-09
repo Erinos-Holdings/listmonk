@@ -32,18 +32,17 @@ export function listGlyph(row, reviewEnabled, canSend) {
 
 // --- Integrations CAMPAIGN-INSPECT-ROW-SPEC ---------------------------------------------------------
 
-// D2 -- the displayed inspection states, one table: each state's Buefy type (colour), its
-// non-colour mark (`spinner: true` draws the spinner in place of a text mark) and its i18n label,
-// used as both the hover and the aria-label. The blocked label takes {n}, the blocker count.
+// D2 (amended 2026-12-09, the user: colour + hover, no marks) -- the displayed inspection states,
+// one table: each state's i18n label, used as both the hover and the aria-label (the blocked label
+// takes {n}, the blocker count). The colour is the state's own rule in assets/style.scss
+// (`.inspect-btn.is-<state>`), one per state (F1 pins the agreement).
 export const INSPECT_STATES = Object.freeze({
-  passed: Object.freeze({ type: 'is-success', mark: '✓', label: 'campaigns.inspect.state.passed' }),
-  blocked: Object.freeze({ type: 'is-warning', mark: '!', label: 'campaigns.inspect.state.blocked' }),
-  running: Object.freeze({
-    type: 'is-info', mark: '', spinner: true, label: 'campaigns.inspect.state.running',
-  }),
-  failed: Object.freeze({ type: 'is-danger', mark: '✕', label: 'campaigns.inspect.state.failed' }),
-  edited: Object.freeze({ type: 'is-warning is-light', mark: '↻', label: 'campaigns.inspect.state.edited' }),
-  none: Object.freeze({ type: 'is-light', mark: '–', label: 'campaigns.inspect.state.none' }),
+  passed: Object.freeze({ label: 'campaigns.inspect.state.passed' }),
+  blocked: Object.freeze({ label: 'campaigns.inspect.state.blocked' }),
+  running: Object.freeze({ label: 'campaigns.inspect.state.running' }),
+  failed: Object.freeze({ label: 'campaigns.inspect.state.failed' }),
+  edited: Object.freeze({ label: 'campaigns.inspect.state.edited' }),
+  none: Object.freeze({ label: 'campaigns.inspect.state.none' }),
 });
 
 // A state name, unknown / absent read as `none`.

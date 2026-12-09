@@ -98,29 +98,19 @@ test('no campaigns:send: no start-side glyph on an ungated row', () => {
 
 const STATES = ['none', 'running', 'edited', 'blocked', 'failed', 'passed'];
 
-test('F1: every state has a colour, a distinct mark and an en.json label', () => {
+test('F1: every state has its own colour rule in style.scss and an en.json label (no marks)', () => {
   assert.deepEqual(Object.keys(INSPECT_STATES).sort(), [...STATES].sort());
-  const want = {
-    passed: ['is-success', '✓'],
-    blocked: ['is-warning', '!'],
-    running: ['is-info', 'spinner'],
-    failed: ['is-danger', '✕'],
-    edited: ['is-warning is-light', '↻'],
-    none: ['is-light', '–'],
-  };
-  const marks = new Set();
-  const types = new Set();
+  const scss = readFileSync(new URL('./assets/style.scss', import.meta.url), 'utf8');
+  const fills = new Set();
   STATES.forEach((s) => {
     const e = INSPECT_STATES[s];
-    const mark = e.spinner ? 'spinner' : e.mark;
-    assert.deepEqual([e.type, mark], want[s], s);
-    assert.ok(mark, `${s}: a non-colour mark`);
-    marks.add(mark);
-    types.add(e.type);
+    assert.equal(e.mark, undefined, `${s}: no mark (D2 amended 2026-12-09)`);
     assert.ok(en[e.label], `${s}: ${e.label} in en.json`);
+    const m = scss.match(new RegExp(`&\\.is-${s}\\s*\\{\\s*background:\\s*([^;]+);\\s*color:\\s*([^;]+);`));
+    assert.ok(m, `${s}: a .inspect-btn.is-${s} rule with background and color`);
+    fills.add(m[1].trim());
   });
-  assert.equal(marks.size, STATES.length, 'marks are distinct');
-  assert.equal(types.size, STATES.length, 'colours are distinct');
+  assert.equal(fills.size, STATES.length, 'colours are distinct');
   assert.match(en[INSPECT_STATES.blocked.label], /\{n\}/, 'the blocked label carries the count');
   assert.deepEqual(
     [en['campaigns.inspect.state.passed'], en['campaigns.inspect.state.running'], en['campaigns.inspect.state.failed'],

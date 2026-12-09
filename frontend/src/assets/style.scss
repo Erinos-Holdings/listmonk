@@ -1267,39 +1267,57 @@ body.is-noscroll {
     cursor: not-allowed;
     color: $grey-light;
   }
-  // Integrations CAMPAIGN-INSPECT-ROW-SPEC D2/D4/D6 -- an inspection control (InspectButton.vue): a
-  // tag coloured by its state, with a non-colour mark (or the spinner); the Campaign mode inspection
-  // row sits right-aligned under the group glyphs. A disabled one keeps its hover.
+  // Integrations CAMPAIGN-INSPECT-ROW-SPEC D2/D4/D6 (amended 2026-12-09, the user) -- an inspection
+  // control (InspectButton.vue): a squarish toggle segment, shorter than the control height, filled
+  // with its state's colour (no marks; the hover names the state). Light fills carry dark ink, dark
+  // fills white. A disabled one keeps its colour at full strength (only the cursor and the hover
+  // say it does nothing). In Campaign mode the segments join into ONE strip (the shared .segmented
+  // look: one 4px frame, 1px dividers) on one row, left-aligned with the group glyph row above.
+  .actions .group-actions {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .actions .inspect-tip {
+    display: inline-flex;
+    vertical-align: middle; // the row glyph sits level with the icon glyphs beside it
+  }
   .actions a.inspect-btn {
-    margin: 0 4px;
-    .inspect-tag { cursor: pointer; }
-    .inspect-text { font-weight: 600; }
-    .inspect-mark,
-    .inspect-spinner { margin-left: 0.25em; }
-    .inspect-spinner {
-      display: inline-block;
-      vertical-align: middle;
-      width: 0.7em;
-      height: 0.7em;
-      border: 2px solid currentColor;
-      border-top-color: transparent;
-      border-radius: 50%;
-      animation: inspect-spin 0.8s linear infinite;
-    }
-    &.is-disabled .inspect-tag {
-      cursor: not-allowed;
-      opacity: 0.6;
-    }
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 1.375rem;
+    min-width: 1.875rem;
+    margin: 0 10px;
+    padding: 0 7px;
+    justify-content: center;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    &.is-passed { background: darken($green, 10%); color: $white; }
+    &.is-blocked { background: #f5c242; color: #4a3500; }
+    &.is-running { background: $primary; color: $white; }
+    &.is-failed { background: darken($red, 8%); color: $white; }
+    &.is-edited { background: #7e57c2; color: $white; }
+    &.is-none { background: #a9a9a9; color: #1f1f1f; }
+    &:hover:not(.is-disabled) { filter: brightness(0.92); }
+    &.is-disabled { cursor: not-allowed; }
   }
-  .actions .group-inspect-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 4px 0;
-    margin-top: 0.4rem;
-  }
-  @keyframes inspect-spin {
-    to { transform: rotate(360deg); }
+  .actions .inspect-strip {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    margin: 0.4rem 0 0 10px; // the glyph row's first glyph sits 10px in (.actions a margin)
+    border-radius: 4px;
+    overflow: hidden;
+    .inspect-tip + .inspect-tip a.inspect-btn {
+      border-left: 1px solid $white;
+    }
+    a.inspect-btn {
+      margin: 0;
+      border-radius: 0;
+    }
   }
 
   td {

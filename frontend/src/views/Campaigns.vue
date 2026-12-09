@@ -458,7 +458,8 @@
              says so, else render disabled with its hover; Schedule "Not yet available", Clone "Not
              available for a group". The glyphs are campaignGroups.mjs's GROUP_ACTIONS table.
              CAMPAIGN-INSPECT-ROW-SPEC D4: Inspect is the inspection row below them. -->
-        <div v-if="props.row.group" data-cy="group-actions">
+        <div v-if="props.row.group" class="group-actions" data-cy="group-actions">
+          <div class="group-glyph-row">
           <template v-for="g in groupActions">
             <template v-if="g.action === 'analytics'">
               <router-link v-if="$can('campaigns:get_analytics')" :key="g.action" :to="groupAnalyticsRoute(props.row)"
@@ -483,11 +484,13 @@
               </b-tooltip>
             </a>
           </template>
+          </div>
           <!-- Integrations CAMPAIGN-INSPECT-ROW-SPEC D4 -- the inspection row, while the gate is on: the
                AI glyph (group Inspect, coloured by the group state) then one button per member in
-               member order, labelled with its language, each coloured/marked/labelled per D2 and
-               clicking per D5. -->
-          <div v-if="groupCtx.reviewEnabled" class="group-inspect-row" data-cy="group-inspect-row">
+               member order, labelled with its language, each coloured/labelled per D2 and clicking per
+               D5. One segmented strip on one row, left-aligned with the glyph row above (amended
+               2026-12-09). -->
+          <div v-if="groupCtx.reviewEnabled" class="group-inspect-row inspect-strip" data-cy="group-inspect-row">
             <inspect-button icon="creation" :state="groupInspectStateOf(props.row)"
               :blockers="groupBlockersOf(props.row)"
               :decision="groupGlyph(props.row, 'inspect').enabled ? 'start' : 'disabled'"
