@@ -77,7 +77,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">Analytics · Engagement · What an open really is</div>
   <h1>Views, Opens and Engagement</h1>
-  <div class="meta">Robbie Jackson · 2026-12-09 · Rules as built Dec 9, 2026, including Confirmed opens (over recipients, with skipped and held members not counted) and the ceiling note on Views. Example counts are point-in-time.</div>
+  <div class="meta">Robbie Jackson · 2026-12-09 · Rules as built Dec 9, 2026, including Confirmed opens and the ceiling note on Views. Example counts are point-in-time.</div>
 </header>
 <p class="lede">A "view" (an open) is the least reliable number in email. Machines open email for people, and some people read email without us ever seeing it. This page explains why, what each Views figure on the site counts, which of our rules depend on opens, and which opens each rule trusts. It is the one place to start. The linked pages hold the detail.</p>
 <p class="meta">Related: <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a> (every number on the Analytics page) · <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (holds, win-back and Unengaged 60d) · <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (Brand health and the Gmail gap).</p>
@@ -135,9 +135,9 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="tablewrap"><table>
   <tr><th>Where</th><th>What it counts</th><th>Machine opens included?</th></tr>
   <tr><td>Campaigns page, Stats column</td><td>People: each subscriber once per campaign, as a rate over Sent</td><td>Yes, all of them</td></tr>
-  <tr><td>Campaigns page: hover on a Views rate</td><td>The campaign's Confirmed opens: its Gmail and Yahoo/AOL recipients who opened, over those recipients only. Members a skip rule or a hold left out of the send are not counted. Not shown for an automation, a campaign sent before Oct 8, 2026, when there are too few such recipients, or when none of them opened</td><td>No</td></tr>
+  <tr><td>Campaigns page: hover on a Views rate</td><td>The campaign's Confirmed opens: its Gmail and Yahoo/AOL list members who opened, over those members only. The base also counts members a skip rule or a hold left out of the send, so it is a floor. Not shown for an automation, a campaign sent before Oct 8, 2026, when there are too few such members, or when none of them opened</td><td>No</td></tr>
   <tr><td>Analytics, Campaign pane: Views chart</td><td>The same people count, over the dates you pick</td><td>Yes</td></tr>
-  <tr><td>Analytics, Campaign pane: Confirmed opens, beside the Views figure</td><td>Gmail and Yahoo/AOL recipients who opened through their mail service's proxy, over those recipients only, for the campaigns and dates you pick. It is not a rate over Sent. Members a skip rule or a hold left out of the send are not counted. A campaign sent before Oct 8, 2026 is left out. Hidden when there are too few such recipients, or when none of them opened in the dates shown</td><td>No</td></tr>
+  <tr><td>Analytics, Campaign pane: Confirmed opens, beside the Views figure</td><td>Gmail and Yahoo/AOL list members who opened through their mail service's proxy, over those members only, for the campaigns and dates you pick. It is not a rate over Sent. The base also counts members a skip rule or a hold left out of the send, so it is a floor. A campaign sent before Oct 8, 2026 is left out. Hidden when there are too few such members, or when none of them opened in the dates shown</td><td>No</td></tr>
   <tr><td>Analytics, Campaign pane: Email clients table</td><td>People, split by the source of the view, with the four trust tiers underneath</td><td>Yes, but labelled, so you can see them</td></tr>
   <tr><td>Analytics, Campaign pane: Location table</td><td>People per country</td><td>Yes. Views are located at the mail service's servers, so use the Clicks column for where readers are</td></tr>
   <tr><td>Analytics: Gmail gap (Campaign and Matrix panes)</td><td>Confirmed opens only: Gmail readers and Yahoo readers, each over their own recipients</td><td>No</td></tr>
@@ -182,7 +182,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>Uncertain labels say so.</b> The largest row is called "Unnamed client", not "Apple", because we have not proven what it is.</li>
   <li><b>The rules with consequences ignore machine opens.</b> Sunset and win-back accept only clicks, Gmail-confirmed opens and purchases.</li>
   <li><b>The Gmail gap gives one machine-free read</b> of whether Gmail readers are opening, with Yahoo as the comparison.</li>
-  <li><b>Confirmed opens sits beside Views.</b> The Views chart on the Campaign pane shows it next to the Views figure, and the hover on a Views rate on the Campaigns page names it. It counts only Gmail and Yahoo/AOL opens, so it is a rate over those recipients, not over Sent. Members a skip rule or a hold left out of the send are not counted.</li>
+  <li><b>Confirmed opens sits beside Views.</b> The Views chart on the Campaign pane shows it next to the Views figure, and the hover on a Views rate on the Campaigns page names it. It counts only Gmail and Yahoo/AOL opens, so it is a rate over those list members, not over Sent.</li>
   <li><b>Views is called a ceiling wherever it is explained.</b> The hovers and notes for Views on the Campaigns page, the Campaign pane, both matrices and Brands › Health end with a short note that Views include automatic opens, and name this page.</li>
   <li><b>We keep no personal trail.</b> Only the label is stored, never the raw request or an IP address. That protects subscribers, and it also means old views can never be relabelled.</li>
   <li><b>Every table explains itself.</b> The notes under each chart and table say what is counted and what is not.</li>

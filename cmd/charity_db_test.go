@@ -573,10 +573,9 @@ func TestAudienceGmailGap(t *testing.T) {
 	if got[on] != [3]int{1, 1, 1} {
 		t.Fatalf("charity campaign gmail/proxy/yahoo %v, want [1 1 1]", got[on])
 	}
-	// GMAIL-GAP-BASE-SPEC D1 -- every skip row is out of the base: the plain campaign's journey skip
-	// (smart@gmail.com) is no recipient either.
-	if got[off] != [3]int{2, 0, 3} {
-		t.Fatalf("plain campaign gmail/proxy/yahoo %v, want [2 0 3]", got[off])
+	// Smart Sending behaviour unchanged: the plain campaign's journey skip stays a recipient here.
+	if got[off] != [3]int{3, 0, 3} {
+		t.Fatalf("plain campaign gmail/proxy/yahoo %v, want [3 0 3]", got[off])
 	}
 }
 
