@@ -183,12 +183,13 @@
             <b-field :label="$t('sms.slug')" label-position="on-border"
               :message="editingSlug ? shortUrlOf(editingSlug) : $t('sms.slugHelp')">
               <b-input v-model="linkForm.slug" :disabled="!!editingSlug" :maxlength="40" name="slug" autocomplete="off"
-                data-cy="slug" />
+                placeholder="ruze-restock" data-cy="slug" />
             </b-field>
             <b-field :label="$t('sms.target')" label-position="on-border" :message="$t('sms.targetHelp')">
               <b-input v-model="linkForm.target" required :maxlength="2048" name="target" autocomplete="off"
                 placeholder="https://" data-cy="target" />
             </b-field>
+            <p v-if="!editingSlug" class="is-size-7 has-text-grey mb-4" data-cy="utm-note">{{ $t('sms.utmNote') }}</p>
             <div class="columns is-multiline">
               <div v-for="k in utmKeys" :key="k" class="column is-6">
                 <b-field :label="k" label-position="on-border">
@@ -234,8 +235,8 @@ import Vue from 'vue';
 import CopyText from '../components/CopyText.vue';
 import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import {
-  createBody, filterLinks, formFromLink, isLinkTarget, linkErrorMessage, shortUrl, smsTime, updateBody,
-  DEFAULT_LINK_FILTER, LINK_FILTERS, UTM_KEYS,
+  createBody, filterLinks, followUtmCampaign, formFromLink, isLinkTarget, linkErrorMessage, newLinkForm, shortUrl,
+  smsTime, updateBody, utmCampaignFor, DEFAULT_LINK_FILTER, LINK_FILTERS, UTM_KEYS,
 } from '../smsAdmin.mjs'; // eslint-disable-line import/extensions
 
 const errStatus = (err) => (err && err.response ? err.response.status : 0);
@@ -277,6 +278,11 @@ export default Vue.extend({
       return filterLinks(this.links, this.filter);
     },
 
+    // Fork (SMS link convention) -- the utm_campaign the form's brand and campaign give.
+    derivedUtmCampaign() {
+      return utmCampaignFor(this.linkForm.brand, this.linkForm.campaign);
+    },
+
     // Fork (page model) -- the page tabs.
     smsTabs() {
       return [
@@ -287,6 +293,16 @@ export default Vue.extend({
           value: 'promo', label: this.$t('sms.tabPromo'), icon: 'tag-outline', cy: 'sms-tab-promo',
         },
       ];
+    },
+  },
+
+  watch: {
+    // Fork (SMS link convention) -- on a NEW link utm_campaign follows brand + campaign until it
+    // is typed over. A stored link's value is never rewritten.
+    derivedUtmCampaign(next, prev) {
+      if (!this.editingSlug && this.isLinkFormVisible) {
+        this.linkForm.utm_campaign = followUtmCampaign(this.linkForm.utm_campaign, prev, next);
+      }
     },
   },
 
@@ -333,7 +349,7 @@ export default Vue.extend({
 
     showNewLink() {
       this.editingSlug = '';
-      this.linkForm = formFromLink(null);
+      this.linkForm = newLinkForm();
       this.linkFormError = '';
       this.isLinkFormVisible = true;
     },

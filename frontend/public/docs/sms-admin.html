@@ -93,14 +93,15 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <h2 id="short-links">Short links</h2>
 <h3>Creating one</h3>
 <ol class="flow">
-  <li><b>Click New link.</b><span>Type a slug (the part after <code>yq.link/</code>), or leave it empty to get a short generated code.</span></li>
+  <li><b>Click New link.</b><span>Type a slug (the part after <code>yq.link/</code>) as <code>brand-campaign</code>, for example <code>ruze-restock</code>, or leave it empty to get a short generated code.</span></li>
   <li><b>Paste the target.</b><span>The full address the link should open, starting with <code>https://</code>.</span></li>
-  <li><b>Add tracking tags if you use them.</b><span>The five UTM fields are added to the target when someone taps the link. There are no defaults: type your own convention.</span></li>
-  <li><b>Pick a brand and add a campaign name and notes.</b><span>These are for your own filing. They don't change where the link goes.</span></li>
+  <li><b>Check the tracking tags.</b><span>The five UTM fields are added to the target when someone taps the link. A new link starts with <code>utm_source=clerk</code> and <code>utm_medium=sms</code>, and <code>utm_campaign</code> fills in from the brand and campaign you pick in the next step. Change any of them if a send needs something else.</span></li>
+  <li><b>Pick a brand and add a campaign name and notes.</b><span>These are for your own filing and don't change where the link goes. The brand and campaign also build <code>utm_campaign</code>: Ruze and <i>No Nicotine</i> give <code>ruze_No-Nicotine</code>. Use the email campaign's name when a text and an email belong to the same campaign.</span></li>
 </ol>
 <div class="tablewrap"><table>
   <tr><th>Rule</th><th>Detail</th></tr>
   <tr><td>Slug</td><td>2 to 40 characters: lowercase letters, numbers and dashes, starting with a letter or number. Capitals don't matter, so <code>yq.link/TG-NOV</code> opens the same link</td></tr>
+  <tr><td>Naming</td><td>Slugs read <code>brand-campaign</code>. Tags follow the email pattern, where the source is the sending tool and the medium is the channel: email is <code>listmonk</code> / <code>email</code>, a text is <code>clerk</code> / <code>sms</code>. <code>utm_campaign</code> is the brand, an underscore, then the campaign name with dashes for spaces, the same as email without its language ending. The page fills these in on a new link and doesn't enforce them</td></tr>
   <tr><td>A slug that's taken</td><td>The page says so and changes nothing. Pick another, or edit the existing link</td></tr>
   <tr><td>Editing</td><td>You can change the target and every other field at any time. The slug itself can't be renamed</td></tr>
   <tr><td>Deactivating</td><td>The link stops forwarding to its target and sends people to the fallback page instead. It stays in the list under Inactive and can be switched back on</td></tr>
@@ -128,11 +129,12 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="callout"><p><b>What the number means.</b> It is every paid order that used the code, however the buyer got it. If the same code is also shared by email or on social, those orders are in the total too. Use a code that only the text carries when you want to measure the text.</p></div>
 
 <h2 id="pending" data-callout-legend>Open points</h2>
-<div class="warn" data-callout="sms-naming-convention" id="callout-sms-naming-convention"><b><span class="pushback">No naming convention for slugs or tracking tags.</span></b><p>The page accepts anything valid. <b>The question for Marketing:</b> do we want one, for example <code>brand-campaign</code> slugs and <code>utm_source=sms</code>, so links and reports read the same across brands?</p></div>
+<div class="warn" data-callout="sms-naming-convention" id="callout-sms-naming-convention"><b><span class="pushback">The naming convention is filled in, not enforced.</span></b><p>Since Dec 9, 2026 a new link starts with the tags above and a slug hint, set by Daryl Olson to match email. The page still accepts anything valid, and links made before then keep what they had. <b>Still open:</b> <code>utm_content</code> is left empty (email puts the campaign's number there), and a short link still can't credit each reader's creator.</p></div>
 
 <h2 id="sources">Sources</h2>
 <ul class="sources">
   <li><span class="pill">Internal</span> The SMS Admin and short link specifications in the integrations repo (released Nov 23, 2026). The short link proposal came from Daryl Olson.</li>
+  <li><span class="pill">Internal</span> The email click tags are the UTM setting under Settings, Privacy (<code>utm_source=listmonk</code>, <code>utm_medium=email</code>), read Dec 9, 2026.</li>
 </ul>
 </div>
 </body>
