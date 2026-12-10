@@ -77,7 +77,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">SMS · Short links · Promo codes</div>
   <h1>SMS Admin</h1>
-  <div class="meta">Robbie Jackson · 2026-11-29 · The page as released Nov 23, 2026.</div>
+  <div class="meta">Robbie Jackson · 2026-12-10 ·The page as released Nov 23, 2026.</div>
 </header>
 <p class="lede">SMS Admin is the page for the two things an SMS send needs from this platform: a short branded link to put in the text, and a count of what its promo code sold. Texts themselves are written and sent in Clerk.</p>
 <p class="meta">Related: <a href="/admin/sms" target="_blank" rel="noopener">SMS Admin</a> (the page) · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (when a text should use the reader's own shop link instead).</p>
@@ -91,6 +91,17 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </div>
 
 <h2 id="short-links">Short links</h2>
+<h3 id="why-short-link">Why a short link</h3>
+<p>A short link is a small web address that forwards to a longer one. Someone who taps <code>yq.link/tg-nov</code> lands on the full product or shop page, exactly as if they had tapped the long address. Ours all start with <code>yq.link</code>, a domain we own.</p>
+<div class="tablewrap"><table>
+  <tr><th>Reason</th><th>What it means for a text</th></tr>
+  <tr><td>It saves room</td><td>A text has a small character budget, about 160 per segment. A full address with tracking tags can use most of it. A short link is usually under 20 characters</td></tr>
+  <tr><td>It looks like us</td><td>Every link reads <code>yq.link/…</code>, so the reader sees the same address in every text. Carriers often filter texts that use public shorteners such as bit.ly, because spammers use them too</td></tr>
+  <tr><td>It can be fixed after sending</td><td>If the target was wrong or the page moves, edit the link and every text already sent opens the new address</td></tr>
+  <tr><td>It counts taps</td><td>Each link shows how many people tapped it, kept apart from automatic previews</td></tr>
+  <tr><td>It keeps tracking tags out of sight</td><td>The tags are added when the link forwards, so the text itself stays short and clean</td></tr>
+</table></div>
+<p><b>Not only for texts.</b> A short link works anywhere a short address helps, such as a QR code or a printed piece, and it can still be edited after the piece is printed. Texts are the only use today, which is why short links live on this page.</p>
 <h3>Creating one</h3>
 <ol class="flow">
   <li><b>Click New link.</b><span>Type a slug (the part after <code>yq.link/</code>), or leave it empty to get a short generated code.</span></li>
@@ -108,6 +119,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 </table></div>
 <h3>Clicks and previews</h3>
 <p>When a text arrives, phones and carriers often open the link automatically to build a preview or scan it for spam. Those are counted as <b>previews</b>. A tap by a person is a <b>click</b>. The split is a best estimate, there so that automatic opens don't inflate your clicks. Compare clicks, not the two added together, with Clerk's delivered count.</p>
+<h3 id="short-link-or-shop-link">Short link or shop link</h3>
 <div class="warn"><b>A short link goes to one address for everyone.</b><p>It can't carry each reader's own shop link, so a sale through it credits a creator only if the target address itself names one. When a text should credit the reader's creator, use the brand's Shop Link field on the Clerk contact instead of a short link.</p></div>
 
 <h2 id="promo-codes">Promo codes</h2>

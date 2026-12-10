@@ -13,7 +13,7 @@
           @click="showNewLink" data-cy="btn-new-link">
           {{ $t('sms.newLink') }}
         </b-button>
-        <doc-link slug="sms-admin" />
+        <doc-link slug="sms-admin" :anchor="tab === 'links' ? 'short-links' : 'promo-codes'" />
       </template>
       <b-field v-if="tab === 'links'" class="segmented">
         <b-radio-button v-for="f in filters" :key="f" v-model="filter" :native-value="f" type="is-primary"

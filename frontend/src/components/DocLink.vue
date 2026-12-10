@@ -19,6 +19,8 @@ export default Vue.extend({
 
   props: {
     slug: { type: String, required: true },
+    // Optional section id on the page (an <h2 id>): the link opens the page with that section open.
+    anchor: { type: String, default: '' },
   },
 
   computed: {
@@ -27,7 +29,7 @@ export default Vue.extend({
     },
 
     href() {
-      return docHref(this.slug);
+      return docHref(this.slug) + (/^[A-Za-z0-9_-]+$/.test(this.anchor) ? `#${this.anchor}` : '');
     },
   },
 });
