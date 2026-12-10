@@ -349,7 +349,7 @@ import { colors } from '../constants';
 import Chart from '../components/Chart.vue';
 import { DEFAULT_SORT, shapeCountryRows, sortCountryRows } from '../countryRows.mjs'; // eslint-disable-line import/extensions
 import { defaultFromDate } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
-import { rateCell } from '../campaignRates.mjs'; // eslint-disable-line import/extensions
+import { measuredGapRows, rateCell } from '../campaignRates.mjs'; // eslint-disable-line import/extensions
 import {
   DEFAULT_SORT as CLIENT_DEFAULT_SORT, TIER_ROWS, clientTotals,
   shapeClientRows, sortClientRows, withTierRows,
@@ -572,6 +572,10 @@ export default Vue.extend({
       // journey's counts null) and the stored line (gap_thresholds), read with the clients table.
       gmailGap: {
         rows: [],
+        // Integrations CONFIRMED-OPENS-SPEC D2 (Stage 4b R1) -- the rows Confirmed opens reads: those
+        // of the SEARCHED campaigns started on or after CONFIRMED_FROM, kept when the read lands so
+        // the figure describes the same selection as the Views figure beside it.
+        measuredRows: [],
         thresholds: null,
         loading: false,
         // A failed read: '—' with the neutral unavailable hover (gmailGap.mjs::gapSummary).
@@ -937,9 +941,11 @@ export default Vue.extend({
         to: this.form.to,
       }).then((data) => {
         this.gmailGap.rows = (data && Array.isArray(data.rows)) ? data.rows : [];
+        this.gmailGap.measuredRows = measuredGapRows(this.gmailGap.rows, camps);
         this.gmailGap.thresholds = (data && data.gap_thresholds) || null;
       }).catch(() => {
         this.gmailGap.rows = [];
+        this.gmailGap.measuredRows = [];
         this.gmailGap.thresholds = null;
         this.gmailGap.failed = true;
       }).finally(() => {
@@ -1183,12 +1189,13 @@ export default Vue.extend({
     },
 
     // Integrations CONFIRMED-OPENS-SPEC D2 -- the Views headline's Confirmed opens params, or null
-    // (not rendered) while the Gmail gap read loads, when it failed, or with no rate.
+    // (not rendered) while the Gmail gap read loads, when it failed, or with no rate. Stage 4 F1 --
+    // only rows of selected campaigns started on or after CONFIRMED_FROM (campaignRates.mjs).
     confirmedFigure() {
       if (this.gmailGap.loading || this.gmailGap.failed) {
         return null;
       }
-      const c = confirmedOpens(this.gmailGap.rows);
+      const c = confirmedOpens(this.gmailGap.measuredRows);
       if (!Number.isFinite(c.rate)) {
         return null;
       }

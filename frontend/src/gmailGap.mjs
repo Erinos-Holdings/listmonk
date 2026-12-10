@@ -22,6 +22,9 @@ export const REASONS = Object.freeze({
   noGmail: 'noGmail',
   // The Campaign pane only: the read failed or returned no rows (gapSummary).
   unavailable: 'unavailable',
+  // Confirmed opens only (CONFIRMED-OPENS-SPEC D1): no pooled openers -- a blank, never a zero. The
+  // gap never returns it.
+  noOpens: 'noOpens',
 });
 
 const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
@@ -92,8 +95,10 @@ export function gapOf(counts, thresholds) {
 export const CONFIRMED_FLOOR = 100;
 
 // confirmedOpens returns { rate, openers, recipients, reason }: rate null with reason 'journey' when
-// no row carries counts (only journeys, or nothing selected) and 'floor' when recipients are below
-// CONFIRMED_FLOOR; otherwise reason is null.
+// no row carries counts (only journeys, or nothing selected), 'floor' when recipients are below
+// CONFIRMED_FLOOR and 'noOpens' when no one opened; otherwise reason is null. "recipients" is the
+// read's base: the campaign's Gmail and Yahoo/AOL list members, skipped and held members included
+// (D1 known limitation), so the rate is a floor.
 export function confirmedOpens(rows) {
   const c = poolCounts(rows);
   if (!c) {
@@ -108,9 +113,34 @@ export function confirmedOpens(rows) {
       rate: null, openers, recipients, reason: REASONS.floor,
     };
   }
+  // D1 (Stage 4 F1) -- at or over the floor, no openers cannot be told from "not measured".
+  if (openers === 0) {
+    return {
+      rate: null, openers, recipients, reason: REASONS.noOpens,
+    };
+  }
   return {
     rate: openers / recipients, openers, recipients, reason: null,
   };
+}
+
+// D1 (Stage 4 F1) -- the first full day the gmail-proxy / yahoo client labels were recorded (the
+// client-stats release, 2026-10-07). The read's recipients are not date-bounded, so a campaign
+// started earlier would read as zero confirmed opens: it contributes to no Confirmed opens figure.
+export const CONFIRMED_FROM = '2026-10-08';
+
+const CONFIRMED_FROM_MS = Date.parse(`${CONFIRMED_FROM}T00:00:00Z`);
+
+// confirmedMeasured is true only for a start (an ISO string or a Date) on or after CONFIRMED_FROM
+// (00:00 UTC); false for an earlier, missing or unparseable start.
+export function confirmedMeasured(startedAt) {
+  let ms = NaN;
+  if (startedAt instanceof Date) {
+    ms = startedAt.getTime();
+  } else if (typeof startedAt === 'string' && startedAt !== '') {
+    ms = Date.parse(startedAt);
+  }
+  return Number.isFinite(ms) && ms >= CONFIRMED_FROM_MS;
 }
 
 // gapText is the gap to GAP_DIGITS decimals, or the missing mark.

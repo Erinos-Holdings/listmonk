@@ -2,7 +2,7 @@
 // campaigns list's Views / Clicks / Bounces cells: the rate over Sent is the value and the count
 // rides in grey; with nothing sent the count stands alone. Tested by campaignRates.test.mjs
 // (npm run test:rates).
-import { confirmedOpens, ratePct } from './gmailGap.mjs'; // eslint-disable-line import/extensions
+import { confirmedMeasured, confirmedOpens, ratePct } from './gmailGap.mjs'; // eslint-disable-line import/extensions
 
 const defaultFormat = new Intl.NumberFormat('en-US').format;
 
@@ -27,13 +27,28 @@ export function rateTipKey(unique, sent) {
   return unique ? 'campaigns.rateHelpUnique' : 'campaigns.rateHelpTotal';
 }
 
+// A campaign object's start as the API returns it (camelCased startedAt, or raw started_at).
+function startOf(c) {
+  return c.startedAt !== undefined ? c.startedAt : c.started_at;
+}
+
 // Fork (integrations CONFIRMED-OPENS-SPEC D3) -- the ids the Campaigns page's one quiet gmail_gap
-// read asks for: the page's (member) rows that are not automations and have been sent to (a draft
-// or scheduled row has nothing to read).
+// read asks for: the page's (member) rows that are not automations, have been sent to (a draft
+// or scheduled row has nothing to read) and started on or after CONFIRMED_FROM (D1, Stage 4 F1).
 export function confirmedRequestIds(rows) {
   return (Array.isArray(rows) ? rows : [])
-    .filter((c) => c && typeof c.id === 'number' && c.evergreen !== true && Number.isFinite(c.sent) && c.sent > 0)
+    .filter((c) => c && typeof c.id === 'number' && c.evergreen !== true && Number.isFinite(c.sent) && c.sent > 0
+      && confirmedMeasured(startOf(c)))
     .map((c) => c.id);
+}
+
+// D2 (Stage 4 F1) -- the Campaign pane's Gmail gap rows kept for Confirmed opens: only rows of the
+// selected campaigns (the pane's picker objects) whose start passes confirmedMeasured.
+export function measuredGapRows(gapRows, campaigns) {
+  const ok = new Set((Array.isArray(campaigns) ? campaigns : [])
+    .filter((c) => c && confirmedMeasured(startOf(c)))
+    .map((c) => c.id));
+  return (Array.isArray(gapRows) ? gapRows : []).filter((g) => g && ok.has(g.campaign_id));
 }
 
 // D3 -- the gmail_gap response as campaign id -> confirmedOpens result (one campaign each); {} for

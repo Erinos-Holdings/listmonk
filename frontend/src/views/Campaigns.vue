@@ -820,9 +820,11 @@ export default Vue.extend({
     },
 
     // D8 -- Views and Clicks on a group row are counted per campaign; the other rates name Sent.
+    // CONFIRMED-OPENS-SPEC D4 (Stage 4 F3) -- Views ends with the ceiling note (no Confirmed opens).
     groupRateTip(row, f) {
       if (f.field === 'views' || f.field === 'clicks') {
-        return this.$t('analytics.matrix.perCampaign');
+        const tip = this.$t('analytics.matrix.perCampaign');
+        return f.field === 'views' ? `${tip} ${this.$t('analytics.viewsCeiling')}` : tip;
       }
       return this.rateTip(row);
     },

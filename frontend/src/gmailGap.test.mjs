@@ -7,8 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CONFIRMED_FLOOR, REASONS, confirmedOpens, gapClass, gapCounts, gapHint, gapOf, gapReasonTip, gapSummary, gapText,
-  poolCounts, ratePct,
+  CONFIRMED_FLOOR, CONFIRMED_FROM, REASONS, confirmedMeasured, confirmedOpens, gapClass, gapCounts, gapHint, gapOf,
+  gapReasonTip, gapSummary, gapText, poolCounts, ratePct,
 } from './gmailGap.mjs'; // eslint-disable-line import/extensions
 
 const T = { warn: 0.8, red: 0.4, minControl: 150 };
@@ -131,6 +131,34 @@ test('ratePct and gapText', () => {
 
 // --- integrations CONFIRMED-OPENS-SPEC I1, I2, I4 ---
 
+test('I1 confirmedOpens: no pooled openers is a null rate (noOpens), never 0%', () => {
+  const c = confirmedOpens([row(CONFIRMED_FLOOR, 0, 50, 0), row(null, null, null, null)]);
+  assert.equal(c.rate, null);
+  assert.equal(c.reason, REASONS.noOpens);
+  assert.equal(c.openers, 0);
+  assert.equal(c.recipients, CONFIRMED_FLOOR + 50);
+  // Below the floor the floor reason wins; one opener anywhere is a rate.
+  assert.equal(confirmedOpens([row(CONFIRMED_FLOOR - 1, 0, 0, 0)]).reason, REASONS.floor);
+  assert.equal(confirmedOpens([row(CONFIRMED_FLOOR, 0, 0, 0), row(0, 0, 10, 1)]).rate, 1 / (CONFIRMED_FLOOR + 10));
+  // The Gmail gap never returns it.
+  assert.notEqual(gapOf(row(1000, 0, 400, 40), T).reason, REASONS.noOpens);
+});
+
+test('I1 confirmedMeasured: false before CONFIRMED_FROM, missing or unparseable; true on and after it', () => {
+  const day = Date.parse(`${CONFIRMED_FROM}T00:00:00Z`);
+  const iso = (ms) => new Date(ms).toISOString();
+  assert.equal(confirmedMeasured(iso(day - 1)), false, 'the instant before');
+  assert.equal(confirmedMeasured(iso(day - 86400000)), false, 'the day before');
+  assert.equal(confirmedMeasured(iso(day)), true, 'on the day');
+  assert.equal(confirmedMeasured(CONFIRMED_FROM), true, 'the bare date');
+  assert.equal(confirmedMeasured(iso(day + 86400000 * 30)), true, 'after');
+  assert.equal(confirmedMeasured(new Date(day)), true, 'a Date');
+  assert.equal(confirmedMeasured(new Date(day - 1)), false);
+  [null, undefined, '', 'not a date', new Date('x'), 0, {}].forEach((v) => {
+    assert.equal(confirmedMeasured(v), false, String(v));
+  });
+});
+
 test('I1 confirmedOpens: pooled (gmail_proxy + yahoo_proxy) / (gmail + yahoo), journeys skipped', () => {
   const rows = [row(300, 60, 100, 30), row(200, 40, 0, 0), row(null, null, null, null, { campaign_id: 9 })];
   const pooled = poolCounts(rows);
@@ -164,7 +192,10 @@ test('I1 confirmedOpens: the floor -- one below is null (floor), at it a rate', 
 test('I2 the Campaign pane shows Confirmed opens from the Gmail gap rows it holds, with one Gmail gap call', () => {
   const view = readFileSync(new URL('./views/CampaignAnalytics.vue', import.meta.url), 'utf8');
   assert.equal((view.match(/getCampaignGmailGap/g) || []).length, 1, 'exactly one Gmail gap call');
-  assert.match(view, /confirmedOpens\(this\.gmailGap\.rows\)/);
+  // Stage 4b R1: filtered once where the read lands, against the SEARCHED campaigns -- never the live picker.
+  assert.match(view, /this\.gmailGap\.measuredRows = measuredGapRows\(this\.gmailGap\.rows, camps\);/);
+  assert.match(view, /confirmedOpens\(this\.gmailGap\.measuredRows\)/);
+  assert.doesNotMatch(view, /measuredGapRows\([^)]*form\.campaigns/);
   assert.match(view, /if \(this\.gmailGap\.loading \|\| this\.gmailGap\.failed\) \{\s*return null;/);
   assert.match(view, /k === 'views' && confirmedFigure/);
   assert.match(view, /\$t\('analytics\.confirmedOpensHelp'\)/);
@@ -193,7 +224,4 @@ test('I4 analytics.viewsCeiling: one definition, referenced at every D4 surface,
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
     assert.match(src, /\$?t\('analytics\.viewsCeiling'\)/, f);
   });
-  // Surface 1's hover is the Views rate's only: Campaigns.vue routes only the views field through viewsTip.
-  const page = readFileSync(new URL('./views/Campaigns.vue', import.meta.url), 'utf8');
-  assert.match(page, /if \(!f \|\| f\.field !== 'views'\) \{\s*return base;\s*\}\s*return viewsTip\(/);
 });

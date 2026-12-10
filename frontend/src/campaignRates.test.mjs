@@ -2,10 +2,13 @@
 // (node --test src/campaignRates.test.mjs). No dependency: Node's built-in runner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  confirmedByCampaign, confirmedRequestIds, rateCell, rateTipKey, viewsTip,
+  confirmedByCampaign, confirmedRequestIds, measuredGapRows, rateCell, rateTipKey, viewsTip,
 } from './campaignRates.mjs'; // eslint-disable-line import/extensions
-import { confirmedOpens } from './gmailGap.mjs'; // eslint-disable-line import/extensions
+import { CONFIRMED_FROM, confirmedOpens } from './gmailGap.mjs'; // eslint-disable-line import/extensions
+
+const PAGE = readFileSync(new URL('./views/Campaigns.vue', import.meta.url), 'utf8');
 
 test('sent = 0: no rate, the count stands alone', () => {
   assert.deepEqual(rateCell(12, 0, 1), { pct: null, count: '12' });
@@ -47,17 +50,26 @@ test('rateTipKey: mode and sent select the key', () => {
 
 // --- integrations CONFIRMED-OPENS-SPEC I3 ---
 
-test('I3 confirmedRequestIds: only non-automation rows that have been sent to', () => {
+test('I3 confirmedRequestIds: only non-automation rows that have been sent to and started on or after CONFIRMED_FROM', () => {
+  const day = Date.parse(`${CONFIRMED_FROM}T00:00:00Z`);
+  const after = new Date(day + 86400000).toISOString();
+  const r = (id, sent, startedAt, evergreen) => ({
+    id, sent, startedAt, evergreen,
+  });
   const rows = [
-    { id: 1, sent: 500, evergreen: false }, // a sent broadcast
-    { id: 2, sent: 40, evergreen: true }, // an automation
-    { id: 3, sent: 0, evergreen: false }, // a draft or scheduled row
-    { id: 4, sent: undefined }, // nothing recorded
-    { id: 5, sent: 12 }, // sent, evergreen absent
-    { id: '6', sent: 10 }, // not a campaign id
+    r(1, 500, after, false), // a sent broadcast
+    r(2, 40, after, true), // an automation
+    r(3, 0, null, false), // a draft or scheduled row
+    { id: 4, sent: undefined, startedAt: after }, // nothing recorded
+    { id: 5, sent: 12, startedAt: new Date(day).toISOString() }, // sent on the day, evergreen absent
+    { id: '6', sent: 10, startedAt: after }, // not a campaign id
+    { id: 7, sent: 900, startedAt: new Date(day - 1).toISOString() }, // started before the labels
+    { id: 8, sent: 900 }, // no start
+    { id: 9, sent: 900, startedAt: 'garbage' }, // unparseable start
+    { id: 10, sent: 900, started_at: after }, // the raw key
     null,
   ];
-  assert.deepEqual(confirmedRequestIds(rows), [1, 5]);
+  assert.deepEqual(confirmedRequestIds(rows), [1, 5, 10]);
   assert.deepEqual(confirmedRequestIds(null), []);
   assert.deepEqual(confirmedRequestIds([]), []);
 });
@@ -93,6 +105,42 @@ test('I3 viewsTip: base, then Confirmed opens only with a rate, then the ceiling
   });
   // Nothing sent: no rate, no hover.
   assert.equal(viewsTip(null, withRate, t, fmt), null);
-  // The Clicks hover is rateTipKey's sentence alone -- viewsTip is never applied to it.
-  assert.equal(rateTipKey(true, 10), 'campaigns.rateHelpUnique');
+  // Stage 4 F4 -- the Clicks (and bounce) hover is the base alone: Campaigns.vue routes only the
+  // views field through viewsTip.
+  assert.match(PAGE, /if \(!f \|\| f\.field !== 'views'\) \{\s*return base;\s*\}\s*return viewsTip\(/);
+});
+
+test('I3 the group row\'s Views hover ends with the ceiling note; its Clicks hover does not; no Confirmed opens', () => {
+  const m = PAGE.match(/groupRateTip\(row, f\) \{([\s\S]*?)\n {4}\},/);
+  assert.ok(m, 'groupRateTip found');
+  const body = m[1];
+  assert.match(body, /const tip = this\.\$t\('analytics\.matrix\.perCampaign'\);\s*return f\.field === 'views' \? `\$\{tip\} \$\{this\.\$t\('analytics\.viewsCeiling'\)\}` : tip;/);
+  assert.doesNotMatch(body, /viewsTip|confirmed/);
+});
+
+test('I3 measuredGapRows: the pane keeps only rows of selected campaigns started on or after CONFIRMED_FROM', () => {
+  const day = Date.parse(`${CONFIRMED_FROM}T00:00:00Z`);
+  const iso = (ms) => new Date(ms).toISOString();
+  const campaigns = [
+    // after (camelCased, as the picker's http returns it)
+    {
+      id: 1, startedAt: iso(day + 3600000),
+    },
+    {
+      id: 2, startedAt: iso(day - 1),
+    }, // before
+    {
+      id: 3, started_at: iso(day),
+    }, // on the day (raw key)
+    { id: 4, startedAt: null }, // never started
+    { id: 5 }, // no start at all
+  ];
+  const rows = [1, 2, 3, 4, 5, 6].map((id) => ({
+    campaign_id: id, gmail: 100, gmail_proxy: 10, yahoo: 0, yahoo_proxy: 0,
+  }));
+  assert.deepEqual(measuredGapRows(rows, campaigns).map((r) => r.campaign_id), [1, 3], 'row 6 is not selected');
+  assert.deepEqual(measuredGapRows(rows, []), []);
+  assert.deepEqual(measuredGapRows(null, campaigns), []);
+  // An all-before selection leaves no counts: no figure (journey reason, not a 0%).
+  assert.equal(confirmedOpens(measuredGapRows(rows, [campaigns[1]])).rate, null);
 });
