@@ -80,7 +80,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="meta">Robbie Jackson · 2026-12-02 · The two matrices as released Dec 2, 2026.</div>
 </header>
 <p class="lede">The Campaign Matrix (Analytics) has one row per campaign; the Brand Matrix (Brands) has one row per brand. Both cover the same window and read their rates the same way. This page holds the fine print that used to sit under each table.</p>
-<p class="meta">Related: <a href="/admin/analytics" target="_blank" rel="noopener">Analytics</a> · <a href="/admin/brands" target="_blank" rel="noopener">Brands</a> · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> · <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a> (how to read the Views columns).</p>
+<p class="meta">Related: <a href="/admin/analytics" target="_blank" rel="noopener">Analytics</a> · <a href="/admin/brands" target="_blank" rel="noopener">Brands</a> · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> · <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a> (how to read the Views columns) · <a href="/admin/docs/campaign-mode" target="_blank" rel="noopener">Campaign Mode</a> (sends and promo series as one row) · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a>.</p>
 
 <h2 id="summary">Summary</h2>
 <div class="cards">
@@ -95,7 +95,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><th>Item</th><th>How to read it</th></tr>
   <tr><td>Which campaigns</td><td>A broadcast is listed when it started in the window, with everything recorded for it so far. A journey is listed when it sent in the window, with its sends and activity in the window only (each person counted once, on their first view or click)</td></tr>
   <tr><td>GP S%</td><td>Google Postmaster's spam rate on the send day. It trails by a day or more, so today's rows show — until it arrives</td></tr>
-  <tr><td>Tracked / Matched</td><td>Conversions, recomputed hourly. Tracked is as fresh as the latest UTM export</td></tr>
+  <tr><td>Tracked / Matched</td><td>Conversions, recomputed hourly. Tracked is as fresh as the latest UTM export (see <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a>)</td></tr>
+  <tr><td>In Campaign mode</td><td>A promo series is one row that expands to its steps, and a send is one row that expands to its languages. How a group row's numbers are added up is in <a href="/admin/docs/campaign-mode#numbers" target="_blank" rel="noopener">Campaign Mode</a></td></tr>
   <tr><td>Shop Link Attribution</td><td>Shop-link clickers counted by their shop-link kind. — means the campaign has no shop link</td></tr>
   <tr><td>Gmail gap</td><td>The Gmail proxy open rate over the Yahoo proxy open rate among the campaign's recipients (— for a journey). Its rates accrue for about two days</td></tr>
 </table></div>

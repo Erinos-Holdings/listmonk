@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- UTM Tracking: the four tracking tags (utm_source, utm_medium, utm_campaign, utm_content) listmonk adds to a shop link when it is clicked, which links get them, how utm_campaign is built and fixed at the first send, the settings and the save guard, who reads the tags (BI), and the Dec 2026 history with BI before the group Rename. Listed in the library's contents column (docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). The values quoted are the live settings read 2026-12-10; the owning code is cmd/link_fallback.go (applyUTM, freezeUTM), internal/linkresolve (UTMCampaign, ApplyUTM) and cmd/settings_utm_guard.go. Refresh by editing this file and releasing the fork. -->
+<title>UTM Tracking</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+code.url{white-space:normal;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Campaigns · Analytics · Tracking tags</div>
+  <h1>UTM Tracking</h1>
+  <div class="meta">Robbie Jackson · 2026-12-10 · The tags and settings as live on Dec 10, 2026.</div>
+</header>
+<p class="lede">When someone clicks a shop link in one of our emails, listmonk adds four tracking tags (UTM parameters) to the address the shop opens. The shop records them on the order, and BI's reporting uses them to credit the order to the email. This page explains each tag, which links get them, and what you can and cannot change.</p>
+<p class="meta">Related: <a href="/admin/docs/campaign-analytics#conversions" target="_blank" rel="noopener">Reading Campaign Analytics</a> (Tracked and Matched conversions) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> · <a href="/admin/docs/campaign-mode#rename" target="_blank" rel="noopener">Campaign Mode</a> (renaming a set) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> (the name standard) · <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a> (short links have their own tags).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Nothing to do</h3><p>The tags are added automatically at the click. Never type a <code>utm_</code> tag into an email link.</p></div>
+  <div class="card"><h3>The campaign ID is the key</h3><p><code>utm_content</code> carries the campaign's numeric ID. BI's reporting identifies a campaign by it, never by its name.</p></div>
+  <div class="card"><h3>Renaming is safe</h3><p><code>utm_campaign</code> is fixed at a campaign's first send. Renaming the campaign later changes the name only.</p></div>
+  <div class="card"><h3>Three values are locked</h3><p><code>utm_source</code>, <code>utm_medium</code> and <code>utm_content</code> cannot be changed in Settings, and tagging cannot be switched off.</p></div>
+</div>
+
+<h2 id="tags">What are the four tags?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Tag</th><th>Value</th><th>What it means</th><th>Can it change?</th></tr>
+  <tr><td><code>utm_source</code></td><td><code>listmonk</code></td><td>The click came from our email platform</td><td>No. Locked</td></tr>
+  <tr><td><code>utm_medium</code></td><td><code>email</code></td><td>The channel</td><td>No. Locked</td></tr>
+  <tr><td><code>utm_campaign</code></td><td>Brand, campaign name and language, for example <code>ruze_No-Nicotine_en</code></td><td>A readable label for the campaign</td><td>Fixed for each campaign at its first send. See <a href="#utm-campaign">below</a></td></tr>
+  <tr><td><code>utm_content</code></td><td>The campaign's ID, for example <code>519</code></td><td>Exactly which campaign was clicked. The ID never changes, whatever the campaign is called</td><td>No. Locked</td></tr>
+</table></div>
+<p>A click on a shop link in campaign 519, Thirsty Girl's Italian welcome, opens the shop page with this added to its address:</p>
+<p><code class="url">?utm_source=listmonk&amp;utm_medium=email&amp;utm_campaign=thirstygirl_Welcome_it&amp;utm_content=519</code></p>
+<p class="note">The campaign's ID is the number at the end of its address in listmonk (<code>/admin/campaigns/519</code>).</p>
+
+<h2 id="when">When and where are the tags added?</h2>
+<p>The tags are not written into the email. Every link in a campaign is a listmonk tracking link; when it is clicked, listmonk counts the click and then forwards the person to the destination, adding the tags on the way.</p>
+<div class="tablewrap"><table>
+  <tr><th>Link</th><th>Tagged?</th></tr>
+  <tr><td>A page on one of our sending domains (the domain a brand's emails come from)</td><td>Yes</td></tr>
+  <tr><td>A brand's storefront when it is not its sending domain (the site recorded for the brand)</td><td>Yes</td></tr>
+  <tr><td><code>curatedfor.you</code> and <code>curatedby.you</code>, and their subdomains</td><td>Yes. They are also listed under Additional UTM hosts</td></tr>
+  <tr><td>Any other site: Instagram, Facebook, a help page elsewhere</td><td>No</td></tr>
+  <tr><td>A link that already carries any <code>utm_</code> tag</td><td>No. It is left exactly as written, so one hand-typed tag turns ours off for that link</td></tr>
+  <tr><td>A personalized shop link (a creator's own shop link)</td><td>Yes. It is tagged after it is worked out for the person who clicked. See <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a></td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>Old emails follow today's rules.</b> Because the tags are added at the click, a click today on an email sent months ago gets today's tags.</li>
+  <li><b>Test sends count.</b> A click in a test email is a real click with real tags. Archive and preview pages are not.</li>
+  <li><b>Automations are tagged the same way.</b> Each automation is a campaign with its own ID.</li>
+</ul>
+
+<h2 id="utm-campaign">How is utm_campaign built, and what happens when I rename?</h2>
+<p><code>utm_campaign</code> is three parts joined by underscores: the brand, the campaign name with each space turned into a dash, and the language.</p>
+<div class="tablewrap"><table>
+  <tr><th>Campaign</th><th>utm_campaign</th></tr>
+  <tr><td>ruze, "No Nicotine", English</td><td><code>ruze_No-Nicotine_en</code></td></tr>
+  <tr><td>Thirsty Girl, "Welcome", Italian</td><td><code>thirstygirl_Welcome_it</code></td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>It is fixed at the first send.</b> The moment a campaign first starts sending (started by hand, at its scheduled time, or an automation's first run), its <code>utm_campaign</code> is stored. Every later click carries that stored value.</li>
+  <li><b>A rename before the first send is followed.</b> A draft or scheduled campaign has no stored value yet, so it takes whatever name it has when it starts.</li>
+  <li><b>A rename after the first send changes the name only.</b> The campaign page shows a grey line under the Name once the value is stored: "Link tag (utm_campaign) fixed at first send". The group Rename window in <a href="/admin/docs/campaign-mode#rename" target="_blank" rel="noopener">Campaign mode</a> says the same.</li>
+  <li><b>There is no field to edit it.</b> If a stored value is wrong, ask Robbie; an admin can correct it, and the correction reaches clicks within five minutes.</li>
+  <li><b>A clone is a new campaign.</b> It has a new ID and gets its own <code>utm_campaign</code> at its own first send.</li>
+</ul>
+<div class="warn"><b>Do not report on utm_campaign alone.</b><p>Two campaigns can share a name, and names changed before the value was fixed. The campaign ID in <code>utm_content</code> is the reliable key, and it is what listmonk's conversions and BI's dashboard use.</p></div>
+
+<h2 id="settings">Where are the settings, and what is locked?</h2>
+<p>The settings are under <b>Settings → Privacy</b>, visible to accounts that can manage settings.</p>
+<div class="tablewrap"><table>
+  <tr><th>Setting</th><th>Live value</th><th>Rule</th></tr>
+  <tr><td>Append UTM parameters to tracked links</td><td>On</td><td>Locked on</td></tr>
+  <tr><td>UTM parameters: <code>utm_source</code></td><td><code>listmonk</code></td><td>Locked</td></tr>
+  <tr><td>UTM parameters: <code>utm_medium</code></td><td><code>email</code></td><td>Locked</td></tr>
+  <tr><td>UTM parameters: <code>utm_content</code></td><td><code>{{ .Campaign.ID }}</code></td><td>Locked, to the exact text</td></tr>
+  <tr><td>UTM parameters: <code>utm_campaign</code></td><td><code>{{ .Campaign.UTMCampaign }}</code></td><td>Editable, but leave it. It is what produces the brand, name and language value</td></tr>
+  <tr><td>Additional UTM hosts</td><td><code>curatedby.you</code>, <code>curatedfor.you</code></td><td>Editable. Sites to tag beyond the sending domains and brand sites</td></tr>
+  <tr><td>Link fallback URL</td><td><code>https://curatedfor.you</code></td><td>Editable. Not a UTM setting: where a personalized link goes when it cannot be worked out and the campaign has no brand</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>A save that changes a locked value is refused.</b> The page shows: "UTM setting … must stay … — the BI email dashboard and conversion reporting depend on it. Nothing was saved." No other change in that save is kept either; put the value back and save again.</li>
+  <li><b>Why they are locked.</b> BI's email dashboard and the conversion figures in listmonk read exactly these three values. A change would not break any link. It would silently empty the reports.</li>
+  <li><b>Any settings save restarts listmonk.</b> Never save settings while a campaign is sending.</li>
+</ul>
+
+<h2 id="readers">Who reads the tags?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Reader</th><th>What it uses</th></tr>
+  <tr><td>The shops</td><td>Record the tags of the last email click before a purchase on the order</td></tr>
+  <tr><td>BI's email dashboard (David)</td><td><code>utm_source</code> and <code>utm_medium</code> to find email clicks, <code>utm_content</code> to name the campaign</td></tr>
+  <tr><td>Tracked conversions in listmonk</td><td>BI's export of those orders, by campaign ID. See <a href="/admin/docs/campaign-analytics#conversions" target="_blank" rel="noopener">Tracked and Matched</a></td></tr>
+  <tr><td>Matched conversions in listmonk</td><td>No tags. Matched pairs a paid order with a recipient's click by email address</td></tr>
+  <tr><td>Google Analytics on the shops</td><td>Not verified. See History</td></tr>
+</table></div>
+
+<h2 id="sms">Are SMS short links tagged the same way?</h2>
+<p>No. A <code>yq.link</code> short link carries whatever tags you type into its five UTM fields in <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a>. It has no defaults, nothing is locked and nothing is fixed at a first send. The rules on this page are for email only.</p>
+
+<h2 id="history">History</h2>
+<p>How the tags reached their present rules, while we prepared the group Rename.</p>
+<div class="tablewrap"><table>
+  <tr><th>When</th><th>What happened</th></tr>
+  <tr><td>The problem</td><td>Preparing the group Rename, we found that renaming a campaign that had already been sent changed the <code>utm_campaign</code> on its later clicks, so one campaign could appear in reports under two names. We asked David (BI) what his reporting depends on</td></tr>
+  <tr><td>Dec 9 and 10, 2026</td><td>David confirmed that the shops capture <code>utm_content</code>, the campaign ID; that his dashboard and the conversion export identify a campaign by it and filter on <code>utm_source</code> and <code>utm_medium</code>; and that his saved queries do not use <code>utm_campaign</code></td></tr>
+  <tr><td>Dec 10</td><td><code>utm_campaign</code> became fixed at first send, released together with group Rename and group Schedule. The 303 campaigns already sent were given the value from their first send (the earliest known); for 141 of them that differed from what their clicks carried the day before</td></tr>
+  <tr><td>Dec 10</td><td>The three values BI depends on, and the tagging switch, were locked in Settings</td></tr>
+  <tr><td>Still open</td><td>Google Analytics (GA4) reporting on the shops has not been verified (David, Dec 10)</td></tr>
+</table></div>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The click tracking, naming standard, group Rename and UTM settings guard specifications in the integrations repo, and the live settings read on Dec 10, 2026.</li>
+  <li><span class="pill">Internal</span> David (BI), Dec 9 and Dec 10, 2026: what the email dashboard and the conversion export read.</li>
+</ul>
+</div>
+</body>
+</html>

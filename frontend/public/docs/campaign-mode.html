@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Campaign Mode: the navbar's Campaign mode switch for Marketing: what a group (a send's language variants; a promo series) is, where the mode applies (the Campaigns page, the Campaign Matrix, the Analytics campaign picker), how a group row's numbers are added up, and every group action on the Campaigns page (Rename, Start, Pause, Schedule, Cancel, Preview, Analytics, Delete, the inspection row). Listed in the library's contents column (docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). The owning code is internal/core/campaign_groups.go (the grouping rule) and frontend/src/campaignGroups.mjs (the group rows and actions). Refresh by editing this file and releasing the fork. -->
+<title>Campaign Mode</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Campaigns · Analytics · Working with a send as one row</div>
+  <h1>Campaign Mode</h1>
+  <div class="meta">Robbie Jackson · 2026-12-10 · Campaign mode as released Dec 10, 2026.</div>
+</header>
+<p class="lede">One send is usually several campaigns: the same email in each language. Campaign mode shows those campaigns as one row, adds their numbers together, and lets you rename, inspect, schedule, start, pause, cancel, preview or delete them in one step. This page covers everywhere the mode applies and what each group action does.</p>
+<p class="meta">Related: <a href="/admin/campaigns" target="_blank" rel="noopener">Campaigns</a> · <a href="/admin/analytics" target="_blank" rel="noopener">Analytics</a> · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> · <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>One switch</h3><p><b>Campaign mode</b> is a switch at the top of the page. It changes how campaigns are listed, never what you are allowed to see or do.</p></div>
+  <div class="card"><h3>Grouped by name</h3><p>Campaigns of one brand with the same name and the same promo Code are one row. Nothing is stored: rename a campaign and it moves.</p></div>
+  <div class="card"><h3>Three places</h3><p>The Campaigns page, the Campaign Matrix and the campaign picker on Analytics. Everywhere else the switch is grey.</p></div>
+  <div class="card"><h3>All or nothing</h3><p>Group Start, Schedule and Rename run only when every member they would touch is ready. One blocked member blocks the set.</p></div>
+</div>
+
+<h2 id="switch">Where is the switch, and what does it change?</h2>
+<p>The <b>Campaign mode</b> switch sits in the bar at the top of every page, for anyone who can see campaigns or analytics. It stays the way you left it. Switching it re-reads the page you are on; nothing is saved or sent.</p>
+<ul class="plain">
+  <li><b>Hover the switch</b> to see what it is doing on the current page, for example "Each send's language variants are one row".</li>
+  <li><b>It is a view, not a permission.</b> A group holds only the campaigns you can already see, and every group action is checked per campaign exactly as if you had clicked each one.</li>
+  <li><b>On a page it does not apply to</b> the switch is grey and its hover reads "Applies to Campaigns and Analytics only".</li>
+</ul>
+
+<h2 id="groups">What counts as a group?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Group</th><th>What it holds</th><th>Example</th></tr>
+  <tr><td>A send (a set)</td><td>Every campaign of one brand with the same name and the same promo Code. Usually one email in each of its languages</td><td>"12-11-26 Holiday Drop" in EN, ES, FR, DE and IT: one row of 5 campaigns</td></tr>
+  <tr><td>A promo series</td><td>Every send of one brand sharing a promo Code. Its sends are the series' steps</td><td>Code "BFCM": Step 1, Step 2 and Step 3, each in five languages</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>Names match when they read the same.</b> Capitals and extra spaces are ignored; everything else must be identical. "Holiday Drop" and "Holiday  drop" are one set; "Holiday Drop 2" is another.</li>
+  <li><b>Same name means same set, whatever the age.</b> A campaign from last month with the same name, brand and Code joins the row. Dated names (<b>12-11-26 …</b>) keep each send apart; see <a href="/admin/docs/sending-a-campaign#naming" target="_blank" rel="noopener">the name rules</a>.</li>
+  <li><b>A set can hold two campaigns of one language.</b> Start and Schedule point it out before they run.</li>
+  <li><b>A campaign with no brand is never grouped.</b> Neither is one whose lists belong to more than one brand.</li>
+  <li><b>An automation's Code never forms a series.</b> Automations group by name only.</li>
+  <li><b>A campaign that matches nothing</b> stays an ordinary row.</li>
+</ul>
+
+<h2 id="where">Where does Campaign mode apply?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Place</th><th>What one row is</th><th>What you can do with it</th></tr>
+  <tr><td>Campaigns page</td><td>A send: a name's language variants. Promo series are not grouped here, because one step goes out at a time; the row shows its Code and Step</td><td>Expand it to see the campaigns, each with its usual icons. Use the <a href="#actions">group actions</a></td></tr>
+  <tr><td>Analytics → Matrix (Campaign Matrix)</td><td>A promo series, which expands to its steps, each expanding to its languages. A send outside a series is one row expanding to its languages</td><td>Read the group's totals; sort and filter as usual. No actions</td></tr>
+  <tr><td>Analytics → Campaign (the campaign picker)</td><td>The search lists series and sends, labelled with the brand and "N steps" or "N campaigns"</td><td>Choosing one adds every member to the selection, so the charts cover the whole send or series</td></tr>
+  <tr><td>Everywhere else</td><td>Not applicable</td><td>The Brand Matrix, Dashboard, Lists and Subscribers are unchanged</td></tr>
+</table></div>
+<h3>With the language selector</h3>
+<p>The language selector at the top of the page narrows campaigns to one language, which leaves most sends with a single member.</p>
+<ul class="plain">
+  <li><b>Campaigns page, one language selected:</b> nothing groups. Each campaign is its own row. Select All languages to work with sets.</li>
+  <li><b>Campaign Matrix, one language selected:</b> only promo series group.</li>
+  <li><b>The campaign picker</b> ignores the language selector, so its groups always hold every language.</li>
+</ul>
+<h3>With search and filters</h3>
+<ul class="plain">
+  <li><b>Search returns whole groups.</b> When any member matches, the row is listed with all its members.</li>
+  <li><b>Every other filter narrows the members.</b> Under a status, list or tag filter a group row shows only the members that pass, and a group action reaches only those. The confirm window says so: "A filter is on — members outside it are not listed or changed".</li>
+  <li><b>A group never splits across pages.</b> The page size counts rows, not campaigns.</li>
+  <li><b>There are no checkboxes in Campaign mode.</b> The bulk bar is replaced by the group actions.</li>
+</ul>
+
+<h2 id="numbers">How are a group row's numbers added up?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Figure</th><th>On a group row</th></tr>
+  <tr><td>Sent, bounces, complaints, skipped, shop-link kinds</td><td>The members' counts added together</td></tr>
+  <tr><td>Rates</td><td>Recomputed from the added counts over the added Sent. Never an average of the members' rates</td></tr>
+  <tr><td>Views and Clicks</td><td>Counted per campaign. A person who opened two of the campaigns counts twice; the hover on the cell says so. The rate is still right, because Sent counts that person twice too</td></tr>
+  <tr><td>Tracked and Matched conversions</td><td>Added together. An order is credited to one campaign only, so a sum never counts an order twice</td></tr>
+  <tr><td>Gmail gap</td><td>Worked out again from the members' pooled counts</td></tr>
+  <tr><td>GP S%</td><td>Shown only when every member was sent on the same day; otherwise —</td></tr>
+  <tr><td>Status</td><td>A summary, for example "4 finished, 1 draft"</td></tr>
+  <tr><td>Started</td><td>The earliest member's start</td></tr>
+  <tr><td>Lang, Lists</td><td>Every member's, each listed once</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>The Total row is unchanged.</b> It adds every campaign that passed the filters, whether its group is open or closed.</li>
+  <li><b>The Matrix covers its 60-day window.</b> A series row adds only the steps with activity in the window. See <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a>.</li>
+  <li><b>On the Campaigns page</b> a group row's numbers are as of the last time the list loaded. A member that is sending shows its live count on its own row.</li>
+</ul>
+
+<h2 id="actions">What can I do to a whole group on the Campaigns page?</h2>
+<p>A group row has its own row of icons. Each one acts on the members the row shows. An icon that cannot act is greyed with a hover saying why, for example "No member is running".</p>
+<div class="tablewrap"><table>
+  <tr><th>Action</th><th>Acts on</th><th>What happens</th></tr>
+  <tr><td>Rename</td><td>Every member</td><td>Gives the whole set one new name. All or nothing. See <a href="#rename">Rename</a></td></tr>
+  <tr><td>Start</td><td>Drafts with no send time, and paused members</td><td>Starts the drafts and resumes the paused ones. All or nothing: every one must have a passing inspection</td></tr>
+  <tr><td>Pause</td><td>Running members</td><td>Pauses them</td></tr>
+  <tr><td>Schedule</td><td>Drafts with a send time</td><td>Schedules each at its own send time. All or nothing. See <a href="#schedule">Schedule</a></td></tr>
+  <tr><td>Cancel</td><td>Running and paused members</td><td>Cancels them for good. A scheduled member is not cancelled and will still send at its time: unschedule it first</td></tr>
+  <tr><td>Preview</td><td>Every member</td><td>Opens one page with every member's email side by side, each with its language, status, subject, preheader and ID</td></tr>
+  <tr><td>Clone</td><td>—</td><td>Not available for a group. Clone each campaign from its own row</td></tr>
+  <tr><td>Analytics</td><td>Every member</td><td>Opens Campaign Analytics with every member selected</td></tr>
+  <tr><td>Delete</td><td>Every member except running and scheduled ones</td><td>Deletes them permanently, with their send history, views, clicks, conversions and inspection records. Members that have sent are marked "Sent N" in the confirm window</td></tr>
+</table></div>
+<h3>How every group action runs</h3>
+<ol class="flow">
+  <li><b>The list is re-read first.</b><span>The confirm window is built from the campaigns as they are now, not as the page last showed them.</span></li>
+  <li><b>The window lists every member.</b><span>Under "Will …" the members the action will change; under <b>Skipped</b> the ones it does not apply to, with the reason; under <b>Blocked</b> the ones that stop it.</span></li>
+  <li><b>Blocked means nothing runs.</b><span>For Start, Schedule and Rename the confirm button stays disabled until nothing is blocked. Pause, Cancel and Delete have no Blocked list.</span></li>
+  <li><b>The members are changed one at a time.</b><span>Each is checked by the server just as a single campaign is: your permissions, the language rule, the inspection gate and the footer check all apply.</span></li>
+  <li><b>A result list shows each member's outcome.</b><span>If the server refuses one member, the others are still changed and the refused one shows the reason. Nothing is rolled back.</span></li>
+</ol>
+<div class="warn"><b>Resuming a paused automation sends to everyone who joined while it was paused.</b><p>Group Start says so in its confirm window when a member is a paused automation. See <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</p></div>
+
+<h2 id="rename">How does group Rename work?</h2>
+<p>Rename opens a window with one Name field, filled with the newest member's name and checked by the same <a href="/admin/docs/sending-a-campaign#naming" target="_blank" rel="noopener">name rules</a> as the campaign form. Confirming gives every member that name, so the set stays one row.</p>
+<div class="tablewrap"><table>
+  <tr><th>Situation</th><th>What happens</th></tr>
+  <tr><td>Every member is a draft, paused or scheduled</td><td>Anyone who can edit the campaigns can rename the set</td></tr>
+  <tr><td>A member has started (running, finished or cancelled)</td><td>Only an admin can rename the set. For anyone else that member is Blocked: "Started — an admin renames it"</td></tr>
+  <tr><td>A list, status, language or tag filter is on</td><td>Rename is disabled: "Clear the list, status, language and tag filters first". A rename must cover every member, or the set would split</td></tr>
+  <tr><td>A member has a code name (CATALOG)</td><td>Blocked. Code-named campaigns are never renamed</td></tr>
+  <tr><td>Another campaign of the brand already has the new name</td><td>An amber note: the two sets would merge into one row. It does not block</td></tr>
+  <tr><td>One member is refused during the run</td><td>The set is split into two rows. Rename the remaining members to rejoin it</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>A rename does not need a new inspection.</b></li>
+  <li><b>A rename does not change the link tag of a campaign that has been sent.</b> Its <code>utm_campaign</code> was fixed at its first send, and the window says so. Reporting follows the campaign's ID in any case. See <a href="/admin/docs/utm-tracking#utm-campaign" target="_blank" rel="noopener">UTM Tracking</a>.</li>
+</ul>
+
+<h2 id="schedule">How does group Schedule work?</h2>
+<p>Schedule does for the set what <b>Schedule campaign</b> does for one campaign. It does not pick a time: each member is scheduled at the send time already saved on it.</p>
+<ol class="flow">
+  <li><b>Set Send later and the date on each campaign.</b><span>Members may have different times; the window shows each one and notes "The members have different send times".</span></li>
+  <li><b>Inspect every member until it passes.</b><span>Use the <a href="#inspect">inspection row</a>.</span></li>
+  <li><b>Click Schedule on the group row and confirm.</b><span>Every draft in the set is scheduled, or none is.</span></li>
+</ol>
+<div class="tablewrap"><table>
+  <tr><th>Blocked reason</th><th>What to do</th></tr>
+  <tr><td>No send time — set it on the campaign</td><td>Open the campaign, switch on Send later and pick the time</td></tr>
+  <tr><td>Its send time has passed</td><td>Pick a later time on the campaign</td></tr>
+  <tr><td>Not accepted — open the checklist</td><td>Finish the member's inspection</td></tr>
+  <tr><td>Inspecting</td><td>Wait for the inspection to finish</td></tr>
+</table></div>
+<p class="note">If the server refuses a member after the confirm, the others stay scheduled and will send at their time. The result list says which one was refused.</p>
+
+<h2 id="inspect">How do I inspect a whole group?</h2>
+<p>When campaign inspection is on, a group row carries an <b>inspection row</b> under its icons: the AI icon first, then one button per member, labelled with its language (EN, ES, FR, DE, IT) and coloured by its inspection state.</p>
+<ul class="plain">
+  <li><b>The AI icon opens every member's checklist, each in its own tab,</b> and starts an inspection for any member never inspected. Your browser must allow pop-ups for the site; a blocked tab is counted in a warning.</li>
+  <li><b>A language button opens that member's checklist,</b> or starts its first inspection.</li>
+  <li><b>The AI icon's colour is the group's state:</b> it reads as passed only when every member has passed.</li>
+  <li><b>Alt text is generated only from the campaign page.</b> An inspection started from the Campaigns page reports missing alt text but does not write it.</li>
+</ul>
+<p>What the inspection checks is covered in <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a>.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The four Campaign mode specifications in the integrations repo: the grouping and reporting rules, group Inspect, Start and Pause, group Cancel, Preview and Delete, and group Rename and Schedule (Dec 10, 2026).</li>
+  <li><span class="pill">Internal</span> The inspection row on the Campaigns page as amended Dec 9, 2026.</li>
+</ul>
+</div>
+</body>
+</html>

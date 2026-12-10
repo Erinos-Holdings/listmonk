@@ -22,10 +22,10 @@ test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the
   const labels = guidePages().map((d) => en[d.label]);
   assert.deepEqual(labels, [
     'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
-    'Building an Email', 'Deliverability and Brand Health', 'How Automations Run', 'Journey Evidence Brief',
+    'Building an Email', 'Campaign Mode', 'Deliverability and Brand Health', 'How Automations Run', 'Journey Evidence Brief',
     'Matrices', 'Moving to the Company Claude Account', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
     'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
-    'Views, Opens and Engagement',
+    'UTM Tracking', 'Views, Opens and Engagement',
     "Why Didn't They Get It?",
   ]);
   assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));

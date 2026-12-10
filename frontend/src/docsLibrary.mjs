@@ -21,6 +21,7 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'brand-access', label: 'docs.brandAccess' }),
   Object.freeze({ slug: 'brand-affiliates', label: 'docs.brandAffiliates' }),
   Object.freeze({ slug: 'building-an-email', label: 'docs.buildingAnEmail' }),
+  Object.freeze({ slug: 'campaign-mode', label: 'docs.campaignMode' }),
   Object.freeze({ slug: 'deliverability', label: 'docs.deliverability' }),
   Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'lifecycle-sources', label: 'docs.journeyEvidence' }),
@@ -33,6 +34,7 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'sms-admin', label: 'docs.smsAdmin' }),
   Object.freeze({ slug: 'sunset-policy', label: 'docs.sunsetPolicy' }),
   Object.freeze({ slug: 'unsubscribes', label: 'docs.unsubscribes' }),
+  Object.freeze({ slug: 'utm-tracking', label: 'docs.utmTracking' }),
   Object.freeze({ slug: 'views-and-opens', label: 'docs.viewsAndOpens' }),
   Object.freeze({ slug: 'not-receiving', label: 'docs.notReceiving' }),
 ]);

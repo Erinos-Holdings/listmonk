@@ -80,7 +80,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="meta">Robbie Jackson · 2026-12-09 · Rules as built Dec 9, 2026.</div>
 </header>
 <p class="lede">The Campaign pane of the Analytics page (called "the Analytics page" below) and the Stats column on the Campaigns page show views, clicks, email clients, countries and sales for a campaign. Each number has a rule for what it counts and a limit on what it can tell you. This page says how to read each one, and which ones not to lean on.</p>
-<p class="meta">Related: <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (bounces, complaints and the Gmail gap) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> (the Brand and Campaign matrices and their columns) · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (how a creator gets credit for a sale) · <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a> (why opens cannot be counted exactly, and which rules rely on them).</p>
+<p class="meta">Related: <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (bounces, complaints and the Gmail gap) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> (the Brand and Campaign matrices and their columns) · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (how a creator gets credit for a sale) · <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a> (why opens cannot be counted exactly, and which rules rely on them) · <a href="/admin/docs/campaign-mode#where" target="_blank" rel="noopener">Campaign Mode</a> (choosing a whole send or promo series in the campaign picker) · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a> (the tags behind Tracked conversions).</p>
 
 <h2 id="summary">Summary</h2>
 <div class="cards">
@@ -139,7 +139,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p>The <b>Conversions</b> block on the Campaign pane of the Analytics page shows sales with the order count underneath, for the selected campaigns and date range. Orders are counted by purchase time. There are two measures, read side by side:</p>
 <div class="tablewrap"><table>
   <tr><th>Measure</th><th>An order is credited when</th><th>Time limit</th></tr>
-  <tr><td>Tracked</td><td>The shop's own tracking tags tie the order to this campaign: the last email click captured before the purchase</td><td>None</td></tr>
+  <tr><td>Tracked</td><td>The shop's own tracking tags tie the order to this campaign: the last email click captured before the purchase. The tags are explained in <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a></td><td>None</td></tr>
   <tr><td>Matched</td><td>It is a Tracked order, or it is a paid order placed by a recipient, matched by email address, after they clicked this campaign</td><td>5 days (120 hours) after the click</td></tr>
 </table></div>
 <p>Matched always includes the campaign's Tracked orders, so Matched is the same or higher. A Tracked order stays with its Tracked campaign. Any other order goes to the most recent click that qualifies. Both measures count sales for the campaign's own brand only.</p>

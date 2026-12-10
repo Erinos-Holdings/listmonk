@@ -80,7 +80,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
 </header>
 <p class="lede">A campaign goes out for one brand, to one list, in one language, from that brand's address. This page walks through what the campaign form asks for and why, what the name must look like, and what Pause, Cancel and the Archive tab do.</p>
-<p class="meta">Related: <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> (the checks a campaign must pass) · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> (the content) · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a> · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a></p>
+<p class="meta">Related: <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> (the checks a campaign must pass) · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> (the content) · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a> · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a> · <a href="/admin/docs/campaign-mode" target="_blank" rel="noopener">Campaign Mode</a> (a send's language campaigns as one row) · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a> (the tags added to shop links)</p>
 
 <h2 id="summary">Summary</h2>
 <div class="cards">
@@ -155,6 +155,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>A new campaign starts with today's date</b> already in the Name. Type the short name after it, or press Backspace once to clear the date.</li>
   <li><b>A capitalised word that is also a language code is blocked.</b> "Make IT Pop" trips the language rule because of IT. Write it in another case.</li>
   <li><b>Two amber notes do not block saving.</b> One says another open campaign for the same brand and language already has this name. The other says the date in the name is not the send date, counted in Mountain time.</li>
+  <li><b>Renaming a campaign that has been sent does not change its link tag.</b> The <code>utm_campaign</code> on its shop links is fixed at the first send; see <a href="/admin/docs/utm-tracking#utm-campaign" target="_blank" rel="noopener">UTM Tracking</a>. To rename every language of a send at once, use <a href="/admin/docs/campaign-mode#rename" target="_blank" rel="noopener">group Rename</a>.</li>
 </ul>
 
 <h2 id="inspect">Why is Start campaign disabled?</h2>
@@ -176,6 +177,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <ul class="plain">
   <li><b>Emails already sent stay sent.</b> Pause and Cancel only stop what has not gone out yet.</li>
   <li><b>A running or finished campaign cannot be edited.</b> Pause a running campaign first. If you change a paused campaign, it needs a passing inspection again before it can be resumed.</li>
+  <li><b>To schedule, start, pause or cancel every language of a send at once,</b> switch on Campaign mode and use the group row's icons; see <a href="/admin/docs/campaign-mode#actions" target="_blank" rel="noopener">Campaign Mode</a>.</li>
   <li><b>A running automation</b> is paused with the <b>Pause campaign</b> button on its own page; what happens to people who join while it is paused is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</li>
 </ul>
 
