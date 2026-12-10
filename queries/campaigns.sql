@@ -755,98 +755,145 @@ SELECT COALESCE(clicks.n, 0) AS "count", COALESCE(clicks.kind, aud.kind) AS kind
 -- recipients with a view of client gmail-proxy (resp. yahoo) created in [$2, $3], whatever the
 -- tracking mode. The recipients are NOT date-bounded. Two callers -- the Campaign pane, with its
 -- date range, and the Campaign Matrix's second request over its broadcast ids, with an open-ended
--- range (a broadcast's matrix numbers are everything recorded for it). The recipient CTEs glists,
--- lmem and grecip are the send predicate of next-campaign-subscribers bounded by
--- last_subscriber_id (queries_parse_test pins them). lmem computes each list's Gmail and
--- Yahoo/AOL membership ONCE (provider flags, list status, opt-in, the send language), and grecip
--- reuses it for every campaign on that list. A journey's four counts are NULL. gap_thresholds =
+-- range (a broadcast's matrix numbers are everything recorded for it). The recipients are the send
+-- predicate of next-campaign-subscribers bounded by last_subscriber_id (lmem, gaud and the
+-- checkpoint bound; queries_parse_test pins them). A journey's four counts are NULL. gap_thresholds =
 -- campaignThresholds.gmailGap verbatim from the newest ses system_health document THAT CARRIES it
 -- (a newer document without the key never nulls it), NULL when no document does. The UI pools
 -- the rows and computes the rates and the gap. The openers come from ONE pre-aggregated pass over
--- campaign_views (gviews, one row per campaign and subscriber with a proxy view in the range),
--- joined once to the recipients -- a person counts once whatever the tracking mode.
+-- campaign_views (gviews, one row per campaign and subscriber with a proxy view in the range) --
+-- a person counts once whatever the tracking mode.
 -- Fork (integrations GMAIL-GAP-BASE-SPEC D1) -- the base is the members the send was addressed to,
 -- the send predicate INCLUDING both of the sender's exclusions -- every campaign_smart_skips row of
 -- the campaign, whatever its reason, and every brand_hold_rows pair, read per list row exactly as
 -- next-campaign-subscribers reads it (a member still qualifying through another list stays in),
--- for a regular campaign only, the function called once per distinct list (ghrep, gheld).
+-- for a regular campaign only, the function called once per distinct list (gheld).
 -- Holds are read as they stand now, not at the send (D2).
-WITH camps AS (
-    SELECT id, evergreen, type FROM campaigns WHERE id = ANY($1::INT[])
+-- Fork (integrations GMAIL-GAP-SPEED-SPEC D1) -- the same four counts without the campaigns x members
+-- work. Broadcasts sharing their sorted campaign lists, type and language share ONE audience, keyed
+-- by the lowest selected id among them (gcamp.key_id, gkl its lists); they differ only by checkpoint,
+-- skips and views. gheld calls brand_hold_rows for ONE regular key per distinct list; lmem is the
+-- lists' member rows less unsubscribed ones (no opt-in branch accepts one); lmemh folds the holds in
+-- by ONE GROUP BY over lmem UNION ALL gheld; gaud is each key's qualifying members. gev is one
+-- stream per key ordered by subscriber id (members, one marker per campaign at its checkpoint, its
+-- skip rows and its gviews rows) and gwin's two window passes give each row the member's provider
+-- flags and the audience count at or under its id; gcnt = marker count less skipped members, plus
+-- the proxy viewers who are members. dev/get-campaign-gmail-gap.reference.sql is the previous
+-- statement, held equal by TestCampaignGmailGapMatchesReference; dev/gapbench times both.
+-- THE SHAPE RULE -- no two large sets (lmem/lmemh, gheld, gaud, gviews, the stream) are ever joined
+-- to each other. They meet only through UNION ALL + GROUP BY or a window. A join pairs a large set
+-- with a set bounded by the selected campaigns (gcamp, gkl), or a base table by its key
+-- (campaign_smart_skips, campaign_views, subscribers). Every large CTE is MATERIALIZED, so the plan
+-- does not hang on a row estimate (the live database cannot be EXPLAINed).
+WITH gcamp AS MATERIALIZED (
+    SELECT x.id, x.type, x.lang, x.last_subscriber_id,
+        MIN(x.id) OVER (PARTITION BY x.lists, x.type, x.lang) AS key_id
+    FROM (
+        SELECT c.id, c.type, c.attribs->>'lang' AS lang, c.last_subscriber_id,
+            (SELECT ARRAY_AGG(cl.list_id ORDER BY cl.list_id) FROM campaign_lists cl
+                WHERE cl.campaign_id = c.id AND cl.list_id IS NOT NULL) AS lists
+        FROM campaigns c WHERE c.id = ANY($1::INT[]) AND NOT c.evergreen
+    ) x
 ),
-gviews AS (
-    SELECT cv.campaign_id, cv.subscriber_id,
-        BOOL_OR(cv.client = 'gmail-proxy') AS g, BOOL_OR(cv.client = 'yahoo') AS y
-    FROM campaign_views cv
-    JOIN camps k ON (k.id = cv.campaign_id)
-    WHERE NOT k.evergreen AND cv.subscriber_id IS NOT NULL AND cv.client IN ('gmail-proxy', 'yahoo')
-        AND cv.created_at >= $2 AND cv.created_at <= $3
-    GROUP BY 1, 2
+gkl AS MATERIALIZED (
+    SELECT k.id AS key_id, k.type, k.lang, cl.list_id
+    FROM gcamp k
+    JOIN campaign_lists cl ON (cl.campaign_id = k.id AND cl.list_id IS NOT NULL)
+    WHERE k.id = k.key_id
 ),
--- The brand-hold pairs, read ONCE PER LIST, not once per selected broadcast (GMAIL-GAP-BASE-SPEC D1,
--- second attempt -- once per broadcast timed out over the Matrix's window). For a regular,
+-- The brand-hold pairs, read ONCE PER LIST (GMAIL-GAP-BASE-SPEC D1, second attempt). For a regular,
 -- non-evergreen campaign the function's rows for a campaign list do not depend on which such
--- campaign asked, so ghrep picks ONE representative per distinct list of the selection (the
--- lowest-id selected regular non-evergreen campaign on it), and gheld calls brand_hold_rows for the
--- distinct representatives only, keeping DISTINCT (list, member) pairs. MATERIALIZED so it is not
--- inlined into a per-row SubPlan. The function is dark unless app.brand_hold_scope is the JSONB true.
-ghrep AS (
-    SELECT cl.list_id, MIN(k.id) AS campaign_id
-    FROM camps k
-    JOIN campaign_lists cl ON (cl.campaign_id = k.id)
-    WHERE NOT k.evergreen AND k.type = 'regular'
-    GROUP BY cl.list_id
-),
+-- campaign asked, so ONE representative regular key per distinct list is enough. The function is
+-- dark unless app.brand_hold_scope is the JSONB true.
 gheld AS MATERIALIZED (
     SELECT DISTINCT bh.list_id, bh.subscriber_id
-    FROM (SELECT DISTINCT campaign_id FROM ghrep) r
+    FROM (SELECT MIN(key_id) AS campaign_id FROM gkl WHERE type = 'regular' GROUP BY list_id) r
     CROSS JOIN LATERAL brand_hold_rows(r.campaign_id) bh
 ),
-glists AS (
-    SELECT DISTINCT cl.list_id FROM campaign_lists cl JOIN camps k ON (k.id = cl.campaign_id) WHERE NOT k.evergreen
-),
-lmem AS (
+lmem AS MATERIALIZED (
     SELECT sl.list_id, sl.subscriber_id, sl.status AS sl_status, l.optin,
         s.email ~* '@(gmail|googlemail)\.com$' AS is_gmail,
         s.email ~* '@(yahoo|aol|ymail|rocketmail)\.' AS is_yahoo,
         COALESCE(NULLIF(LOWER(LEFT(s.attribs->>'lang', 2)), ''), 'en') AS lang2
-    FROM glists g
+    FROM (SELECT DISTINCT list_id FROM gkl) g
     JOIN lists l ON (l.id = g.list_id)
-    JOIN subscriber_lists sl ON (sl.list_id = g.list_id)
+    JOIN subscriber_lists sl ON (sl.list_id = g.list_id AND sl.status != 'unsubscribed')
     JOIN subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
-    WHERE s.email ~* '@(gmail|googlemail)\.com$' OR s.email ~* '@(yahoo|aol|ymail|rocketmail)\.'
 ),
-grecip AS (
-    SELECT DISTINCT k.id AS campaign_id, m.subscriber_id, m.is_gmail, m.is_yahoo
-    FROM camps k
-    JOIN campaigns c ON (c.id = k.id)
-    JOIN campaign_lists cl ON (cl.campaign_id = k.id)
-    JOIN lmem m ON (m.list_id = cl.list_id)
-    WHERE NOT k.evergreen AND m.subscriber_id <= c.last_subscriber_id
-        AND (CASE WHEN c.type = 'optin' THEN m.sl_status = 'unconfirmed' AND m.optin = 'double'
-                  WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'
-                  ELSE m.sl_status != 'unsubscribed' END)
-        AND (c.attribs->>'lang' IS NULL OR m.lang2 = c.attribs->>'lang')
-        -- Fork (integrations GMAIL-GAP-BASE-SPEC D1) -- a DELIVERY reader, so a member the claim recorded
-        -- as skipped (any reason, NULL included -- never sent) is no recipient.
+-- gheld is read here only, as one arm of the UNION ALL -- never the inner side of a join or EXISTS.
+-- A held pair with no member row is dropped (HAVING).
+lmemh AS MATERIALIZED (
+    SELECT u.list_id, u.subscriber_id, BOOL_OR(u.held) AS held,
+        MAX(u.sl_status::TEXT) AS sl_status, MAX(u.optin::TEXT) AS optin,
+        BOOL_OR(u.is_gmail) AS is_gmail, BOOL_OR(u.is_yahoo) AS is_yahoo, MAX(u.lang2) AS lang2
+    FROM (
+        SELECT list_id, subscriber_id, FALSE AS held, sl_status, optin, is_gmail, is_yahoo, lang2
+            FROM lmem WHERE is_gmail OR is_yahoo
+        UNION ALL
+        SELECT list_id, subscriber_id, TRUE, NULL, NULL, NULL, NULL, NULL FROM gheld
+    ) u
+    GROUP BY u.list_id, u.subscriber_id
+    HAVING MAX(u.lang2) IS NOT NULL
+),
+-- The send predicate per key. A held list row does not qualify the member ONLY for a regular key
+-- (brand_hold_rows returns nothing for any other type); a NULL type keeps the member.
+gaud AS MATERIALIZED (
+    SELECT DISTINCT k.key_id, m.subscriber_id, m.is_gmail, m.is_yahoo
+    FROM gkl k
+    JOIN lmemh m ON (m.list_id = k.list_id)
+    WHERE (CASE WHEN k.type = 'optin' THEN m.sl_status = 'unconfirmed' AND m.optin = 'double'
+                WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'
+                ELSE m.sl_status != 'unsubscribed' END)
+        AND (k.lang IS NULL OR m.lang2 = k.lang)
+        AND (k.type = 'regular' AND m.held) IS NOT TRUE
+),
+-- The openers' side, one row per campaign and subscriber with a proxy view in [$2, $3] at or under
+-- the checkpoint. A DELIVERY reader -- a member the claim recorded as skipped (any reason, NULL
+-- included -- never sent) is no recipient, so the skip test carries no reason filter.
+gviews AS MATERIALIZED (
+    SELECT cv.campaign_id, cv.subscriber_id,
+        BOOL_OR(cv.client = 'gmail-proxy') AS g, BOOL_OR(cv.client = 'yahoo') AS y
+    FROM gcamp c
+    JOIN campaign_views cv ON (cv.campaign_id = c.id)
+    WHERE cv.subscriber_id IS NOT NULL AND cv.subscriber_id <= c.last_subscriber_id
+        AND cv.client IN ('gmail-proxy', 'yahoo')
+        AND cv.created_at >= $2 AND cv.created_at <= $3
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
-            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)
-        -- A list row brand_hold_rows returns does not qualify the member (the send path's own rule),
-        -- ONLY for a regular campaign -- the function returns nothing for any other type, so an
-        -- opt-in campaign on the same list keeps its members. The type test sits inside the NOT
-        -- EXISTS so the planner keeps an anti-join.
-        AND NOT EXISTS (SELECT 1 FROM gheld bh
-            WHERE c.type = 'regular' AND bh.list_id = m.list_id AND bh.subscriber_id = m.subscriber_id)
+            WHERE sk.campaign_id = cv.campaign_id AND sk.subscriber_id = cv.subscriber_id)
+    GROUP BY 1, 2
 ),
-gcnt AS (
-    SELECT r.campaign_id,
-        COUNT(*) FILTER (WHERE r.is_gmail) AS gmail,
-        COUNT(*) FILTER (WHERE r.is_gmail AND v.g) AS gmail_proxy,
-        COUNT(*) FILTER (WHERE r.is_yahoo) AS yahoo,
-        COUNT(*) FILTER (WHERE r.is_yahoo AND v.y) AS yahoo_proxy
-    FROM grecip r
-    LEFT JOIN gviews v ON (v.campaign_id = r.campaign_id AND v.subscriber_id = r.subscriber_id)
-    GROUP BY r.campaign_id
+-- src 0 an audience member, 1 a campaign's marker at its checkpoint, 2 a skip row at or under the
+-- checkpoint, 3 a gviews row.
+gev AS (
+    SELECT key_id, subscriber_id AS sid, 0 AS src, NULL::INT AS campaign_id, is_gmail AS g, is_yahoo AS y FROM gaud
+    UNION ALL
+    SELECT key_id, last_subscriber_id, 1, id, FALSE, FALSE FROM gcamp
+    UNION ALL
+    SELECT c.key_id, sk.subscriber_id, 2, c.id, FALSE, FALSE
+        FROM gcamp c JOIN campaign_smart_skips sk ON (sk.campaign_id = c.id AND sk.subscriber_id <= c.last_subscriber_id)
+    UNION ALL
+    SELECT c.key_id, v.subscriber_id, 3, c.id, v.g, v.y
+        FROM gcamp c JOIN gviews v ON (v.campaign_id = c.id)
+),
+gwin AS (
+    SELECT e.src, e.campaign_id, e.g, e.y,
+        COALESCE(BOOL_OR(e.src = 0 AND e.g) OVER m, FALSE) AS mg,
+        COALESCE(BOOL_OR(e.src = 0 AND e.y) OVER m, FALSE) AS my,
+        SUM((e.src = 0 AND e.g)::INT) OVER p AS pg,
+        SUM((e.src = 0 AND e.y)::INT) OVER p AS py
+    FROM gev e
+    WINDOW m AS (PARTITION BY e.key_id, e.sid),
+        p AS (PARTITION BY e.key_id ORDER BY e.sid RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+),
+gcnt AS MATERIALIZED (
+    SELECT w.campaign_id,
+        SUM(CASE WHEN w.src = 1 THEN w.pg WHEN w.src = 2 AND w.mg THEN -1 ELSE 0 END) AS gmail,
+        COUNT(*) FILTER (WHERE w.src = 3 AND w.mg AND w.g) AS gmail_proxy,
+        SUM(CASE WHEN w.src = 1 THEN w.py WHEN w.src = 2 AND w.my THEN -1 ELSE 0 END) AS yahoo,
+        COUNT(*) FILTER (WHERE w.src = 3 AND w.my AND w.y) AS yahoo_proxy
+    FROM gwin w
+    WHERE w.src > 0
+    GROUP BY w.campaign_id
 )
 SELECT JSON_BUILD_OBJECT(
     'rows', COALESCE((
@@ -857,8 +904,9 @@ SELECT JSON_BUILD_OBJECT(
             'yahoo', CASE WHEN NOT k.evergreen THEN COALESCE(gc.yahoo, 0) END,
             'yahoo_proxy', CASE WHEN NOT k.evergreen THEN COALESCE(gc.yahoo_proxy, 0) END
         ) ORDER BY k.id)
-        FROM camps k
+        FROM campaigns k
         LEFT JOIN gcnt gc ON (gc.campaign_id = k.id)
+        WHERE k.id = ANY($1::INT[])
     ), '[]'::JSON),
     'gap_thresholds', (SELECT doc->'campaignThresholds'->'gmailGap' FROM system_health
         WHERE kind = 'ses' AND doc->'campaignThresholds' ? 'gmailGap' ORDER BY day DESC LIMIT 1)

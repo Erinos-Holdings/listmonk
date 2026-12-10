@@ -27,12 +27,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
 	"testing"
 	"time"
 
+	"github.com/knadh/goyesql/v2"
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/core"
 	"github.com/knadh/paginator"
@@ -774,6 +776,266 @@ func TestCampaignGmailGapHoldPerList(t *testing.T) {
 	}
 	if on[cO] != off[cO] {
 		t.Errorf("rule on: opt-in campaign gmail %d, want %d (its count with the rule off)", on[cO], off[cO])
+	}
+}
+
+// TestCampaignGmailGapMatchesReference is integrations GMAIL-GAP-SPEED-SPEC I1: for the same selection
+// and date range, the live get-campaign-gmail-gap (through the core call both HTTP callers use)
+// returns the same JSON, byte for byte, as the released statement kept in
+// dev/get-campaign-gmail-gap.reference.sql, over a fixture holding every case the spec lists -- two
+// regular broadcasts on one list in different languages and checkpoints (and two sharing one
+// audience key at different checkpoints), no language, an opt-in campaign on a double opt-in list,
+// two-list campaigns with members on both lists (one list untagged, so a member held on the other
+// still qualifies through it), a NULL type, no lists, a deleted list, checkpoint 0, a journey, an id
+// that is no campaign; skip rows (NULL and named reasons, a non-member, a member above the checkpoint,
+// a skipped member with a proxy view); a member held on a sibling list of the brand with the hold
+// rule on and off; blocklisted, disabled and unsubscribed members; views with no subscriber, by a
+// non-member, above the checkpoint, outside the date range, of other clients and repeated -- over
+// every selection of all ids, each list's ids and each single id, in two date ranges.
+func TestCampaignGmailGapMatchesReference(t *testing.T) {
+	h := newLinkHarness(t)
+
+	b, err := os.ReadFile(filepath.Join("..", "dev", "get-campaign-gmail-gap.reference.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rq, err := goyesql.ParseBytes(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, ok := rq["get-campaign-gmail-gap"]
+	if !ok {
+		t.Fatal("the reference file holds no get-campaign-gmail-gap")
+	}
+
+	listS := h.baList("Ref acme single", "public", "single")
+	listD := h.baList("Ref acme double", "private", "double")
+	listN := h.baList("Ref acme newsletter", "private", "single") // the sibling the holds live on
+	listX := h.baList("Ref acme doomed", "private", "single")     // deleted after its campaign is made
+	listO := h.baList("Ref untagged", "private", "single")        // no brand: brand_hold_rows returns nothing for it
+	h.db.MustExec(`UPDATE lists SET tags = '{brand:acme}' WHERE id = ANY($1)`, pq.Array([]int{listS, listD, listN, listX}))
+
+	sub := func(email, status, lang string, lists map[int]string) int {
+		id := h.baSub(email, status, lists)
+		if lang != "" {
+			h.db.MustExec(`UPDATE subscribers SET attribs = JSONB_BUILD_OBJECT('lang', $2::TEXT) WHERE id = $1`, id, lang)
+		}
+		return id
+	}
+	hold := func(s int) {
+		h.db.MustExec(`INSERT INTO subscriber_lists (subscriber_id, list_id, status, meta) VALUES ($1, $2, 'unsubscribed',
+			'{"hold": {"reason": "never-engaged", "rule": "r1", "at": "2026-05-01T00:00:00Z"}}'::JSONB)`, s, listN)
+	}
+	c, u := "confirmed", "unconfirmed"
+	gA := sub("a@gmail.com", "enabled", "", map[int]string{listS: c, listD: c}) // on both lists
+	sub("b@googlemail.com", "enabled", "fr", map[int]string{listS: c})
+	gC := sub("C@GMAIL.COM", "disabled", "EN-us", map[int]string{listS: c}) // disabled is not blocklisted
+	gUnsub := sub("unsub@gmail.com", "enabled", "", map[int]string{listS: "unsubscribed", listD: "unsubscribed"})
+	sub("block@gmail.com", "blocklisted", "", map[int]string{listS: c, listD: c})
+	gUnconfD := sub("unconf@gmail.com", "enabled", "", map[int]string{listD: u})
+	gHeld := sub("held@gmail.com", "enabled", "", map[int]string{listS: c, listD: c})
+	gHeldO := sub("heldo@gmail.com", "enabled", "", map[int]string{listS: c, listO: c}) // held on S, qualifies through O
+	hold(gHeld)
+	hold(gHeldO)
+	yA := sub("y@yahoo.com", "enabled", "", map[int]string{listS: c})
+	sub("y@aol.co.uk", "enabled", "es", map[int]string{listS: c, listD: u})
+	sub("y@ymail.com", "enabled", "en", map[int]string{listD: c, listO: c})
+	yHeldU := sub("y@rocketmail.com", "enabled", "", map[int]string{listD: u}) // held, on an opt-in campaign's list
+	hold(yHeldU)
+	sub("o@example.com", "enabled", "", map[int]string{listS: c})
+	nonMember := sub("nm@gmail.com", "enabled", "", nil)
+	gSkipNull := sub("skipnull@gmail.com", "enabled", "", map[int]string{listS: c})
+	ySkipLook := sub("skiplook@yahoo.com", "enabled", "", map[int]string{listS: c})
+	gSkipView := sub("skipview@gmail.com", "enabled", "", map[int]string{listS: c, listD: c})
+	// A spread of members across providers, languages, statuses and lists, so the keys interact.
+	provs := []string{"gmail.com", "googlemail.com", "yahoo.com", "aol.com", "ymail.com", "rocketmail.com", "outlook.com", "gmail.co.uk"}
+	langs := []string{"", "en", "fr", "EN-us", "es", "de"}
+	stats := []string{c, c, u, "unsubscribed"}
+	for i := 0; i < 48; i++ {
+		lists := map[int]string{}
+		if i%2 == 0 {
+			lists[listS] = stats[(i/2)%4]
+		}
+		if i%3 == 0 {
+			lists[listD] = stats[(i/3)%4]
+		}
+		if i%5 == 1 {
+			lists[listO] = stats[(i/5)%4]
+		}
+		st := "enabled"
+		if i%11 == 7 {
+			st = "blocklisted"
+		} else if i%13 == 4 {
+			st = "disabled"
+		}
+		s := sub(fmt.Sprintf("m%d@%s", i, provs[i%len(provs)]), st, langs[(i/2)%len(langs)], lists)
+		if i%7 == 3 {
+			hold(s)
+		}
+	}
+	mid := gSkipView + 48 // the last of the spread (ids are sequential)
+	gLate := sub("late@gmail.com", "enabled", "", map[int]string{listS: c})
+	yLate := sub("late@yahoo.com", "enabled", "", map[int]string{listS: c})
+	top := yLate
+	if gLate != mid+1 {
+		t.Fatalf("subscriber ids not sequential (late %d, spread ends %d)", gLate, mid)
+	}
+
+	camp := func(name string, lang string, checkpoint int, lists ...int) int {
+		id := h.baCamp(name, "finished", 1, lists...)
+		h.db.MustExec(`UPDATE campaigns SET last_subscriber_id = $2,
+			attribs = CASE WHEN $3 = '' THEN '{}'::JSONB ELSE JSONB_BUILD_OBJECT('lang', $3::TEXT) END WHERE id = $1`, id, checkpoint, lang)
+		return id
+	}
+	cA1 := camp("S en early", "en", mid, listS) // same key as cA3, lower checkpoint
+	cA2 := camp("S fr", "fr", top-1, listS)
+	cA3 := camp("S en", "en", top, listS)
+	cES := camp("S es", "es", top, listS)
+	cNoLang := camp("S no lang", "", top, listS)
+	cOpt := camp("D optin", "", top, listD)
+	h.db.MustExec(`UPDATE campaigns SET type = 'optin' WHERE id = $1`, cOpt)
+	cDreg := camp("D en", "en", top, listD)
+	cSD := camp("S+D en", "en", top, listS, listD)
+	cSO := camp("S+O", "", top, listS, listO)
+	cO := camp("O only", "", top, listO)
+	cNull := camp("S en NULL type", "en", top, listS)
+	h.db.MustExec(`UPDATE campaigns SET type = NULL WHERE id = $1`, cNull)
+	cNoLists := camp("No lists", "en", top)
+	cZero := camp("Checkpoint 0", "en", 0, listS)
+	cDel := camp("S + deleted", "en", top, listS, listX)
+	h.db.MustExec(`DELETE FROM lists WHERE id = $1`, listX) // campaign_lists.list_id -> NULL
+	cJ := camp("Journey", "en", top, listS)
+	h.db.MustExec(`UPDATE campaigns SET evergreen = TRUE, status = 'running' WHERE id = $1`, cJ)
+	unknown := top + 100000
+	camps := []int{cA1, cA2, cA3, cES, cNoLang, cOpt, cDreg, cSD, cSO, cO, cNull, cNoLists, cZero, cDel, cJ}
+
+	skip := func(cid, s int, reason any) {
+		h.db.MustExec(`INSERT INTO campaign_smart_skips (campaign_id, subscriber_id, journey_campaign_id, journey_sent_at, reason)
+			VALUES ($1, $2, $3, NOW(), $4)`, cid, s, cJ, reason)
+	}
+	skip(cA1, gSkipNull, nil)
+	skip(cA1, ySkipLook, "lookback")
+	skip(cA1, gSkipView, "audience")
+	skip(cA1, gLate, nil)           // a member above the checkpoint
+	skip(cA1, nonMember, nil)       // not a member
+	skip(cA1, top+5000, "lookback") // no such subscriber
+	skip(cA3, gSkipView, nil)
+	skip(cA3, gA, "lookback")
+	skip(cSD, gA, nil) // a member on both lists
+	skip(cSO, gHeldO, nil)
+	skip(cNoLang, yA, nil)
+	skip(cNull, gC, nil)
+	skip(cZero, gA, nil)
+	skip(cOpt, gUnconfD, nil)
+	skip(cDel, gSkipNull, "audience")
+
+	// Views: most (campaign, subscriber) pairs, a mix of clients and days, some repeated; views with
+	// no subscriber; explicit ones by a skipped member, an unsubscribed member, a non-member and
+	// members above a checkpoint.
+	h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client, created_at)
+		SELECT c.id, s.id, (ARRAY['gmail-proxy', 'yahoo', 'gmail-proxy', 'apple-proxy', NULL, 'yahoo', 'outlook'])[1 + (s.id * 7 + c.id) % 7],
+			NOW() - (((s.id + c.id) % 10) || ' days')::INTERVAL
+		FROM campaigns c, subscribers s WHERE (s.id + c.id) % 4 != 0`)
+	h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client, created_at)
+		SELECT c.id, s.id, (ARRAY['gmail-proxy', 'yahoo', 'browser-windows'])[1 + (s.id + c.id) % 3],
+			NOW() - (((s.id * 3 + c.id) % 9) || ' days')::INTERVAL
+		FROM campaigns c, subscribers s WHERE (s.id * 5 + c.id) % 3 = 0`)
+	h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client, created_at)
+		SELECT c.id, NULL, cl, NOW() - INTERVAL '3 days' FROM campaigns c, UNNEST(ARRAY['gmail-proxy', 'yahoo']) cl`)
+	for _, cid := range camps {
+		for _, s := range []int{gSkipView, gSkipNull, gUnsub, nonMember, gLate, yLate, gHeld, gHeldO, yHeldU} {
+			h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client, created_at) VALUES ($1, $2, 'gmail-proxy', NOW() - INTERVAL '3 days'),
+				($1, $2, 'yahoo', NOW() - INTERVAL '3 days')`, cid, s)
+		}
+	}
+
+	holdScope := func(v string) {
+		h.db.MustExec(`INSERT INTO settings (key, value) VALUES ('app.brand_hold_scope', $1::JSONB)
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, v)
+	}
+	t.Cleanup(func() { holdScope("false") })
+	h.db.MustExec(`INSERT INTO system_health (kind, day, status, doc) VALUES ('ses', CURRENT_DATE, 'ok',
+		'{"campaignThresholds": {"gmailGap": {"warn": 0.8, "red": 0.4, "minControl": 150}}}'::JSONB)`)
+
+	var nowS string
+	if err := h.db.Get(&nowS, `SELECT TO_CHAR(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`); err != nil {
+		t.Fatal(err)
+	}
+	now, err := time.Parse(time.RFC3339, nowS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ranges := [][2]string{
+		{"1970-01-01T00:00:00Z", "2100-01-01T00:00:00Z"},
+		{now.Add(-5 * 24 * time.Hour).Format(time.RFC3339), now.Add(-2 * 24 * time.Hour).Format(time.RFC3339)},
+	}
+	sels := map[string][]int{
+		"all":                         append(append([]int{}, camps...), unknown),
+		"list S":                      {cA1, cA2, cA3, cES, cNoLang, cSD, cSO, cNull, cZero, cDel, cJ},
+		"list D":                      {cOpt, cDreg, cSD},
+		"list O":                      {cSO, cO},
+		"regular keys of S, reversed": {cDel, cA3, cNoLang, cA2, cA1},
+	}
+	for _, id := range append(append([]int{}, camps...), unknown) {
+		sels[fmt.Sprintf("campaign %d", id)] = []int{id}
+	}
+
+	compare := func(scope string) map[string]string {
+		t.Helper()
+		got := map[string]string{}
+		for name, ids := range sels {
+			for ri, r := range ranges {
+				live, err := h.app.core.GetCampaignAnalyticsGmailGap(ids, r[0], r[1])
+				if err != nil {
+					t.Fatalf("hold %s, %s, range %d: live: %v", scope, name, ri, err)
+				}
+				var want string
+				if err := h.db.Get(&want, ref.Query, pq.Array(ids), r[0], r[1]); err != nil {
+					t.Fatalf("hold %s, %s, range %d: reference: %v", scope, name, ri, err)
+				}
+				if string(live) != want {
+					t.Errorf("hold %s, %s, range %d:\n live      %s\n reference %s", scope, name, ri, live, want)
+				}
+				got[fmt.Sprintf("%s/%d", name, ri)] = string(live)
+			}
+		}
+		return got
+	}
+	holdScope("true")
+	on := compare("on")
+	holdScope("false")
+	off := compare("off")
+
+	// The fixture is not vacuous: every count is non-zero somewhere, the hold rule moves a count,
+	// and the narrow range moves an opener count.
+	type row struct {
+		Gmail      *int `json:"gmail"`
+		GmailProxy *int `json:"gmail_proxy"`
+		Yahoo      *int `json:"yahoo"`
+		YahooProxy *int `json:"yahoo_proxy"`
+	}
+	var parsed struct {
+		Rows []row `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(on["all/0"]), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	var sum [4]int
+	for _, r := range parsed.Rows {
+		for i, p := range []*int{r.Gmail, r.GmailProxy, r.Yahoo, r.YahooProxy} {
+			if p != nil {
+				sum[i] += *p
+			}
+		}
+	}
+	if len(parsed.Rows) != len(camps) || sum[0] == 0 || sum[1] == 0 || sum[2] == 0 || sum[3] == 0 {
+		t.Errorf("vacuous fixture: %d rows, sums %v (want %d rows, every sum > 0)", len(parsed.Rows), sum, len(camps))
+	}
+	if on["all/0"] == off["all/0"] {
+		t.Error("vacuous fixture: the hold rule moves no count")
+	}
+	if on["all/0"] == on["all/1"] {
+		t.Error("vacuous fixture: the narrow range moves no opener count")
 	}
 }
 

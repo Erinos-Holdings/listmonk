@@ -427,9 +427,11 @@ func TestCampaignAnalyticsZoneAgreement(t *testing.T) {
 // Fork (integrations GMAIL-GAP-SPEC D1/I1) -- get-campaign-gmail-gap is the ONE statement that counts
 // the Gmail gap (the Campaign pane and the Campaign Matrix's second request both call it; the matrix
 // statement carries no gap counts): its lmem carries the spec's provider regexes byte-for-byte, the
-// send path's language expression and the blocklist rule; grecip the opt-in rule, the language
-// match, the checkpoint bound and the journey exclusion; the thresholds come from the newest ses
-// document carrying gmailGap. It is not interpolated (no percent sign, no tag).
+// send path's language expression and the blocklist rule; gaud the opt-in rule and the language
+// match; gcamp the journey exclusion; gev/gwin/gviews the checkpoint bound; the thresholds come from
+// the newest ses document carrying gmailGap. It is not interpolated (no percent sign, no tag).
+// GMAIL-GAP-SPEED-SPEC I3 -- the one-audience-per-key shape and its shape rule (gheld read once, by
+// UNION ALL; the large CTEs MATERIALIZED).
 func TestGmailGapRecipientsAgree(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -443,89 +445,133 @@ func TestGmailGapRecipientsAgree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// cte is the text of a statement from its "<from> AS (" to its "<to> AS (" (exclusive).
+	// cte is the text of a statement from its "<from> AS [MATERIALIZED] (" to its "<to> AS [MATERIALIZED] ("
+	// (exclusive).
+	at := func(q, name string) int {
+		loc := regexp.MustCompile(`(?:WITH|,) ` + name + ` AS (?:MATERIALIZED )?\(`).FindStringIndex(q)
+		if loc == nil {
+			return -1
+		}
+		return loc[0]
+	}
 	cte := func(name, from, to string) string {
 		q, ok := qs[name]
 		if !ok {
 			t.Fatalf("%s missing after parse", name)
 		}
-		i := strings.Index(q.Query, from+" AS (")
-		j := strings.Index(q.Query, to+" AS (")
+		i, j := at(q.Query, from), at(q.Query, to)
 		if i < 0 || j < i {
 			t.Fatalf("%s has no %s CTE before %s", name, from, to)
 		}
 		return q.Query[i:j]
 	}
 	const gap = "get-campaign-gmail-gap"
-	lmem := cte(gap, "lmem", "grecip")
+	// GMAIL-GAP-SPEED-SPEC I3 -- the statement is one audience per (lists, type, language) key; every
+	// pin of the previous shape (grecip, ghrep, glists) is carried below by the CTE that now holds it.
+	lmem := cte(gap, "lmem", "lmemh")
 	for _, want := range []string{
 		`s.email ~* '@(gmail|googlemail)\.com$'`,
 		`s.email ~* '@(yahoo|aol|ymail|rocketmail)\.'`,
 		`COALESCE(NULLIF(LOWER(LEFT(s.attribs->>'lang', 2)), ''), 'en') AS lang2`,
 		`s.status != 'blocklisted'`,
+		// SPEED D1 -- unsubscribed list rows are left out (no opt-in branch accepts one).
+		`sl.status != 'unsubscribed'`,
 	} {
 		if !strings.Contains(lmem, want) {
 			t.Errorf("lmem lacks %s", want)
 		}
 	}
-	grecip := cte(gap, "grecip", "gcnt")
+	gcamp := cte(gap, "gcamp", "gkl")
+	gkl := cte(gap, "gkl", "gheld")
+	gheld := cte(gap, "gheld", "lmem")
+	lmemh := cte(gap, "lmemh", "gaud")
+	gaud := cte(gap, "gaud", "gviews")
+	gviews := cte(gap, "gviews", "gev")
+	gev := cte(gap, "gev", "gwin")
+	gwin := cte(gap, "gwin", "gcnt")
+	gq0 := qs[gap].Query
+	gcnt := ""
+	if i := at(gq0, "gcnt"); i >= 0 {
+		gcnt = gq0[i:]
+	}
+	has := func(where, text, what string) {
+		t.Helper()
+		if !strings.Contains(where, text) {
+			t.Errorf("%s lacks %s", what, text)
+		}
+	}
+	// The key: lowest selected id per sorted non-NULL campaign lists, type and language; journeys out.
+	has(gcamp, `MIN(x.id) OVER (PARTITION BY x.lists, x.type, x.lang) AS key_id`, "gcamp")
+	has(gcamp, `(SELECT ARRAY_AGG(cl.list_id ORDER BY cl.list_id) FROM campaign_lists cl WHERE cl.campaign_id = c.id AND cl.list_id IS NOT NULL) AS lists`, "gcamp")
+	has(gcamp, `NOT c.evergreen`, "gcamp (the journey exclusion, formerly grecip's and glists' NOT k.evergreen)")
+	has(gcamp, `c.attribs->>'lang' AS lang`, "gcamp (the campaign language, formerly grecip's c.attribs->>'lang')")
+	has(gkl, `WHERE k.id = k.key_id`, "gkl")
+	// The opt-in rule's three branches and the language match (formerly grecip's), per key.
 	for _, want := range []string{
-		`m.subscriber_id <= c.last_subscriber_id`,
-		`c.attribs->>'lang' IS NULL OR m.lang2 = c.attribs->>'lang'`,
-		`WHEN c.type = 'optin' THEN m.sl_status = 'unconfirmed' AND m.optin = 'double'`,
+		`WHEN k.type = 'optin' THEN m.sl_status = 'unconfirmed' AND m.optin = 'double'`,
 		`WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'`,
 		`ELSE m.sl_status != 'unsubscribed'`,
-		`NOT k.evergreen`,
+		`(k.lang IS NULL OR m.lang2 = k.lang)`,
 	} {
-		if !strings.Contains(grecip, want) {
-			t.Errorf("grecip lacks %s", want)
-		}
+		has(gaud, want, "gaud")
 	}
-	// GMAIL-GAP-BASE-SPEC D1/I3 -- grecip leaves out every skip row (no reason filter) and every
-	// brand_hold_rows pair per list row (the gheld CTE). I8 (second attempt) -- the function is called
-	// for ONE representative per distinct list (ghrep: the lowest-id selected regular non-evergreen
-	// campaign on it), never correlated to every selected campaign; gheld keeps DISTINCT (list,
-	// member) pairs; grecip's hold match applies only to a regular campaign.
-	if !strings.Contains(grecip, "WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)") {
-		t.Error("grecip does not exclude every campaign_smart_skips row of the campaign")
+	// The checkpoint bound (formerly grecip's m.subscriber_id <= c.last_subscriber_id): the members
+	// are counted at or under each campaign's marker at last_subscriber_id (a RANGE window that
+	// includes the marker's peers), and the skips and the views are bounded by it.
+	has(gev, `SELECT key_id, last_subscriber_id, 1, id, FALSE, FALSE FROM gcamp`, "gev (the checkpoint marker)")
+	has(gwin, `p AS (PARTITION BY e.key_id ORDER BY e.sid RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`, "gwin")
+	has(gev, `JOIN campaign_smart_skips sk ON (sk.campaign_id = c.id AND sk.subscriber_id <= c.last_subscriber_id)`, "gev (skips at or under the checkpoint)")
+	has(gviews, `cv.subscriber_id <= c.last_subscriber_id`, "gviews (the checkpoint bound)")
+	// GMAIL-GAP-BASE-SPEC D1/I3 -- every skip row (no reason filter) leaves the member out of the
+	// recipients (gcnt subtracts a skipped audience member) and out of the openers (gviews).
+	has(gviews, "NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk WHERE sk.campaign_id = cv.campaign_id AND sk.subscriber_id = cv.subscriber_id)", "gviews (every skip row of the campaign)")
+	has(gcnt, "SUM(CASE WHEN w.src = 1 THEN w.pg WHEN w.src = 2 AND w.mg THEN -1 ELSE 0 END) AS gmail", "gcnt")
+	has(gcnt, "SUM(CASE WHEN w.src = 1 THEN w.py WHEN w.src = 2 AND w.my THEN -1 ELSE 0 END) AS yahoo", "gcnt")
+	if strings.Contains(gq0, "reason") {
+		t.Error("get-campaign-gmail-gap's skip exclusion carries a reason filter")
 	}
-	if strings.Contains(grecip, "reason") {
-		t.Error("grecip's skip exclusion carries a reason filter")
-	}
-	if !strings.Contains(grecip, "FROM gheld bh WHERE c.type = 'regular' AND bh.list_id = m.list_id AND bh.subscriber_id = m.subscriber_id)") {
-		t.Error("grecip does not drop a brand-held list row (gheld, per list row, regular campaigns only)")
-	}
-	gq0 := qs[gap].Query
-	ghrep := ""
-	if i, j := strings.Index(gq0, "ghrep AS ("), strings.Index(gq0, "gheld AS MATERIALIZED ("); i >= 0 && j > i {
-		ghrep = gq0[i:j]
-	}
-	for _, want := range []string{"SELECT cl.list_id, MIN(k.id) AS campaign_id", "WHERE NOT k.evergreen AND k.type = 'regular'", "GROUP BY cl.list_id"} {
-		if !strings.Contains(ghrep, want) {
-			t.Errorf("ghrep lacks %s (one representative per list)", want)
-		}
-	}
-	if i, j := strings.Index(gq0, "gheld AS MATERIALIZED ("), strings.Index(gq0, "glists AS ("); i < 0 || j < i ||
-		!strings.Contains(gq0[i:j], "SELECT DISTINCT bh.list_id, bh.subscriber_id FROM (SELECT DISTINCT campaign_id FROM ghrep) r CROSS JOIN LATERAL brand_hold_rows(r.campaign_id) bh") {
-		t.Error("gheld does not call brand_hold_rows for the distinct per-list representatives only")
-	}
+	// BASE-SPEC I8 (second attempt) / SPEED I3 -- brand_hold_rows is called for ONE representative
+	// per distinct list among the regular keys (gkl holds non-evergreen keys only), keeping DISTINCT
+	// (list, member) pairs; the hold applies only to a regular campaign.
+	has(gheld, "SELECT DISTINCT bh.list_id, bh.subscriber_id FROM (SELECT MIN(key_id) AS campaign_id FROM gkl WHERE type = 'regular' GROUP BY list_id) r CROSS JOIN LATERAL brand_hold_rows(r.campaign_id) bh", "gheld (one regular representative per list)")
+	has(gaud, `(k.type = 'regular' AND m.held) IS NOT TRUE`, "gaud (the hold drops a list row of a regular campaign only)")
 	// The function is called exactly once in the statement, never on a selected campaign directly.
-	if n := strings.Count(gq0, "brand_hold_rows("); n != 1 || strings.Contains(gq0, "brand_hold_rows(k.id)") {
+	if n := strings.Count(gq0, "brand_hold_rows("); n != 1 || strings.Contains(gq0, "brand_hold_rows(k.id)") || strings.Contains(gq0, "brand_hold_rows(c.id)") {
 		t.Errorf("get-campaign-gmail-gap calls brand_hold_rows %d times or per selected campaign", n)
+	}
+	// gheld is read in exactly ONE place, the UNION ALL arm of lmemh -- never the inner side of a
+	// join or an EXISTS (the shape rule).
+	if n := strings.Count(gq0, "gheld"); n != 2 {
+		t.Errorf("get-campaign-gmail-gap names gheld %d times, want 2 (its definition and lmemh's UNION ALL)", n)
+	}
+	has(lmemh, "UNION ALL SELECT list_id, subscriber_id, TRUE, NULL, NULL, NULL, NULL, NULL FROM gheld ) u GROUP BY u.list_id, u.subscriber_id", "lmemh (gheld folded in by UNION ALL + GROUP BY)")
+	for _, bad := range []string{"JOIN gheld", "FROM gheld bh", "EXISTS (SELECT 1 FROM gheld"} {
+		if strings.Contains(gq0, bad) {
+			t.Errorf("get-campaign-gmail-gap reads gheld through %q (a join or EXISTS)", bad)
+		}
+	}
+	// The large CTEs are MATERIALIZED (so the plan does not hang on a row estimate).
+	for _, name := range []string{"lmem", "lmemh", "gheld", "gaud", "gviews", "gcnt"} {
+		if !regexp.MustCompile(`(WITH|,) ` + name + ` AS MATERIALIZED \(`).MatchString(gq0) {
+			t.Errorf("%s is not MATERIALIZED", name)
+		}
 	}
 	// The send path's language expression, verbatim, is the one in next-campaign-subscribers.
 	if !strings.Contains(qs["next-campaign-subscribers"].Query, `COALESCE(NULLIF(LOWER(LEFT(s.attribs->>'lang', 2)), ''), 'en')`) {
-		t.Error("next-campaign-subscribers no longer carries the language expression grecip copies")
+		t.Error("next-campaign-subscribers no longer carries the language expression lmem copies")
 	}
 	gq := qs[gap]
 	if !strings.Contains(gq.Query, `kind = 'ses' AND doc->'campaignThresholds' ? 'gmailGap'`) {
 		t.Error("get-campaign-gmail-gap does not read the newest ses document carrying gmailGap")
 	}
-	if !strings.Contains(cte(gap, "glists", "lmem"), "NOT k.evergreen") {
-		t.Error("glists does not exclude journeys")
+	// The previous shape is gone from the live statement (it lives on only in the reference file).
+	for _, gone := range []string{"grecip AS (", "ghrep AS (", "glists AS ("} {
+		if strings.Contains(gq.Query, gone) {
+			t.Errorf("get-campaign-gmail-gap still carries %s", gone)
+		}
 	}
 	// The matrix statement carries no gap counts any more (the Matrix's second request does).
-	for _, gone := range []string{"grecip AS (", "lmem AS (", "'gmail_proxy'", "gap_thresholds"} {
+	for _, gone := range []string{"grecip AS (", "lmem AS (", "lmem AS MATERIALIZED (", "gaud AS MATERIALIZED (", "'gmail_proxy'", "gap_thresholds"} {
 		if strings.Contains(qs["get-campaign-matrix"].Query, gone) {
 			t.Errorf("get-campaign-matrix still carries %s", gone)
 		}
@@ -536,6 +582,37 @@ func TestGmailGapRecipientsAgree(t *testing.T) {
 	for k := range gq.Tags {
 		if k != "name" {
 			t.Errorf("get-campaign-gmail-gap carries a stray tag %q (a colon-bearing comment line?)", k)
+		}
+	}
+}
+
+// Fork (integrations GMAIL-GAP-SPEED-SPEC I4) -- dev/get-campaign-gmail-gap.reference.sql is the
+// statement as released before the rewrite (the oracle of TestCampaignGmailGapMatchesReference and
+// dev/gapbench): it parses under the statement's name with no stray tag and keeps the old shape
+// (grecip, ghrep), so an edit that "fixes" it to the new shape fails here.
+func TestGmailGapReferenceIsReleased(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, "dev", "get-campaign-gmail-gap.reference.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	qs, err := goyesql.ParseBytes(b)
+	if err != nil {
+		t.Fatalf("the reference does not parse: %v", err)
+	}
+	q, ok := qs["get-campaign-gmail-gap"]
+	if !ok || len(qs) != 1 {
+		t.Fatalf("the reference holds %d statements, want get-campaign-gmail-gap alone", len(qs))
+	}
+	for k := range q.Tags {
+		t.Errorf("the reference carries a stray tag %q", k)
+	}
+	for _, want := range []string{"grecip AS (", "ghrep AS ("} {
+		if !strings.Contains(q.Query, want) {
+			t.Errorf("the reference lacks %s (the released shape)", want)
 		}
 	}
 }
@@ -717,9 +794,12 @@ func TestAudienceQueriesParse(t *testing.T) {
 	if !strings.Contains(qs["snapshot-campaign-shop-link-audience"].Query, "k.reason = 'audience'") {
 		t.Error("snapshot-campaign-shop-link-audience (a delivery reader) does not exclude audience-skipped members")
 	}
-	// Stage 4 R1 -- the Gmail gap's recipients (grecip) are a delivery reader too; since
-	// GMAIL-GAP-BASE-SPEC D1 they leave out every skip row, audience included, with no reason filter.
-	if gq := qs["get-campaign-gmail-gap"].Query; !strings.Contains(gq, "FROM campaign_smart_skips sk WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)") ||
+	// Stage 4 R1 -- the Gmail gap's recipients are a delivery reader too; since GMAIL-GAP-BASE-SPEC D1
+	// they leave out every skip row, audience included, with no reason filter. Since
+	// GMAIL-GAP-SPEED-SPEC D1 the skip rows are read twice -- out of the openers (gviews) and as the
+	// stream's skip rows that gcnt subtracts from the recipients.
+	if gq := qs["get-campaign-gmail-gap"].Query; !strings.Contains(gq, "FROM campaign_smart_skips sk WHERE sk.campaign_id = cv.campaign_id AND sk.subscriber_id = cv.subscriber_id)") ||
+		!strings.Contains(gq, "JOIN campaign_smart_skips sk ON (sk.campaign_id = c.id AND sk.subscriber_id <= c.last_subscriber_id)") ||
 		strings.Contains(gq, "sk.reason") {
 		t.Error("get-campaign-gmail-gap (a delivery reader) does not exclude every skipped member, audience included, without a reason filter")
 	}
