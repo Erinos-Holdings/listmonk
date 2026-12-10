@@ -301,9 +301,14 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST("/api/campaigns", pm(a.CreateCampaign, "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id", pm(hasID(a.UpdateCampaign), "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id/status", pm(hasID(a.UpdateCampaignStatus), "campaigns:send"))
-		// Fork (naming standard, NAMING-STANDARD-SPEC D13 §4.2) -- the name-only rename in every
-		// status; the handler adds campaigns:review_structure.
-		g.PUT("/api/campaigns/:id/name", pm(hasID(a.RenameCampaign), "campaigns:manage_all"))
+		// Fork (naming standard, NAMING-STANDARD-SPEC D13 §4.2) -- the name-only rename. Integrations
+		// CAMPAIGN-GROUP-RENAME-SPEC D1: the route admits a campaign editor too; the handler decides --
+		// the admin rename pair (manage_all + review_structure) in every status, anyone else only
+		// through the per-campaign check and while draft, paused or scheduled.
+		g.PUT("/api/campaigns/:id/name", pm(hasID(a.RenameCampaign), "campaigns:manage_all", "campaigns:manage"))
+		// Fork (integrations CAMPAIGN-GROUP-RENAME-SPEC D12) -- the admin write of the frozen
+		// utm_campaign (the backfill, a correction); the handler adds campaigns:review_structure.
+		g.PUT("/api/campaigns/:id/utm-campaign", pm(hasID(a.UpdateCampaignUTM), "campaigns:manage_all"))
 		// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D2) -- the tags-only write in every status,
 		// UpdateCampaign's permission (the handler adds its per-campaign list check).
 		g.PUT("/api/campaigns/:id/tags", pm(hasID(a.UpdateCampaignTags), "campaigns:manage_all", "campaigns:manage"))

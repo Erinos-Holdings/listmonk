@@ -53,6 +53,10 @@ type Campaign struct {
 	Type              string          `db:"type" json:"type"`
 	Name              string          `db:"name" json:"name"`
 	FormerName        null.String     `db:"former_name" json:"former_name"` // Fork (NAMING-STANDARD-SPEC D10): the former_names row (the ORIGINAL name), null when never renamed; read by core.CurrentReview.
+	// Fork (integrations CAMPAIGN-GROUP-RENAME-SPEC D11/D13): the campaign_utm row's utm_campaign, null
+	// until frozen at the first send. Selected only by query-campaigns and get-campaign; the click
+	// path's applyUTM uses it in place of the live standard value.
+	UTMCampaign       null.String     `db:"utm_campaign" json:"utm_campaign"`
 	Subject           string          `db:"subject" json:"subject"`
 	FromEmail         string          `db:"from_email" json:"from_email"`
 	Body              string          `db:"body" json:"body"`

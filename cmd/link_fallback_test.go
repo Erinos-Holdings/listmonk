@@ -5,6 +5,7 @@ package main
 // <slug>_<Name>_<lang>; the slug is cached beside the fallback URL ONLY when the list mapping
 // resolved (an unmapped read is retried on the next click, a mapped one is served from the cache);
 // {{ .Campaign.Name }} keeps the bare name. Needs a database (newLinkHarness, LISTMONK_TEST_PG).
+// Integrations CAMPAIGN-GROUP-RENAME-SPEC F4 (TestUTMCampaignFrozenClick): a frozen value wins.
 
 import (
 	"net/url"
@@ -85,5 +86,73 @@ func TestUTMCampaignSlugCache(t *testing.T) {
 	h.app.linkFallbacks.invalidate()
 	if got := utmOf(acmeUUID, "utm_campaign"); got != "other_No-Nicotine_en" {
 		t.Fatalf("after invalidate: %q", got)
+	}
+}
+
+// Integrations CAMPAIGN-GROUP-RENAME-SPEC F4 -- the click path: a frozen campaign's click carries the
+// frozen value after a rename; an unfrozen one the live standard value (the rename followed);
+// {{ .Campaign.Name }} stays the live name in both.
+func TestUTMCampaignFrozenClick(t *testing.T) {
+	h := newLinkHarness(t)
+	db := h.db
+	t.Cleanup(func() {
+		ko.Set("app.utm_params.utm_campaign", "{{ .Campaign.Name }}")
+		ko.Delete("app.utm_params.utm_term")
+	})
+	ko.Set("app.utm_params.utm_campaign", "{{ .Campaign.UTMCampaign }}")
+	ko.Set("app.utm_params.utm_term", "{{ .Campaign.Name }}")
+
+	var list int
+	db.Get(&list, `INSERT INTO lists (uuid, name, type, optin, tags) VALUES (gen_random_uuid(), 'Acme', 'public', 'single', '{brand:acme,"from:Acme <hello@acme.test>"}') RETURNING id`)
+	var subUUID string
+	db.Get(&subUUID, `INSERT INTO subscribers (uuid, email, name, attribs) VALUES (gen_random_uuid(), 's@x', 'S', '{}') RETURNING uuid`)
+	camp := func(name string) (int, string) {
+		var id int
+		var uuid string
+		db.QueryRow(`INSERT INTO campaigns (uuid, name, subject, from_email, body, messenger, template_id, attribs, status, started_at)
+			VALUES (gen_random_uuid(), $1, 's', 'f@x', 'b', 'email', (SELECT id FROM templates LIMIT 1), '{"lang": "en"}', 'finished', NOW()) RETURNING id, uuid`,
+			name).Scan(&id, &uuid)
+		db.MustExec(`INSERT INTO campaign_lists (campaign_id, list_id, list_name) VALUES ($1, $2, 'x')`, id, list)
+		return id, uuid
+	}
+	frozenID, frozenUUID := camp("Sent Name")
+	_, liveUUID := camp("Live Name")
+
+	var link string
+	db.Get(&link, `INSERT INTO links (uuid, url) VALUES (gen_random_uuid(), 'https://curatedfor.you/p') RETURNING uuid`)
+	param := func(campUUID, key string) string {
+		_, loc, _ := h.redirect(campUUID, subUUID, link)
+		u, err := url.Parse(loc)
+		if err != nil {
+			t.Fatalf("location %q: %v", loc, err)
+		}
+		return u.Query().Get(key)
+	}
+
+	// Freeze the first through the one freeze function.
+	cm, err := h.app.core.GetCampaign(frozenID, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, frozen, err := h.app.linkFallbacks.freezeUTM(cm); err != nil || !frozen || v != "acme_Sent-Name_en" {
+		t.Fatalf("freezeUTM: %q %v %v", v, frozen, err)
+	}
+
+	// Both renamed after the send.
+	db.MustExec(`UPDATE campaigns SET name = 'Renamed Frozen' WHERE id = $1`, frozenID)
+	db.MustExec(`UPDATE campaigns SET name = 'Renamed Live' WHERE uuid = $1`, liveUUID)
+	h.app.linkFallbacks.invalidate()
+
+	if got := param(frozenUUID, "utm_campaign"); got != "acme_Sent-Name_en" {
+		t.Fatalf("frozen campaign's click utm_campaign = %q, want the frozen value", got)
+	}
+	if got := param(liveUUID, "utm_campaign"); got != "acme_Renamed-Live_en" {
+		t.Fatalf("unfrozen campaign's click utm_campaign = %q, want the live standard value", got)
+	}
+	if got := param(frozenUUID, "utm_term"); got != "Renamed Frozen" {
+		t.Fatalf("frozen campaign's {{ .Campaign.Name }} = %q, want the live name", got)
+	}
+	if got := param(liveUUID, "utm_term"); got != "Renamed Live" {
+		t.Fatalf("unfrozen campaign's {{ .Campaign.Name }} = %q, want the live name", got)
 	}
 }

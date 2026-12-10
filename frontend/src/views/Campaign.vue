@@ -245,6 +245,11 @@
                     :placeholder="nameSample" required autofocus @blur="onNameBlur"
                     @keydown.native="onNameKeydown" data-cy="campaign-name" />
                 </b-field>
+                <!-- Integrations CAMPAIGN-GROUP-RENAME-SPEC D13 -- shown, never editable: the link tag fixed at
+                     the first send (campaignGroups.mjs::frozenUTM), only when frozen. -->
+                <p v-if="frozenUTMValue" class="is-size-7 has-text-grey mb-3" data-cy="campaign-utm-frozen">
+                  {{ $t('campaigns.utmFrozen', { value: frozenUTMValue }) }}
+                </p>
 
                 <!-- Fork (multi-language campaigns) -- attribs.lang. Hidden behind app.lang_enable
                   until subscribers carry a language; a campaign that already has one always
@@ -843,6 +848,7 @@ import {
   DATE_NOT_SEND, campaignBrandOf, clearsPrefill, dateNotSend, duplicateOf, isNameBlocked, nameCounter, nameMessageTypeOf,
   namePlaceholder, namePrefill, nameWarnings,
 } from '../naming.mjs'; // eslint-disable-line import/extensions
+import { frozenUTM } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { campaignLinkDefault } from '../linkDefaults.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 import BrandContextNotice from '../components/BrandContextNotice.vue';
@@ -3005,6 +3011,11 @@ export default Vue.extend({
     // store; undefined (no notice) when none of them is there.
     recordBrand() {
       return campaignBrand(this.data.lists, this.lists);
+    },
+
+    // Integrations CAMPAIGN-GROUP-RENAME-SPEC D13 -- the frozen utm_campaign, '' until frozen.
+    frozenUTMValue() {
+      return frozenUTM(this.data);
     },
 
     // Fork (naming standard, NAMING-STANDARD-SPEC D3) -- the name input's limit (null when exempt).

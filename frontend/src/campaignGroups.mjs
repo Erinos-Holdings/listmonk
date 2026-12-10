@@ -12,8 +12,11 @@
 import {
   STATUS_ORDER, filterByName, sortRows, statusRank, sumRows, totalsRow,
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
-import { LANG_VALUES } from './naming.mjs'; // eslint-disable-line import/extensions
-import { langApplicability } from './langScope.mjs'; // eslint-disable-line import/extensions
+import {
+  LANG_VALUES, campaignBrandOf, duplicateOf, isExempt, isNameBlocked, langOf, nameCounter, nameWarnings,
+} from './naming.mjs'; // eslint-disable-line import/extensions
+import { langApplicability, langParam } from './langScope.mjs'; // eslint-disable-line import/extensions
+import { kindStatusParams, listParam } from './campaignsRouteQuery.mjs'; // eslint-disable-line import/extensions
 import { pickerLabel as promoPickerLabel } from './promoSeries.mjs'; // eslint-disable-line import/extensions
 import { nameKey } from './nameKey.mjs'; // eslint-disable-line import/extensions
 import { isGated, isInspectableRow, inspectStateOf } from './campaignGlyph.mjs'; // eslint-disable-line import/extensions
@@ -470,11 +473,14 @@ export function statusTdAttrs(row) {
 // D9 (I12) -- a group row's actions. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 (I1): Start and
 // Pause work (each per groupActionState, below), and Analytics; Start sends `running`,
 // which starts a draft and resumes a paused member, so there is no separate Resume.
-// CAMPAIGN-GROUP-MANAGE-SPEC D2 (M1): Cancel, Preview and Delete work too. Schedule stays disabled
-// ("Not yet available for a group"); Clone is "not available" permanently. An enabled entry's hover
-// is its label. CAMPAIGN-INSPECT-ROW-SPEC D4: Inspect left this row -- it is the inspection row's
-// AI glyph (groupActionState('inspect') still decides it).
+// CAMPAIGN-GROUP-MANAGE-SPEC D2 (M1): Cancel, Preview and Delete work too. Clone is "not available"
+// permanently. An enabled entry's hover is its label. CAMPAIGN-INSPECT-ROW-SPEC D4: Inspect left this
+// row -- it is the inspection row's AI glyph (groupActionState('inspect') still decides it).
+// CAMPAIGN-GROUP-RENAME-SPEC D2/D6 (S1): Rename (first) and Schedule work too.
 export const GROUP_ACTIONS = Object.freeze([
+  {
+    action: 'rename', icon: 'pencil-outline', label: 'campaigns.group.rename', tip: 'campaigns.group.rename', enabled: true,
+  },
   {
     action: 'start', icon: 'rocket-launch-outline', label: 'campaigns.start', tip: 'campaigns.start', enabled: true,
   },
@@ -482,7 +488,7 @@ export const GROUP_ACTIONS = Object.freeze([
     action: 'pause', icon: 'pause-circle-outline', label: 'campaigns.pause', tip: 'campaigns.pause', enabled: true,
   },
   {
-    action: 'schedule', icon: 'clock-start', label: 'campaigns.schedule', tip: 'campaigns.group.later',
+    action: 'schedule', icon: 'clock-start', label: 'campaigns.schedule', tip: 'campaigns.schedule', enabled: true,
   },
   {
     action: 'cancel', icon: 'cancel', label: 'globals.buttons.cancel', tip: 'globals.buttons.cancel', enabled: true,
@@ -567,11 +573,29 @@ export function reasonKey(reason) {
   if (['draftSendAt', 'notAccepted', 'inspecting', 'accepted', 'notGated'].includes(reason)) {
     return `campaigns.group.reason.${reason}`;
   }
-  if (['stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst'].includes(reason)) {
+  if (['stillScheduled', 'pauseOrCancelFirst', 'unscheduleFirst', 'noSendTime', 'sendTimePast'].includes(reason)) {
     return `campaigns.group.${reason}`;
   }
+  // CAMPAIGN-GROUP-RENAME-SPEC D4 -- the two Rename block reasons.
+  if (reason === 'exempt') return 'campaigns.group.renameExempt';
+  if (reason === 'startedAdminOnly') return 'campaigns.group.renameStartedAdminOnly';
   return `campaigns.status.${reason}`;
 }
+
+// CAMPAIGN-GROUP-RENAME-SPEC §2 -- the server's editable statuses (cmd/campaigns.go::canEditCampaign).
+const EDITABLE_STATUSES = Object.freeze(['draft', 'paused', 'scheduled']);
+export function isEditable(c) {
+  return !!c && EDITABLE_STATUSES.includes(c.status);
+}
+
+// §2 -- Schedulable: a draft with a send time (the row glyph's rule, Campaigns.vue::canSchedule), never
+// the server's wider one (which also takes a paused campaign).
+export function isSchedulable(c) {
+  return !!c && c.status === 'draft' && !!c.sendAt;
+}
+
+// D6 -- a member's send_at as epoch ms (NaN when absent or unparseable).
+const sendAtMs = (c) => (c && c.sendAt ? Date.parse(c.sendAt) : NaN);
 
 const actionEntry = (action) => GROUP_ACTIONS.find((a) => a.action === action) || null;
 const disabledState = (tip) => ({
@@ -583,8 +607,9 @@ const disabledState = (tip) => ({
 // displayed inspection state is `running`, CAMPAIGN-INSPECT-ROW D3). Inspect is the inspection row's
 // AI glyph (CAMPAIGN-INSPECT-ROW D4). eligible / skipped / blocked are in member order; blocked is non-empty only for
 // Start (the eligible members not ready, or still inspecting -- the confirm sends nothing then).
-// A user without the permission gets nothing eligible. Schedule, Cancel, Delete, Clone and Preview
-// return their table hover, disabled; Analytics its table entry (its permission is the view's).
+// A user without the permission gets nothing eligible. Clone returns its table hover, disabled;
+// Analytics its table entry (its permission is the view's). CAMPAIGN-GROUP-RENAME-SPEC D2/D6: ctx also
+// carries adminRename (the admin rename pair), narrowed (narrowsSet) and now (epoch ms, Schedule).
 export function groupActionState(action, members, ctx = {}) {
   const m = Array.isArray(members) ? members.filter(Boolean) : [];
   const reviewEnabled = !!ctx.reviewEnabled;
@@ -665,6 +690,56 @@ export function groupActionState(action, members, ctx = {}) {
     };
   }
 
+  // CAMPAIGN-GROUP-RENAME-SPEC D2 (R4) -- Rename, in order: no manage permission; a narrowed view
+  // (a partial rename would split the set); no member; else every member eligible, blocked per member
+  // (first match) -- a code-named (exempt) name, then a started member when the user is not an admin
+  // renamer. All-or-nothing by confirmable / renameConfirmable.
+  if (action === 'rename') {
+    if (!ctx.canManage) return disabledState('campaigns.group.noPermission');
+    if (ctx.narrowed) return disabledState('campaigns.group.renameNarrowed');
+    if (m.length === 0) return disabledState(entry.tip);
+    const blocked = [];
+    m.forEach((c) => {
+      if (isExempt('campaign', c.name)) {
+        blocked.push({ id: c.id, reason: 'exempt' });
+      } else if (!ctx.adminRename && !isEditable(c)) {
+        blocked.push({ id: c.id, reason: 'startedAdminOnly' });
+      }
+    });
+    return {
+      enabled: true, tip: entry.tip, eligible: m.map((c) => c.id), skipped: [], blocked,
+    };
+  }
+
+  // CAMPAIGN-GROUP-RENAME-SPEC D6 (S2) -- Schedule: the schedulable members (a draft with a send time)
+  // are eligible; every non-draft member is skipped; every draft is checked, first match -- no send
+  // time, a send time at or before ctx.now (epoch ms), still inspecting, not ready. A draft without a
+  // send time is BLOCKED, never skipped (U1: no half-scheduled set). Enabled when any member is a draft.
+  if (action === 'schedule') {
+    if (!ctx.canSend) return disabledState('campaigns.group.noPermission');
+    const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
+    const drafts = m.filter((c) => c.status === 'draft');
+    const blocked = [];
+    drafts.forEach((c) => {
+      if (!c.sendAt) {
+        blocked.push({ id: c.id, reason: 'noSendTime' });
+      } else if (!(sendAtMs(c) > now)) {
+        blocked.push({ id: c.id, reason: 'sendTimePast' });
+      } else if (inspecting.has(c.id)) {
+        blocked.push({ id: c.id, reason: 'inspecting' });
+      } else if (!isReady(c, reviewEnabled)) {
+        blocked.push({ id: c.id, reason: 'notAccepted' });
+      }
+    });
+    return {
+      enabled: drafts.length > 0,
+      tip: drafts.length > 0 ? entry.tip : 'campaigns.group.noneToSchedule',
+      eligible: m.filter(isSchedulable).map((c) => c.id),
+      skipped: m.filter((c) => c.status !== 'draft').map((c) => ({ id: c.id, reason: statusReason(c) })),
+      blocked,
+    };
+  }
+
   // CAMPAIGN-GROUP-MANAGE-SPEC D2 (M4) -- Preview: every member, in member order; no permission
   // beyond reading the row. With no member it is disabled with its own label (the spec names no
   // hover for that case).
@@ -681,8 +756,12 @@ export function groupActionState(action, members, ctx = {}) {
 // modal action its permission (a groupActionState ctx flag), its request (a status for the status
 // runner, or the delete runner), its keys and its styling; null for any other action (the view
 // then does nothing). `run(ids, api)` is the confirm; `outcome(prevStatus)` a successful result's
-// word (campaigns.group.result.<word>); `final` the irreversibility line; `startChecks` the
-// Start-only duplicate-language and resume-backlog lines; `markSent` the has-sent marker.
+// word (campaigns.group.result.<word>); `final` the irreversibility line; `markSent` the has-sent
+// marker. CAMPAIGN-GROUP-RENAME-SPEC D7 (S3) -- three flags replace Start's `startChecks`, so no view
+// branches on an action name: `dupCheck` (Start, Schedule) the duplicate-language line over the
+// eligible members, `backlog` (Start) the resume-backlog line, `showSendAt` (Schedule) each Will row's
+// send time and the different-send-times line; `partial` the danger line under a result list with a
+// failed member (resultNote), or null.
 const plan = (permission, status, word, extra = {}) => ({
   permission,
   status,
@@ -692,13 +771,19 @@ const plan = (permission, status, word, extra = {}) => ({
   dismiss: 'globals.buttons.cancel',
   danger: false,
   final: null,
-  startChecks: false,
+  dupCheck: false,
+  backlog: false,
+  showSendAt: false,
+  partial: null,
   markSent: false,
   ...extra,
 });
 const PLANS = Object.freeze({
-  start: plan('canSend', 'running', 'start', { startChecks: true }),
+  start: plan('canSend', 'running', 'start', { dupCheck: true, backlog: true }),
   pause: plan('canSend', 'paused', 'pause'),
+  schedule: plan('canSend', 'scheduled', 'schedule', {
+    dupCheck: true, showSendAt: true, partial: 'campaigns.group.schedulePartial',
+  }),
   // Stage 2 S3: the way out reads Close, never "Cancel", beside "Cancel N campaigns".
   cancel: plan('canSend', 'cancelled', 'cancel', { dismiss: 'globals.buttons.close', danger: true, final: 'campaigns.group.cancelFinal' }),
   delete: plan('canManage', null, 'delete', { danger: true, final: 'campaigns.group.deleteFinal', markSent: true }),
@@ -872,11 +957,24 @@ export async function runGroupDelete(ids, api) {
   return out.map(({ id, ok, message }) => ({ id, ok, message }));
 }
 
+// CAMPAIGN-GROUP-RENAME-SPEC D4 (R7) -- the Rename confirm: renameCampaign(id, name, { quiet }) for
+// exactly the snapshotted members (renameSnapshot) whose stored name differs from the trimmed name,
+// on the shared sequential loop, every one attempted after a refusal. Sends the trimmed name. Returns
+// [{ id, ok, message }]. Never rejects. No rollback.
+export async function runGroupRename(snapshot, name, api) {
+  const n = String(name || '').trim();
+  // eslint-disable-next-line no-use-before-define
+  const ids = renameTargets(Array.isArray(snapshot) ? snapshot.map((c) => ({ ...c })) : [], n).map((c) => c.id);
+  const out = await runSequential(ids, (id) => api.renameCampaign(id, n, { quiet: true }));
+  return out.map(({ id, ok, message }) => ({ id, ok, message }));
+}
+
 // D4/D5 -- a successful result's word: `paused`, `cancelled` (CAMPAIGN-GROUP-MANAGE D3), or for
 // `running` `resumed` (the member was paused when the modal opened) / `started`.
 export function outcomeKey(prevStatus, status) {
   if (status === 'paused') return 'paused';
   if (status === 'cancelled') return 'cancelled';
+  if (status === 'scheduled') return 'scheduled';
   return prevStatus === 'paused' ? 'resumed' : 'started';
 }
 
@@ -894,11 +992,12 @@ export function reviewLinkAttrs(id, router) {
 
 const memberLang = (c) => String((c && c.attribs && c.attribs.lang) || '').trim().toLowerCase();
 
-// D4 (I11) -- every pair of STARTABLE members sharing a language and a list, in member order:
+// D4 (I11) -- every pair of the given members sharing a language and a list, in member order:
 // [{ a, b, lang, list }] (a, b the members; list the first shared { id, name }). Two members with no
-// language share the empty language.
+// language share the empty language. CAMPAIGN-GROUP-RENAME-SPEC D7 (S3): it reads the members it is
+// given -- the caller passes the action's eligible members (Start's startable, Schedule's schedulable).
 export function duplicateLangPairs(members) {
-  const m = (Array.isArray(members) ? members : []).filter((c) => c && isStartable(c));
+  const m = (Array.isArray(members) ? members : []).filter(Boolean);
   const out = [];
   for (let i = 0; i < m.length; i += 1) {
     for (let j = i + 1; j < m.length; j += 1) {
@@ -930,6 +1029,97 @@ export function resumeBacklog(members) {
 export function filterOn(params) {
   return Object.keys(params || {}).some((k) => k !== 'query' && k !== 'evergreen'
     && params[k] !== undefined && params[k] !== null && params[k] !== '');
+}
+
+// CAMPAIGN-GROUP-RENAME-SPEC D3 (R5) -- does the page's filter state (Campaigns.vue::filterState, the
+// input of campaignStatusFilter.mjs::campaignFilterParams) narrow a set? True when the list request
+// carries a status, a language, a tag, the route's campaign ids, or a list_id that is NOT the brand
+// scope (the single list filter or the route list scope). The search, the kind pill and the brand
+// selector never count. Built from the same param builders the request uses.
+export function narrowsSet(state) {
+  const s = state || {};
+  const ks = kindStatusParams({ routeStatus: s.routeStatus, routeIDs: s.routeIDs });
+  const list = listParam({ listID: s.listID, routeListIDs: s.routeListIDs });
+  return ks.status !== undefined || ks.id !== undefined || list !== undefined
+    || !!langParam(s.langSelection) || !!s.tagSelection;
+}
+
+// D7 -- the members a state names as eligible, in member order (the duplicate-language line's input).
+export function eligibleMembers(members, state) {
+  const ids = new Set((state && Array.isArray(state.eligible)) ? state.eligible : []);
+  return (Array.isArray(members) ? members : []).filter((c) => c && ids.has(c.id));
+}
+
+// CAMPAIGN-GROUP-RENAME-SPEC D13 -- a campaign row's frozen utm_campaign (the API's utm_campaign,
+// camelCased), '' when not frozen.
+export function frozenUTM(c) {
+  return c && typeof c.utmCampaign === 'string' ? c.utmCampaign : '';
+}
+
+// D4 (R9) -- does any member carry a frozen utm_campaign (the Rename modal's link-tag line)?
+export function anyFrozen(members) {
+  return (Array.isArray(members) ? members : []).some((c) => frozenUTM(c) !== '');
+}
+
+// D4 (R9) -- would the new name merge the set into another? naming.mjs::duplicateOf finds the name
+// (by the name key) on a loaded campaign of the set's brand that is not a member. A set merges
+// whatever the other campaign's language, so each non-member is checked under its own language.
+// rows are the page's loaded campaign rows; a row's brand is campaignBrandOf(row, listBrands).
+export function renameMerges(name, members, rows, listBrands = {}) {
+  const m = (Array.isArray(members) ? members : []).filter(Boolean);
+  if (!String(name || '').trim() || m.length === 0) return false;
+  const memberIds = new Set(m.map((c) => c.id));
+  const brands = new Set(m.map((c) => campaignBrandOf(c, listBrands)));
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && !memberIds.has(r.id)).some((r) => {
+    const brand = campaignBrandOf(r, listBrands);
+    if (!brands.has(brand)) return false;
+    const candidate = {
+      id: null, name: String(name).trim(), brand, lang: langOf(r),
+    };
+    return duplicateOf(candidate, [{ ...r, brand }]) !== null;
+  });
+}
+
+// D4 -- the members whose stored name differs from the trimmed input (the ones a confirm renames).
+export function renameTargets(members, name) {
+  const n = String(name || '').trim();
+  return (Array.isArray(members) ? members : []).filter((c) => c && c.name !== n);
+}
+
+// D4 (R6) -- the primary acts only when nothing is blocked, the name is non-empty and passes every
+// blocking check (naming.mjs::nameWarnings / isNameBlocked and the nameCounter limit, the campaign
+// form's), and at least one member's stored name differs from the trimmed input. ctx.brands feeds
+// nameWarnings.
+export function renameConfirmable(state, name, members, ctx = {}) {
+  if (!state || !Array.isArray(state.blocked) || state.blocked.length > 0) return false;
+  const n = String(name || '').trim();
+  if (n === '') return false;
+  if (nameCounter('campaign', n).over) return false;
+  if (isNameBlocked(nameWarnings('campaign', n, { brands: (ctx && ctx.brands) || [] }))) return false;
+  return renameTargets(eligibleMembers(members, state), n).length > 0;
+}
+
+// D4 -- the Rename modal's snapshot when it opened: the eligible members' { id, name }, copied.
+export function renameSnapshot(members, state) {
+  return eligibleMembers(members, state).map((c) => ({ id: c.id, name: c.name }));
+}
+
+// D4 -- the prefill: the newest member's name (max id, groupRow's rule).
+export function newestName(members) {
+  const newest = maxBy((Array.isArray(members) ? members : []).filter(Boolean), (c) => c.id);
+  return newest && typeof newest.name === 'string' ? newest.name : '';
+}
+
+// D7 (S4) -- do the members' send times differ (not all the same instant)? False for one member.
+export function sendTimesDiffer(members) {
+  const times = new Set((Array.isArray(members) ? members : []).filter(Boolean).map((c) => sendAtMs(c)));
+  return times.size > 1;
+}
+
+// D4/D7 (S6) -- the danger line under a result list: key when any result failed, else null. The
+// Schedule modal reads its plan's `partial`; the Rename modal campaigns.group.renameSplit.
+export function resultNote(results, key) {
+  return key && (Array.isArray(results) ? results : []).some((r) => r && !r.ok) ? key : null;
 }
 
 // D4 -- a member's To send for the modal: null for an automation; { state } while its audience

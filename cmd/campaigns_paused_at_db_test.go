@@ -113,7 +113,7 @@ func TestCampaignPausedAtWriter(t *testing.T) {
 	}
 
 	// I2 -- the sender's too-many-errors auto-pause: the manager store's UpdateCampaignStatus.
-	st := newManagerStore(h.q, h.app.core, nil, h.db, log.New(io.Discard, "", 0))
+	st := newManagerStore(h.q, h.app.core, nil, h.db, log.New(io.Discard, "", 0), nil)
 	auto := h.pausedAtCampaign("Auto-paused", models.CampaignStatusRunning)
 	start = h.dbNow()
 	if err := st.UpdateCampaignStatus(auto, models.CampaignStatusPaused); err != nil {

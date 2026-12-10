@@ -457,8 +457,9 @@
         <!-- Campaign mode (D9): the analytics glyph opens Campaign Analytics with every member id of the
              row as shown. Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D2 and CAMPAIGN-GROUP-MANAGE-SPEC D2:
              Start, Pause, Cancel, Preview and Delete act when campaignGroups.mjs::groupActionState
-             says so, else render disabled with its hover; Schedule "Not yet available", Clone "Not
-             available for a group". The glyphs are campaignGroups.mjs's GROUP_ACTIONS table.
+             says so, else render disabled with its hover; Clone "Not available for a group".
+             CAMPAIGN-GROUP-RENAME-SPEC D2/D6: Rename (first) and Schedule act the same way. The glyphs
+             are campaignGroups.mjs's GROUP_ACTIONS table.
              CAMPAIGN-INSPECT-ROW-SPEC D4: Inspect is the inspection row below them. -->
         <div v-if="props.row.group" class="group-actions" data-cy="group-actions">
           <div class="group-glyph-row">
@@ -505,6 +506,12 @@
           </div>
         </div>
         <div v-else>
+          <!-- Integrations CAMPAIGN-GROUP-RENAME-SPEC D2 -- a member row holds an empty placeholder where its
+               group row has the Rename glyph, so the glyph columns stay aligned. -->
+          <a v-if="isGroupMember(props.row)" href="#" data-disabled aria-label=" " class="glyph-placeholder"
+            data-cy="member-rename-placeholder">
+            <b-icon icon="pencil-outline" size="is-small" class="is-invisible" />
+          </a>
           <!-- Integrations CAMPAIGN-INSPECT-ROW-SPEC D6 -- with the gate on, every non-optin row shows
                the Inspect glyph for every user who sees the row, always: coloured/marked/labelled per
                D2 (the server's review_state and the page's click overlay), clicking per D5 (open the
@@ -615,6 +622,15 @@
         :duplicates="groupModal.duplicates" :backlog="groupModal.backlog" :results="groupModal.results"
         :busy="groupModal.busy" @confirm="confirmGroupModal" @close="closeGroupModal" />
     </b-modal>
+
+    <!-- Integrations CAMPAIGN-GROUP-RENAME-SPEC D4 -- the group Rename confirm (one name for the set). -->
+    <b-modal scroll="keep" :aria-modal="true" :active="!!groupRename" :width="760"
+      :can-cancel="groupRename && groupRename.busy ? false : ['escape', 'x', 'outside']" @close="closeGroupRename">
+      <group-rename-modal v-if="groupRename" :members="groupRename.members" :state="groupRename.state"
+        :initial-name="groupRename.initialName" :rows="groupRename.rows" :list-brands="listBrands"
+        :brands="brandRows" :results="groupRename.results" :busy="groupRename.busy"
+        @confirm="confirmGroupRename" @close="closeGroupRename" />
+    </b-modal>
   </section>
 </template>
 
@@ -626,6 +642,7 @@ import CampaignPreview from '../components/CampaignPreview.vue';
 import CopyText from '../components/CopyText.vue';
 import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import GroupActionModal from '../components/GroupActionModal.vue';
+import GroupRenameModal from '../components/GroupRenameModal.vue';
 import InspectButton from '../components/InspectButton.vue';
 import { isSendPlus } from '../langs';
 import {
@@ -663,6 +680,7 @@ import {
   GROUP_ACTIONS, flattenGroups, tablePaging, inspectButtonOrder, groupOpenPlan, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
   resumeBacklog, runGroupInspect, isInspectable,
+  eligibleMembers, narrowsSet, newestName, renameConfirmable, renameSnapshot, runGroupRename,
   displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds, supersededIds,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import {
@@ -692,6 +710,7 @@ export default Vue.extend({
     EmptyPlaceholder,
     CopyText,
     GroupActionModal,
+    GroupRenameModal,
     InspectButton,
   },
 
@@ -743,6 +762,8 @@ export default Vue.extend({
       inspectOverlay: {},
       groupBusy: {},
       groupModal: null,
+      // Integrations CAMPAIGN-GROUP-RENAME-SPEC D4 -- the group Rename modal's state, or null.
+      groupRename: null,
       inspectPollID: null,
       inspectPolling: false,
       // PAGE-STATE-SPEC D7 -- true while a restored list id awaits validation (mounted).
@@ -941,6 +962,9 @@ export default Vue.extend({
       }
       if (action === 'preview') {
         this.groupPreview(row);
+      } else if (action === 'rename') {
+        // CAMPAIGN-GROUP-RENAME-SPEC D4 -- its own modal (the action modal has no input).
+        this.openGroupRename(row);
       } else {
         // CAMPAIGN-GROUP-MANAGE-SPEC D2a -- every modal action is its plan (null: nothing).
         this.openGroupModal(row, action);
@@ -1197,7 +1221,8 @@ export default Vue.extend({
         }
         return;
       }
-      const state = groupActionState(action, members, this.groupCtx);
+      // CAMPAIGN-GROUP-RENAME-SPEC D6 -- `now` as the modal opens (Schedule's past-send-time check).
+      const state = groupActionState(action, members, { ...this.groupCtx, now: Date.now() });
       const prevStatus = {};
       members.forEach((c) => {
         prevStatus[c.id] = c.status;
@@ -1214,8 +1239,9 @@ export default Vue.extend({
         },
         prevStatus,
         filterOn: filterOn(campaignFilterParams(this.filterState())),
-        duplicates: plan.startChecks ? duplicateLangPairs(members) : [],
-        backlog: plan.startChecks && resumeBacklog(members),
+        // CAMPAIGN-GROUP-RENAME-SPEC D7 -- the plan's flags; the duplicate line reads the eligible members.
+        duplicates: plan.dupCheck ? duplicateLangPairs(eligibleMembers(members, state)) : [],
+        backlog: plan.backlog && resumeBacklog(members),
         results: null,
         busy: false,
       };
@@ -1247,6 +1273,83 @@ export default Vue.extend({
         return;
       }
       this.groupModal = null;
+    },
+
+    // Integrations CAMPAIGN-GROUP-RENAME-SPEC D4 -- as openGroupModal: refetch, re-find the group by
+    // key (not found: campaigns.group.changed), snapshot the eligible members. The modal's name, its
+    // checks and its result are campaignGroups.mjs's.
+    async openGroupRename(row) {
+      if (!this.groupCtx.canManage) {
+        return;
+      }
+      Vue.set(this.groupBusy, row.key, true);
+      let data = null;
+      try {
+        data = await this.refreshCampaigns();
+      } finally {
+        Vue.delete(this.groupBusy, row.key);
+      }
+      if (this.isGone) {
+        return;
+      }
+      const members = data ? freshGroupMembers(data.results, row.key) : null;
+      if (!members) {
+        if (data) {
+          this.$utils.toast(this.$t('campaigns.group.changed'));
+        }
+        return;
+      }
+      const state = groupActionState('rename', members, this.groupCtx);
+      if (!state.enabled) {
+        return;
+      }
+      this.groupRename = {
+        rowKey: row.key,
+        members: [...members],
+        state: {
+          ...state,
+          eligible: [...state.eligible],
+          skipped: [...state.skipped],
+          blocked: [...state.blocked],
+        },
+        snapshot: renameSnapshot(members, state),
+        initialName: newestName(members),
+        rows: memberRows(data.results),
+        results: null,
+        busy: false,
+      };
+    },
+
+    // D4 -- the confirm: the snapshot's members whose name differs, quiet, one at a time, every one
+    // attempted (campaignGroups.mjs::runGroupRename); then the result list and one refetch.
+    async confirmGroupRename(name) {
+      const m = this.groupRename;
+      if (!m || m.busy || m.results || !renameConfirmable(m.state, name, m.members, { brands: this.brandRows })) {
+        return;
+      }
+      m.busy = true;
+      Vue.set(this.groupBusy, m.rowKey, true);
+      try {
+        m.results = await runGroupRename(m.snapshot, name, this.$api);
+      } finally {
+        m.busy = false;
+        Vue.delete(this.groupBusy, m.rowKey);
+      }
+      if (!this.isGone) {
+        this.refreshCampaigns();
+      }
+    },
+
+    closeGroupRename() {
+      if (this.groupRename && this.groupRename.busy) {
+        return;
+      }
+      this.groupRename = null;
+    },
+
+    // D2 -- a member row of an expanded group (it holds the Rename placeholder).
+    isGroupMember(row) {
+      return !!row && this.expandedMemberIds.has(row.id);
     },
 
     // D7 -- the clone prompt: `Clone<N> <name>`, N over every campaign whose name carries the base
@@ -1941,6 +2044,11 @@ export default Vue.extend({
         canManage: this.$can('campaigns:manage_all', 'campaigns:manage'),
         reviewEnabled: !!this.serverConfig.review_enabled,
         inspecting: new Set(this.runningInspectIds()),
+        // CAMPAIGN-GROUP-RENAME-SPEC D2/D3/D6 -- the admin rename pair, a set-narrowing filter, and
+        // the time (the modal opens with a fresh one).
+        adminRename: this.$can('campaigns:manage_all') && this.$can('campaigns:review_structure'),
+        narrowed: narrowsSet(this.filterState()),
+        now: Date.now(),
       };
     },
 

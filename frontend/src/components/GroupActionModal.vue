@@ -1,6 +1,7 @@
 <template>
   <!-- Integrations CAMPAIGN-GROUP-ACTIONS-SPEC D4/D5, CAMPAIGN-GROUP-MANAGE-SPEC D2a/D3/D4 -- the group
-       Start / Pause / Cancel / Delete confirm, one component for all four. Built from the refetched list
+       Start / Pause / Cancel / Delete confirm, one component for all four (CAMPAIGN-GROUP-RENAME-SPEC D7:
+       and Schedule). Built from the refetched list
        (the parent); the state (groupActionState) is the snapshot taken when it opened, and the confirm
        sends exactly its eligible ids. Its title, section heading, button, dismiss and outcome words
        come only from the action plan (campaignGroups.mjs::groupActionPlan) -- never an action name.
@@ -26,10 +27,18 @@
           a: d.a.name, b: d.b.name, lang: langText(d.lang), list: d.list.name,
         }) }}
       </p>
+      <!-- CAMPAIGN-GROUP-RENAME-SPEC D7 -- the plan's showSendAt: the members' send times differ. -->
+      <p v-if="timesDiffer" class="has-text-warning-dark" data-cy="group-send-times-differ">
+        {{ $t('campaigns.group.sendTimesDiffer') }}
+      </p>
 
       <!-- The result list, once confirmed (D4/D5). -->
       <div v-if="results" data-cy="group-results">
         <h5 class="title is-6">{{ $t('campaigns.group.results') }}</h5>
+        <!-- CAMPAIGN-GROUP-RENAME-SPEC D7 (S6) -- the plan's partial line when a member failed. -->
+        <p v-if="partialNote" class="has-text-danger" data-cy="group-result-partial">
+          {{ $t(partialNote) }}
+        </p>
         <ul>
           <li v-for="r in results" :key="`r-${r.id}`" :data-cy="`group-result-${r.id}`">
             <strong>{{ nameOf(r.id) }}</strong> —
@@ -54,6 +63,10 @@
             <li v-for="c in sections.will" :key="`will-${c.id}`">
               <strong>{{ c.name }}</strong>
               <span class="is-size-7 has-text-grey">{{ detailOf(c) }}</span>
+              <!-- CAMPAIGN-GROUP-RENAME-SPEC D7 -- the plan's showSendAt: the send time, as the list row shows it. -->
+              <span v-if="plan.showSendAt && c.sendAt" class="is-size-7" :data-cy="`group-send-at-${c.id}`">
+                · {{ $utils.niceDate(c.sendAt, true) }}
+              </span>
               <!-- CAMPAIGN-GROUP-MANAGE-SPEC D4 (M8) -- a member with send history reads differently. -->
               <b-tag v-if="sentMarked(c)" type="is-warning" class="is-small" :data-cy="`group-has-sent-${c.id}`">
                 {{ $t('campaigns.group.hasSent', { num: $utils.formatNumber(c.sent) }) }}
@@ -101,7 +114,8 @@
 <script>
 import Vue from 'vue';
 import {
-  confirmable, hasSent, memberToSend, modalSections, reasonDanger, reasonKey, resultWarnings, reviewLinkAttrs,
+  confirmable, hasSent, memberToSend, modalSections, reasonDanger, reasonKey, resultNote, resultWarnings, reviewLinkAttrs,
+  sendTimesDiffer,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { langColumnText } from '../naming.mjs'; // eslint-disable-line import/extensions
 
@@ -109,7 +123,7 @@ export default Vue.extend({
   name: 'GroupActionModal',
 
   props: {
-    // campaignGroups.mjs::groupActionPlan(action) -- start, pause, cancel or delete.
+    // campaignGroups.mjs::groupActionPlan(action) -- start, pause, schedule, cancel or delete.
     plan: { type: Object, required: true },
     // The group's members from the refetched list, in member order.
     members: { type: Array, default: () => [] },
@@ -136,6 +150,16 @@ export default Vue.extend({
 
     count() {
       return this.state.eligible.length;
+    },
+
+    // CAMPAIGN-GROUP-RENAME-SPEC D7 -- the eligible members' send times are not all one instant.
+    timesDiffer() {
+      return this.plan.showSendAt && sendTimesDiffer(this.sections.will);
+    },
+
+    // D7 (S6) -- the plan's partial line, iff a result failed.
+    partialNote() {
+      return resultNote(this.results, this.plan.partial);
     },
   },
 

@@ -887,6 +887,14 @@ export const changeCampaignStatus = async (id, status, { quiet = false } = {}) =
   { loading: models.campaigns, camelCase: campaignCamel(''), disableToast: quiet },
 );
 
+// Integrations CAMPAIGN-GROUP-RENAME-SPEC D4 (R8) -- the name-only rename (PUT /api/campaigns/:id/name);
+// `quiet` (the group Rename) adds disableToast, as changeCampaignStatus's does.
+export const renameCampaign = async (id, name, { quiet = false } = {}) => http.put(
+  `/api/campaigns/${id}/name`,
+  { name },
+  { loading: models.campaigns, camelCase: campaignCamel(''), disableToast: quiet },
+);
+
 export const updateCampaignArchive = async (id, data) => http.put(
   `/api/campaigns/${id}/archive`,
   data,

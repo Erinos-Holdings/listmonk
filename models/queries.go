@@ -296,6 +296,13 @@ type Queries struct {
 	RenameList       *sqlx.Stmt `query:"rename-list"`
 	RenameTemplate   *sqlx.Stmt `query:"rename-template"`
 
+	// Fork (utm_campaign frozen at first send) -- queries/campaign_utm.sql,
+	// integrations CAMPAIGN-GROUP-RENAME-SPEC D8-D12.
+	GetCampaignUTM         *sqlx.Stmt `query:"get-campaign-utm"`
+	FreezeCampaignUTM      *sqlx.Stmt `query:"freeze-campaign-utm"`
+	SetCampaignUTM         *sqlx.Stmt `query:"set-campaign-utm"`
+	GetUnfrozenCampaignIDs *sqlx.Stmt `query:"get-unfrozen-campaign-ids"`
+
 	// Fork (campaign review) -- queries/reviews.sql, CAMPAIGN-INSPECT-SPEC D5.
 	GetCampaignReviewCurrent     *sqlx.Stmt `query:"get-campaign-review-current"`
 	InsertCampaignReview         *sqlx.Stmt `query:"insert-campaign-review"`

@@ -147,19 +147,62 @@ func (l *linkFallbacks) resolve(c *models.Campaign) cachedFallback {
 // failed or unmapped read is never trusted, so the next click retries) and "" when it still does
 // not resolve -- the slug part is then omitted.
 func (l *linkFallbacks) utmSlug(c models.Campaign) string {
+	slug, _ := l.utmSlugMapped(c)
+	return slug
+}
+
+// utmSlugMapped is utmSlug plus whether the brand resolved (mapped) -- the one slug resolver the
+// click path and the freeze share (integrations CAMPAIGN-GROUP-RENAME-SPEC D9).
+func (l *linkFallbacks) utmSlugMapped(c models.Campaign) (string, bool) {
 	if c.ID == 0 {
-		return ""
+		return "", false
 	}
 	l.mu.Lock()
 	e, ok := l.byID[c.ID]
 	l.mu.Unlock()
 	if ok && e.mapped && time.Since(e.at) < linkCacheTTL {
-		return e.slug
+		return e.slug, true
 	}
 	if r := l.resolve(&c); r.mapped {
-		return r.slug
+		return r.slug, true
 	}
-	return ""
+	return "", false
+}
+
+// knownUnmapped reports whether the campaign's cached brand-mapping entry is fresh (inside
+// linkCacheTTL) and unmapped -- the claim hook then skips it, so an idle automation whose brand does
+// not resolve is retried at most once per linkCacheTTL (CAMPAIGN-GROUP-RENAME-SPEC D10).
+func (l *linkFallbacks) knownUnmapped(id int) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e, ok := l.byID[id]
+	return ok && !e.mapped && time.Since(e.at) < linkCacheTTL
+}
+
+// freezeUTM is the ONE freeze (integrations CAMPAIGN-GROUP-RENAME-SPEC D9): a campaign that already
+// has a campaign_utm row returns it; otherwise the standard value is computed with the click path's
+// own slug resolver and linkresolve.UTMCampaign, inserted (source 'send', the first freeze wins) and
+// read back. It freezes only when the brand resolves -- unresolved, or a mapping read error, returns
+// frozen = false and writes nothing. c must carry the campaign's id, name and attribs (lists are
+// loaded by id when absent). A database error is returned as is.
+func (l *linkFallbacks) freezeUTM(c models.Campaign) (string, bool, error) {
+	if c.ID == 0 {
+		return "", false, nil
+	}
+	if v, ok, err := l.core.GetCampaignUTM(c.ID); err != nil {
+		return "", false, err
+	} else if ok {
+		return v, true, nil
+	}
+	slug, mapped := l.utmSlugMapped(c)
+	if !mapped {
+		return "", false, nil
+	}
+	v, err := l.core.FreezeCampaignUTM(c.ID, linkresolve.UTMCampaign(slug, c.Name, c.Lang()))
+	if err != nil {
+		return "", false, err
+	}
+	return v, true, nil
 }
 
 // campaignByUUID loads (and caches) the campaign row behind a tracked link's campaign UUID —
@@ -245,7 +288,14 @@ func (l *linkFallbacks) applyUTM(dest string, camp models.Campaign) string {
 	tpls := l.ko.StringMap("app.utm_params")
 	info := linkresolve.CampaignInfo{ID: camp.ID, Name: camp.Name}
 	if usesUTMCampaign(tpls) {
-		info.UTMCampaign = linkresolve.UTMCampaign(l.utmSlug(camp), camp.Name, camp.Lang())
+		// Fork (integrations CAMPAIGN-GROUP-RENAME-SPEC D11) -- the value frozen at the first send when
+		// the campaign has one (it rides on the cached campaign row, so a D12 change shows within
+		// linkCacheTTL); else the standard value computed live, as before.
+		if camp.UTMCampaign.Valid {
+			info.UTMCampaign = camp.UTMCampaign.String
+		} else {
+			info.UTMCampaign = linkresolve.UTMCampaign(l.utmSlug(camp), camp.Name, camp.Lang())
+		}
 	}
 	params := linkresolve.RenderUTMParams(tpls, info)
 	return linkresolve.ApplyUTM(dest, l.hostUnion(), params)

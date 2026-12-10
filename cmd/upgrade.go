@@ -153,6 +153,8 @@ var migList = []migFunc{
 	{"v6.2.53", migrations.V6_2_53},
 	// Fork migration (erinos): Claude connector access -- users.connector_access (BOOLEAN NOT NULL DEFAULT FALSE; written only by user administration, read by the connector from GET /api/profile), switched on for rjackson and kbrophy (the connector's deployed allowlist) only by the run that adds the column (integrations listmonk/CONNECTOR-ACCESS-SPEC D1) — see internal/migrations/v6.2.54.go.
 	{"v6.2.54", migrations.V6_2_54},
+	// Fork migration (erinos): utm_campaign frozen at first send -- campaign_utm (one row per sent campaign: the utm_campaign its clicks carry, source send = frozen at the first claim or set = the admin endpoint; written only by the server, no row = computed live) (integrations listmonk/CAMPAIGN-GROUP-RENAME-SPEC D8) — see internal/migrations/v6.2.55.go.
+	{"v6.2.55", migrations.V6_2_55},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

@@ -29,6 +29,9 @@ type store struct {
 	// transaction on db, in a goroutine tracked by snapshots (the tests Wait on it).
 	db        *sqlx.DB
 	snapshots sync.WaitGroup
+	// Fork (utm_campaign frozen at first send, integrations CAMPAIGN-GROUP-RENAME-SPEC D10) -- the
+	// freeze's owner (the slug resolver's); nil = no claim hook (the tests that build a bare store).
+	utm *linkFallbacks
 }
 
 type runningCamp struct {
@@ -41,13 +44,14 @@ type runningCamp struct {
 	Lang sql.NullString `db:"lang"`
 }
 
-func newManagerStore(q *models.Queries, c *core.Core, m media.Store, db *sqlx.DB, lo *log.Logger) *store {
+func newManagerStore(q *models.Queries, c *core.Core, m media.Store, db *sqlx.DB, lo *log.Logger, lf *linkFallbacks) *store {
 	return &store{
 		queries: q,
 		core:    c,
 		media:   m,
 		db:      db,
 		log:     lo,
+		utm:     lf,
 	}
 }
 
@@ -91,7 +95,54 @@ func (s *store) NextCampaigns(currentIDs []int64, sentCounts []int64) ([]*models
 			s.snapshotShopLinkAudience(id, name, brands)
 		}(c.ID, c.Name, brands)
 	}
+
+	// Fork (utm_campaign frozen at first send, integrations CAMPAIGN-GROUP-RENAME-SPEC D10) -- every
+	// start (direct, scheduled, an automation) is returned here; freeze each returned campaign that
+	// has no campaign_utm row yet. Inert to the send: out is never changed or reordered, and every
+	// error or panic is logged and swallowed.
+	s.freezeClaimed(out)
 	return out, nil
+}
+
+// freezeClaimed is D10's hook: one read of which claimed ids have no campaign_utm row, then
+// linkFallbacks.freezeUTM for each over its full row (the claim's row carries no lists). A campaign
+// whose cached brand-mapping entry is fresh and unmapped is skipped (an idle automation comes back
+// every scan), so an unresolved one is retried at most once per linkCacheTTL. A broadcast it could
+// not freeze is tried again at its next claim. Written whatever app.utm_enable / app.utm_params say.
+func (s *store) freezeClaimed(out []*models.Campaign) {
+	if s.utm == nil || len(out) == 0 {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			s.logf("panic freezing utm_campaign at the claim: %v\n%s", r, debug.Stack())
+		}
+	}()
+
+	ids := make([]int, 0, len(out))
+	for _, c := range out {
+		if c != nil {
+			ids = append(ids, c.ID)
+		}
+	}
+	missing, err := s.core.UnfrozenCampaignIDs(ids)
+	if err != nil {
+		s.logf("error reading frozen utm_campaign rows at the claim: %v", err)
+		return
+	}
+	for _, id := range missing {
+		if s.utm.knownUnmapped(id) {
+			continue
+		}
+		full, err := s.core.GetCampaign(id, "", "")
+		if err != nil {
+			s.logf("error loading campaign %d to freeze its utm_campaign: %v", id, err)
+			continue
+		}
+		if _, _, err := s.utm.freezeUTM(full); err != nil {
+			s.logf("error freezing utm_campaign for campaign %d: %v", id, err)
+		}
+	}
 }
 
 // snapshotShopLinkAudience runs the D2 snapshot for one claimed broadcast (fork, shop-link rate,

@@ -108,7 +108,7 @@ func TestShopLinkAudienceSnapshot(t *testing.T) {
 	db := h.db
 
 	var buf bytes.Buffer
-	st := newManagerStore(h.q, h.app.core, nil, db, log.New(&buf, "", 0))
+	st := newManagerStore(h.q, h.app.core, nil, db, log.New(&buf, "", 0), nil)
 
 	newList := func(name string) int {
 		var id int
@@ -343,7 +343,7 @@ func TestShopLinkAudiencePanicRecovered(t *testing.T) {
 	q := *h.q
 	q.SnapshotCampaignShopLinkAudience = nil
 	var buf bytes.Buffer
-	st := newManagerStore(&q, h.app.core, nil, db, log.New(&buf, "", 0))
+	st := newManagerStore(&q, h.app.core, nil, db, log.New(&buf, "", 0), nil)
 
 	var list, sub, camp int
 	if err := db.Get(&list, `INSERT INTO lists (uuid, name, type, optin, tags) VALUES (gen_random_uuid(), 'Ruze', 'public', 'single', '{brand:ruze}') RETURNING id`); err != nil {
@@ -394,7 +394,7 @@ func TestShopLinkAudiencePanicRecovered(t *testing.T) {
 func TestShopLinkSnapshotNoCampaignRace(t *testing.T) {
 	h := newLinkHarness(t)
 	db := h.db
-	st := newManagerStore(h.q, h.app.core, nil, db, log.New(&bytes.Buffer{}, "", 0))
+	st := newManagerStore(h.q, h.app.core, nil, db, log.New(&bytes.Buffer{}, "", 0), nil)
 
 	var list, sub, camp int
 	if err := db.Get(&list, `INSERT INTO lists (uuid, name, type, optin, tags) VALUES (gen_random_uuid(), 'Ruze', 'public', 'single', '{brand:ruze}') RETURNING id`); err != nil {

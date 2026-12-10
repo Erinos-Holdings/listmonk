@@ -66,6 +66,8 @@ SELECT id FROM camp;
 SELECT  c.*,
         -- Fork (naming standard, NAMING-STANDARD-SPEC D10) -- the former name, NULL when none.
         (SELECT f.name FROM former_names f WHERE f.kind = 'campaign' AND f.id = c.id) AS former_name,
+        -- Fork (integrations CAMPAIGN-GROUP-RENAME-SPEC D11) -- the frozen utm_campaign, NULL until frozen.
+        (SELECT u.utm_campaign FROM campaign_utm u WHERE u.campaign_id = c.id) AS utm_campaign,
         COUNT(*) OVER () AS total,
         (
             SELECT COALESCE(ARRAY_TO_JSON(ARRAY_AGG(l)), '[]') FROM (
@@ -202,6 +204,8 @@ LIMIT (CASE WHEN CARDINALITY($1::INT[]) > 0 THEN NULL ELSE $7::INT END);
 SELECT campaigns.*,
     -- Fork (naming standard, NAMING-STANDARD-SPEC D10) -- the former name, NULL when none.
     (SELECT f.name FROM former_names f WHERE f.kind = 'campaign' AND f.id = campaigns.id) AS former_name,
+    -- Fork (integrations CAMPAIGN-GROUP-RENAME-SPEC D11) -- the frozen utm_campaign, NULL until frozen.
+    (SELECT u.utm_campaign FROM campaign_utm u WHERE u.campaign_id = campaigns.id) AS utm_campaign,
     COALESCE(CASE WHEN $4 = 'default' THEN campaigns.frozen_template_body END, templates.body, (SELECT body FROM templates WHERE is_default = true LIMIT 1), '') AS template_body
     FROM campaigns
     LEFT JOIN templates ON (

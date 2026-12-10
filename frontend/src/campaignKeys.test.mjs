@@ -156,3 +156,19 @@ test('M7: deleteCampaign takes { quiet } -> disableToast, as changeCampaignStatu
   assert.match(groups, /api\.deleteCampaign\(id, \{ quiet: true \}\)/);
   assert.doesNotMatch(groups, /deleteCampaigns\(/);
 });
+
+// Integrations CAMPAIGN-GROUP-RENAME-SPEC R8 -- renameCampaign PUTs /api/campaigns/:id/name with
+// { name }; quiet adds disableToast; the response is camelCased like every campaign read.
+test('R8: renameCampaign PUTs /api/campaigns/:id/name with { name }; { quiet } -> disableToast', () => {
+  const src = readFileSync(new URL('./api/index.js', import.meta.url), 'utf8');
+  const start = src.indexOf('export const renameCampaign = ');
+  assert.ok(start >= 0, 'renameCampaign exported');
+  const end = src.indexOf('\nexport ', start + 1);
+  const b = src.slice(start, end < 0 ? undefined : end);
+  assert.match(b, /^export const renameCampaign = async \(id, name, \{ quiet = false \} = \{\}\) =>/);
+  assert.match(b, /http\.put\(\s*`\/api\/campaigns\/\$\{id\}\/name`,\s*\{ name \},/);
+  assert.match(b, /disableToast: quiet \}/);
+  assert.match(b, /camelCase: campaignCamel\(''\)/);
+  const groups = readFileSync(new URL('./campaignGroups.mjs', import.meta.url), 'utf8');
+  assert.match(groups, /api\.renameCampaign\(id, n, \{ quiet: true \}\)/);
+});

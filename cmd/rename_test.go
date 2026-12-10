@@ -18,6 +18,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -256,7 +258,10 @@ func TestRenameFormerNameRule(t *testing.T) {
 // I3.
 func TestRenameGuards(t *testing.T) {
 	h := newLinkHarness(t)
-	camp := sqlCampaign(t, h, "Plain", "draft", 0)
+	// Integrations CAMPAIGN-GROUP-RENAME-SPEC D1: a campaign editor (here manage_all without
+	// review_structure) now renames a draft, paused or scheduled campaign, so the refused campaign is a
+	// started one (running); the list and template cases are unchanged.
+	camp := sqlCampaign(t, h, "Plain", "running", 0)
 	list := sqlList(t, h, "Plain list", "private", nil)
 	tpl := sqlTemplate(t, h, "Plain template")
 
@@ -320,6 +325,170 @@ func TestRenameGuards(t *testing.T) {
 	}
 	if _, ok := formerRow(t, h, "template", official); ok {
 		t.Fatal("a refused rename recorded a former name")
+	}
+}
+
+// --- Integrations CAMPAIGN-GROUP-RENAME-SPEC R1, R2 (the campaign name endpoint's two grants) ---
+
+var allStatuses = []string{"draft", "scheduled", "running", "paused", "finished", "cancelled"}
+
+func editableStatus(s string) bool { return s == "draft" || s == "paused" || s == "scheduled" }
+
+// R1 -- the route admits campaigns:manage_all and campaigns:manage, and the handler decides: the admin
+// rename pair in every status; a campaign editor (with or without review_structure, manage or
+// manage_all) only through the per-campaign check and while the STORED status is editable.
+func TestRenameCampaignGrants(t *testing.T) {
+	h := newLinkHarness(t)
+
+	// The route, as registered.
+	src, err := os.ReadFile("handlers.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := `g\.PUT\("/api/campaigns/:id/name", pm\(hasID\(a\.RenameCampaign\), "campaigns:manage_all", "campaigns:manage"\)\)`
+	if !regexp.MustCompile(re).MatchString(string(src)) {
+		t.Fatalf("handlers.go does not register %s", re)
+	}
+	route := h.app.auth.Perm(h.app.RenameCampaign, "campaigns:manage_all", "campaigns:manage")
+
+	mine := sqlList(t, h, "ACME Mine", "private", []string{"brand:acme"})
+	other := sqlList(t, h, "OTHER Theirs", "private", []string{"brand:other"})
+
+	type grantCase struct {
+		name     string
+		user     auth.User
+		editable int // want for draft/paused/scheduled
+		started  int // want for running/finished/cancelled
+	}
+	editor := perms("editor", auth.PermCampaignsManage, auth.PermCampaignsGetAll, auth.PermListGetAll)
+	editorAll := perms("editorAll", auth.PermCampaignsManageAll, auth.PermCampaignsGetAll, auth.PermListGetAll)
+	cases := []grantCase{
+		{"admin renamer", renamer, http.StatusOK, http.StatusOK},
+		{"campaigns:manage without review_structure", editor, http.StatusOK, http.StatusForbidden},
+		{"campaigns:manage_all without review_structure", editorAll, http.StatusOK, http.StatusForbidden},
+	}
+	for _, gc := range cases {
+		for _, status := range allStatuses {
+			id := sqlCampaign(t, h, "Old "+status, status, mine)
+			want := gc.started
+			if editableStatus(status) {
+				want = gc.editable
+			}
+			code, msg := nameCall(t, h, route, http.MethodPut, id, renameBody("New "+status), gc.user)
+			if code != want {
+				t.Fatalf("%s, %s: %d %s, want %d", gc.name, status, code, msg, want)
+			}
+			wantName := "Old " + status
+			if want == http.StatusOK {
+				wantName = "New " + status
+			} else if !strings.Contains(msg, "renamed by an admin") {
+				t.Fatalf("%s, %s: refusal %q is not naming.renameStarted", gc.name, status, msg)
+			}
+			if got := storedName(t, h, "campaigns", id); got != wantName {
+				t.Fatalf("%s, %s: stored %q, want %q", gc.name, status, got, wantName)
+			}
+		}
+	}
+
+	// A list-scoped campaigns:manage user: their lists only.
+	scoped := func(name string, p ...string) auth.User {
+		u := perms(name, p...)
+		u.GetListIDs = []int{mine}
+		u.ManageListIDs = []int{mine}
+		u.ListPermissionsMap = map[int]map[string]struct{}{mine: {auth.PermListGet: {}, auth.PermListManage: {}}}
+		return u
+	}
+	listEditor := scoped("listEditor", auth.PermCampaignsManage, auth.PermCampaignsGet)
+	inDraft := sqlCampaign(t, h, "In draft", "draft", mine)
+	if code, msg := nameCall(t, h, route, http.MethodPut, inDraft, renameBody("In renamed"), listEditor); code != http.StatusOK {
+		t.Fatalf("list-scoped editor, own draft: %d %s", code, msg)
+	}
+	outDraft := sqlCampaign(t, h, "Out draft", "draft", other)
+	if code, _ := nameCall(t, h, route, http.MethodPut, outDraft, renameBody("Out renamed"), listEditor); code != http.StatusForbidden {
+		t.Fatalf("list-scoped editor, a draft outside their lists: %d, want 403", code)
+	}
+
+	// review_structure without manage_all is not the admin pair: a list-scoped manage user holding it
+	// is still refused a started campaign in their lists and any campaign outside them.
+	listReviewer := scoped("listReviewer", auth.PermCampaignsManage, auth.PermCampaignsGet, auth.PermCampaignsReviewStructure)
+	inRunning := sqlCampaign(t, h, "In running", "running", mine)
+	if code, _ := nameCall(t, h, route, http.MethodPut, inRunning, renameBody("In run renamed"), listReviewer); code != http.StatusForbidden {
+		t.Fatalf("list-scoped editor + review_structure, own running campaign: %d, want 403", code)
+	}
+	if code, _ := nameCall(t, h, route, http.MethodPut, outDraft, renameBody("Out renamed"), listReviewer); code != http.StatusForbidden {
+		t.Fatalf("list-scoped editor + review_structure, a draft outside their lists: %d, want 403", code)
+	}
+	for id, want := range map[int]string{inRunning: "In running", outDraft: "Out draft"} {
+		if got := storedName(t, h, "campaigns", id); got != want {
+			t.Fatalf("a refused rename wrote %q", got)
+		}
+	}
+
+	// Neither manage permission: refused by the route (and by the handler on its own).
+	reader := perms("reader", auth.PermCampaignsGetAll, auth.PermCampaignsReviewStructure, auth.PermListGetAll, auth.PermListManageAll)
+	if code, _ := nameCall(t, h, route, http.MethodPut, inDraft, renameBody("Reader"), reader); code != http.StatusForbidden {
+		t.Fatalf("no manage permission through the route: %d, want 403", code)
+	}
+	if code, _ := nameCall(t, h, h.app.RenameCampaign, http.MethodPut, inDraft, renameBody("Reader"), reader); code != http.StatusForbidden {
+		t.Fatalf("no manage permission at the handler: %d, want 403", code)
+	}
+}
+
+// R2 -- the editor grant changes nothing after the grant: TestRenameWritesNameOnly's I1 cases (the
+// name ONLY, updated_at not bumped) for the editable statuses, the former-name rule, the exempt
+// refusals and the name rule, all as a campaign editor without review_structure.
+func TestRenameEditorGrantAfterTheGrant(t *testing.T) {
+	h := newLinkHarness(t)
+	list := sqlList(t, h, "ACME Old list", "private", []string{"brand:acme", `"from:Acme <hello@acme.test>"`})
+	editor := perms("editor", auth.PermCampaignsManage, auth.PermCampaignsGetAll, auth.PermListGetAll)
+	call := func(id int, name string) (int, string) {
+		return nameCall(t, h, h.app.RenameCampaign, http.MethodPut, id, renameBody(name), editor)
+	}
+
+	for _, status := range []string{"draft", "scheduled", "paused"} {
+		old := "Old " + status + " name that is far longer than thirty"
+		id := sqlCampaign(t, h, old, status, list)
+		before := rowExcept(t, h, "campaigns", id)
+		if code, msg := call(id, "  New "+status+"  "); code != http.StatusOK {
+			t.Fatalf("%s: %d %s", status, code, msg)
+		}
+		if got := storedName(t, h, "campaigns", id); got != "New "+status {
+			t.Fatalf("%s: name %q", status, got)
+		}
+		if after := rowExcept(t, h, "campaigns", id); after != before {
+			t.Fatalf("%s: the rename changed more than the name\n before %s\n after  %s", status, before, after)
+		}
+		if f, ok := formerRow(t, h, "campaign", id); !ok || f != old {
+			t.Fatalf("%s: former name %q %v, want %q", status, f, ok, old)
+		}
+		// The exact former name is accepted back verbatim (D1's accepted exception) and deletes the row.
+		if code, msg := call(id, old); code != http.StatusOK {
+			t.Fatalf("%s: rename back: %d %s", status, code, msg)
+		}
+		if _, ok := formerRow(t, h, "campaign", id); ok || storedName(t, h, "campaigns", id) != old {
+			t.Fatalf("%s: rename back did not restore verbatim", status)
+		}
+	}
+
+	// The name rule and the exempt refusals hold under the editor grant.
+	id := sqlCampaign(t, h, "Plain", "draft", list)
+	if code, _ := call(id, strings.Repeat("x", 31)); code != http.StatusBadRequest {
+		t.Fatalf("over 30 accepted: %d", code)
+	}
+	for _, into := range []string{"CATALOG x", "Official x"} {
+		if code, _ := call(id, into); code != http.StatusBadRequest {
+			t.Fatalf("renamed into %q: %d", into, code)
+		}
+	}
+	cat := sqlCampaign(t, h, "CATALOG 01-button", "draft", list)
+	if code, _ := call(cat, "Button"); code != http.StatusBadRequest {
+		t.Fatalf("CATALOG rename: %d", code)
+	}
+	if storedName(t, h, "campaigns", id) != "Plain" || storedName(t, h, "campaigns", cat) != "CATALOG 01-button" {
+		t.Fatal("a refused rename wrote")
+	}
+	if code, _ := call(999999, "X"); code != http.StatusNotFound {
+		t.Fatalf("missing campaign -> %d, want 404", code)
 	}
 }
 

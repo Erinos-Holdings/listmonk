@@ -1915,3 +1915,15 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER doc_callout_events_append_only
     BEFORE UPDATE OR DELETE OR TRUNCATE ON doc_callout_events
     FOR EACH STATEMENT EXECUTE FUNCTION doc_callout_events_append_only();
+
+-- Fork (utm_campaign frozen at first send, integrations listmonk/CAMPAIGN-GROUP-RENAME-SPEC D8).
+-- Mirrored in internal/migrations/v6.2.55.go (keep the two identical; v6_2_55_db_test.go asserts it
+-- verbatim). The utm_campaign a sent campaign's clicks carry -- source 'send' (frozen at the first
+-- claim) or 'set' (the admin endpoint). Written only by the server; no row = computed live.
+DROP TABLE IF EXISTS campaign_utm CASCADE;
+CREATE TABLE IF NOT EXISTS campaign_utm (
+    campaign_id  INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+    utm_campaign TEXT NOT NULL,
+    source       TEXT NOT NULL CHECK (source IN ('send', 'set')),
+    frozen_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
