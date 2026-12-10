@@ -33,6 +33,7 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'sms-admin', label: 'docs.smsAdmin' }),
   Object.freeze({ slug: 'sunset-policy', label: 'docs.sunsetPolicy' }),
   Object.freeze({ slug: 'unsubscribes', label: 'docs.unsubscribes' }),
+  Object.freeze({ slug: 'views-and-opens', label: 'docs.viewsAndOpens' }),
   Object.freeze({ slug: 'not-receiving', label: 'docs.notReceiving' }),
 ]);
 

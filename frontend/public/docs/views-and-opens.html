@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Views, Opens and Engagement: why opens cannot be counted exactly, what each screen's Views figure counts, and which opens the sunset, win-back, Unengaged 60d, Brand health and the Gmail gap rely on. Listed in the Documentation library (docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Views, Opens and Engagement</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Analytics · Engagement · What an open really is</div>
+  <h1>Views, Opens and Engagement</h1>
+  <div class="meta">Robbie Jackson · 2026-12-09 · Rules as built Dec 9, 2026. Example counts are point-in-time.</div>
+</header>
+<p class="lede">A "view" (an open) is the least reliable number in email. Machines open email for people, and some people read email without us ever seeing it. This page explains why, what each Views figure on the site counts, which of our rules depend on opens, and which opens each rule trusts. It is the one place to start. The linked pages hold the detail.</p>
+<p class="meta">Related: <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a> (every number on the Analytics page) · <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (holds, win-back and Unengaged 60d) · <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (Brand health and the Gmail gap).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>A view is an image load</h3><p>We see that the email's images were fetched. We do not see who or what fetched them.</p></div>
+  <div class="card"><h3>Most views are not people</h3><p>About two thirds of recent view events came from one unnamed source that is almost certainly automatic.</p></div>
+  <div class="card"><h3>Three levels of trust</h3><p>A click is nearly always a person. A Gmail or Yahoo open is a person. Any other view might be a machine.</p></div>
+  <div class="card"><h3>Rules use the level they need</h3><p>Sunset trusts only clicks, Gmail opens and purchases. Reports show every view and label where it came from.</p></div>
+</div>
+
+<h2 id="why">Why can't we just count who opened an email?</h2>
+<p>Every email carries a tiny invisible image. When that image is loaded, we record a view. That is the only signal an email can send back, and four things distort it:</p>
+<div class="tablewrap"><table>
+  <tr><th>What happens</th><th>Effect on Views</th><th>Can we tell?</th></tr>
+  <tr><td>Apple Mail's privacy feature loads the images automatically, whether or not the person reads the email</td><td>Too high</td><td>Not reliably. See the next section</td></tr>
+  <tr><td>Company mail-security scanners load the images, and often follow the links, while pretending to be an ordinary browser</td><td>Too high</td><td>No. They look like a person on a Windows browser</td></tr>
+  <tr><td>Gmail and Yahoo load the images through their own servers</td><td>Correct, but the location and device are the mail service's, not the reader's</td><td>Yes. These fetches name themselves</td></tr>
+  <tr><td>Outlook and similar apps block images until the reader allows them</td><td>Too low. A person can read every email and never show a view</td><td>No. We only know it once they have loaded images at least once</td></tr>
+</table></div>
+<p>So Views is too high for some people and too low for others, and the two errors do not cancel out. No email platform can fix this. What we can do is label each view by where it came from and choose carefully which ones a rule relies on.</p>
+<div class="warn"><b>Nothing was recorded before Aug 31, 2026.</b><p>Open and click tracking began that day. An older campaign with no views was not measured. The source of each view (the email client) is recorded only from a later release, and earlier views show as Unknown.</p></div>
+
+<h2 id="trust">Which opens can we trust?</h2>
+<p>Each view and click is labelled with the software that made the request. That gives a ladder, from most to least trustworthy:</p>
+<div class="tablewrap"><table>
+  <tr><th>Signal</th><th>What it tells us</th><th>How far to trust it</th></tr>
+  <tr><td>A purchase</td><td>A real person bought from the brand</td><td>Certain, but it says nothing about email</td></tr>
+  <tr><td>A click</td><td>Someone followed a link</td><td>High. A few security scanners follow links too</td></tr>
+  <tr><td>A view through Gmail's image proxy</td><td>A person opened the email in Gmail. Gmail loads images only on a real open</td><td>High. We call this a <b>Gmail-confirmed open</b></td></tr>
+  <tr><td>A view through Yahoo Mail</td><td>A person opened it in Yahoo or AOL. It works the same way as Gmail</td><td>High</td></tr>
+  <tr><td>A view from Outlook or Thunderbird</td><td>A person allowed images in an app that blocks them</td><td>Good, but rare. Most of these readers show no view</td></tr>
+  <tr><td>A view from a browser (Windows, Android, Mac, iOS)</td><td>A person reading webmail, or a security scanner posing as a browser</td><td>Mixed. A ceiling on people, not a count</td></tr>
+  <tr><td>A view from Apple Mail</td><td>A person, or Apple's automatic fetch</td><td>Low. The two cannot be told apart</td></tr>
+  <tr><td>A view from the unnamed client ("bare Mozilla")</td><td>Software that gives no name at all</td><td>Lowest. Almost certainly automatic</td></tr>
+</table></div>
+<div class="callout"><p><b>What is the unnamed client?</b> We believe most of it is Apple Mail's privacy feature, which is known to fetch images without naming itself. We have not proven it, so the table calls it what it is: unnamed. The evidence is strong. In the example below, iPhone browsers made 4,130 clicks but only 87 views, so iPhone readers' opens are being recorded somewhere else, and the unnamed row is the only one large enough to hold them.</p></div>
+
+<h2 id="example">What does this look like in real numbers?</h2>
+<p>The Dashboard's Email clients table for the 31 days up to Dec 9, 2026, all brands together. These are events, so one person can appear several times.</p>
+<div class="tablewrap"><table>
+  <tr><th>Source of the view</th><th>View events</th><th>Share</th><th>Click events</th></tr>
+  <tr><td>Unnamed client (bare Mozilla)</td><td>115,330</td><td>65.7%</td><td>0</td></tr>
+  <tr><td>Gmail and Yahoo (confirmed opens)</td><td>34,694</td><td>19.8%</td><td>0*</td></tr>
+  <tr><td>Browsers, Outlook, Thunderbird (client software)</td><td>21,928</td><td>12.5%</td><td>12,161 (4,130 on iPhone browsers, which made 87 views)</td></tr>
+  <tr><td>Apple Mail</td><td>3,200</td><td>1.8%</td><td>13</td></tr>
+  <tr><td>Other</td><td>463</td><td>0.3%</td><td>1</td></tr>
+  <tr><td>All view events</td><td>175,615</td><td>100%</td><td>12,283**</td></tr>
+</table></div>
+<p class="note">* A click is labelled with the browser the link opened in, never the mail app, so Gmail and Yahoo readers' clicks are counted in the browser row. ** Includes 108 clicks by link previews and declared automated fetches, which made no views.</p>
+<p>Two readings matter. Two of every three view events came from the unnamed source, so a raw open rate is mostly automatic activity. And only about one view event in five is an open we can confirm was a person.</p>
+
+<h2 id="where">Where do I see Views, and what does each figure count?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Where</th><th>What it counts</th><th>Machine opens included?</th></tr>
+  <tr><td>Campaigns page, Stats column</td><td>People: each subscriber once per campaign, as a rate over Sent</td><td>Yes, all of them</td></tr>
+  <tr><td>Analytics, Campaign pane: Views chart</td><td>The same people count, over the dates you pick</td><td>Yes</td></tr>
+  <tr><td>Analytics, Campaign pane: Email clients table</td><td>People, split by the source of the view, with the four trust tiers underneath</td><td>Yes, but labelled, so you can see them</td></tr>
+  <tr><td>Analytics, Campaign pane: Location table</td><td>People per country</td><td>Yes. Views are located at the mail service's servers, so use the Clicks column for where readers are</td></tr>
+  <tr><td>Analytics: Gmail gap (Campaign and Matrix panes)</td><td>Confirmed opens only: Gmail readers and Yahoo readers, each over their own recipients</td><td>No</td></tr>
+  <tr><td>Dashboard: Email clients table</td><td>Events over the last 31 days. One person opening three times is three</td><td>Yes, labelled. This is the table in the example above</td></tr>
+  <tr><td>Brands › Health: Engagement</td><td>The view rate of the brand's last 3 broadcasts</td><td>Yes</td></tr>
+  <tr><td>Matrices: Views columns</td><td>The same people count as the Campaigns page</td><td>Yes</td></tr>
+</table></div>
+<p>The Dashboard counts events and every other screen counts people, so their totals never match. That is by design, not an error.</p>
+
+<h2 id="rules">Which rules depend on opens, and which opens do they trust?</h2>
+<p>"Engaged" has more than one meaning on the site. Each rule uses the level of trust that fits its job: the more a rule can cost a person, the stricter the proof it needs.</p>
+<div class="tablewrap"><table>
+  <tr><th>Rule</th><th>What it decides</th><th>What counts</th><th>Machine opens count?</th></tr>
+  <tr><td>Sunset (hold at 180 days, suppression at 365)</td><td>Whether a brand keeps mailing a person at all</td><td>A click (not Manage Preferences), a Gmail-confirmed open, or a paid order</td><td>No. Apple and unnamed opens are ignored, or nobody with an iPhone would ever be sunset</td></tr>
+  <tr><td>Win-back</td><td>Whether a former customer placed on hold comes back to regular sends</td><td>The same as sunset. Win-back is the sunset rule applied to people who start on hold</td><td>No</td></tr>
+  <tr><td>Unengaged 60d (a switch on each campaign)</td><td>Whether to skip a quiet person for one send</td><td>Any view or any click in 60 days</td><td>Yes, on purpose. See below</td></tr>
+  <tr><td>Brand health: Engagement</td><td>A warning chip when a brand's view rate is under 20%, red under 10%</td><td>Every view</td><td>Yes. Read it as a trend, not a true open rate</td></tr>
+  <tr><td>Gmail gap</td><td>A prompt to check whether Gmail put a campaign in spam</td><td>Gmail and Yahoo confirmed opens</td><td>No</td></tr>
+  <tr><td>Sunset safety check</td><td>Skips a brand's daily sunset run if its latest broadcast shows zero views</td><td>Any view</td><td>Yes. Its only job is to notice broken tracking</td></tr>
+</table></div>
+<h3>Why sunset is strict</h3>
+<p>Sunset can stop a person's email for good, so it must not be fooled in either direction. If machine opens counted, people who never read would stay on the list forever and hurt inbox placement. So it accepts only proof that a person acted. A purchase counts because some real readers, such as Outlook users with images off, can never show an open.</p>
+<h3>Why Unengaged 60d is generous</h3>
+<p>Unengaged 60d skips a person for one send only, and only when their silence means something. It looks only at Gmail and Yahoo/AOL addresses that were sent at least 3 of the brand's broadcasts in 60 days. Anyone who has ever read our mail in Outlook or Thunderbird is always sent, because their silence proves nothing. Any view at all keeps a person in, including an automatic one. The limit to know: a Gmail address read in Apple Mail shows automatic opens, so that person never looks quiet and is never skipped.</p>
+<h3>Why win-back taught us this</h3>
+<p>On the English Younique win-back, 14.9% of Gmail recipients showed a view. Only 0.03% (6 of 20,446) showed a Gmail-confirmed open. Gmail had put the campaign in spam, and the views were machines inspecting it. The plain Views figure looked healthy the whole time. The Gmail gap was built so that cannot be missed again.</p>
+
+<h2 id="how-to-read">How should I read and report opens?</h2>
+<ul class="plain">
+  <li><b>Lead with clicks.</b> When you need "people did something", use the click rate. Use sales when you need results.</li>
+  <li><b>Treat Views as a ceiling.</b> The true number of readers is lower than Views for Apple users and higher for Outlook users. Never quote Views as "people who read it".</li>
+  <li><b>Compare like with like.</b> An open rate is useful against the same brand's earlier campaigns, where the mix of mail apps is similar. Do not compare brands, and do not compare with a campaign sent before Aug 31, 2026.</li>
+  <li><b>Check Gmail with the Gmail gap.</b> Never judge Gmail inbox placement from Views, from the Location table or from the trust tiers. Wait about two days after a send.</li>
+  <li><b>Never add the trust tiers together.</b> No sum of them is a "real opens" number.</li>
+  <li><b>A blank is not a zero.</b> Unknown means the view was made before that detail was recorded.</li>
+</ul>
+
+<h2 id="transparency">What are we doing to make this visible?</h2>
+<ul class="plain">
+  <li><b>Every view is labelled by its source.</b> The Email clients tables show the machine rows by name instead of hiding them inside one total.</li>
+  <li><b>Trust tiers are shown separately.</b> "From client software", "Via a provider proxy", "Declared machines" and "No tier claimed" are never summed, so the site never publishes a "real opens" figure the data cannot support.</li>
+  <li><b>Uncertain labels say so.</b> The largest row is called "Unnamed client", not "Apple", because we have not proven what it is.</li>
+  <li><b>The rules with consequences ignore machine opens.</b> Sunset and win-back accept only clicks, Gmail-confirmed opens and purchases.</li>
+  <li><b>The Gmail gap gives one machine-free read</b> of whether Gmail readers are opening, with Yahoo as the comparison.</li>
+  <li><b>We keep no personal trail.</b> Only the label is stored, never the raw request or an IP address. That protects subscribers, and it also means old views can never be relabelled.</li>
+  <li><b>Every table explains itself.</b> The notes under each chart and table say what is counted and what is not.</li>
+</ul>
+
+<h2 id="next">What more could we do?</h2>
+<div class="eyebrow">Proposals · not built · none is decided</div>
+<ol class="flow">
+  <li><b>Show Confirmed opens beside Views.</b><span>Put the Gmail and Yahoo confirmed open rate next to Views on the Campaigns page and the Views chart: a floor next to the ceiling. The Gmail gap already computes it, so this is a display change.</span></li>
+  <li><b>Settle what the unnamed client is.</b><span>Test whether it is Apple's privacy feature. If it is, name it, move the automatic opens out of the Apple Mail row, and correct the note under the table.</span></li>
+  <li><b>Base Brand health's Engagement on a firmer number.</b><span>It uses the plain view rate, which machine opens inflate, so a brand can read green while few people open. Confirmed opens or clicks would be a truer signal. The 20% and 10% lines would need to be set again.</span></li>
+  <li><b>Count Yahoo-confirmed opens for sunset.</b><span>Sunset accepts a Gmail-confirmed open today. Yahoo opens work the same way and could count too. This is a policy change for the decision record on Brands › Usage.</span></li>
+  <li><b>Flag instant opens.</b><span>A view within seconds of delivery is almost always a machine. Marking those needs no personal data and would separate some scanner traffic that now looks like a person.</span></li>
+  <li><b>Review Unengaged 60d's "any view" rule.</b><span>Decide whether an automatic open should keep a Gmail address in a mid-promotion send. The rule is not yet on the decision record (see Sunset Policy, Pending decisions).</span></li>
+  <li><b>Say "ceiling" wherever Views appears.</b><span>Add a short hover note to every Views figure that links to this page.</span></li>
+</ol>
+
+<h2 id="sources">Sources</h2>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The tracking, email client and trust tier rules, the sunset engagement rule, Unengaged 60d, Brand health and the Gmail gap as built on Dec 9, 2026.</li>
+  <li><span class="pill">Internal</span> The Dashboard's Email clients table for the 31 days up to Dec 9, 2026 (the example figures).</li>
+  <li><span class="pill">Internal</span> The Gmail gap run of Nov 6, 2026 (the Younique win-back figures).</li>
+  <li><span class="pill">Internal</span> <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> and the Brands › Usage decision record, which are the authority for the sunset and win-back rules summarised here.</li>
+</ul>
+</div>
+</body>
+</html>
