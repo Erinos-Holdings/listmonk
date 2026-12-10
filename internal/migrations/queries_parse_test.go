@@ -481,6 +481,23 @@ func TestGmailGapRecipientsAgree(t *testing.T) {
 			t.Errorf("grecip lacks %s", want)
 		}
 	}
+	// GMAIL-GAP-BASE-SPEC D1/I3 -- grecip leaves out every skip row (no reason filter) and every
+	// brand_hold_rows pair per list row (the gheld CTE, the one function called once per campaign).
+	if !strings.Contains(grecip, "WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)") {
+		t.Error("grecip does not exclude every campaign_smart_skips row of the campaign")
+	}
+	if strings.Contains(grecip, "reason") {
+		t.Error("grecip's skip exclusion carries a reason filter")
+	}
+	if !strings.Contains(grecip, "FROM gheld bh") ||
+		!strings.Contains(grecip, "bh.campaign_id = k.id AND bh.list_id = m.list_id AND bh.subscriber_id = m.subscriber_id") {
+		t.Error("grecip does not drop a brand-held list row (gheld, per list row)")
+	}
+	gq0 := qs[gap].Query
+	if i, j := strings.Index(gq0, "gheld AS MATERIALIZED ("), strings.Index(gq0, "glists AS ("); i < 0 || j < i ||
+		!strings.Contains(gq0[i:j], "CROSS JOIN LATERAL brand_hold_rows(k.id) bh") {
+		t.Error("gheld does not call brand_hold_rows per selected campaign")
+	}
 	// The send path's language expression, verbatim, is the one in next-campaign-subscribers.
 	if !strings.Contains(qs["next-campaign-subscribers"].Query, `COALESCE(NULLIF(LOWER(LEFT(s.attribs->>'lang', 2)), ''), 'en')`) {
 		t.Error("next-campaign-subscribers no longer carries the language expression grecip copies")
@@ -685,9 +702,11 @@ func TestAudienceQueriesParse(t *testing.T) {
 	if !strings.Contains(qs["snapshot-campaign-shop-link-audience"].Query, "k.reason = 'audience'") {
 		t.Error("snapshot-campaign-shop-link-audience (a delivery reader) does not exclude audience-skipped members")
 	}
-	// Stage 4 R1 -- the Gmail gap's recipients (grecip) are a delivery reader too.
-	if !strings.Contains(qs["get-campaign-gmail-gap"].Query, "sk.reason = 'audience'") {
-		t.Error("get-campaign-gmail-gap (a delivery reader) does not exclude audience-skipped members")
+	// Stage 4 R1 -- the Gmail gap's recipients (grecip) are a delivery reader too; since
+	// GMAIL-GAP-BASE-SPEC D1 they leave out every skip row, audience included, with no reason filter.
+	if gq := qs["get-campaign-gmail-gap"].Query; !strings.Contains(gq, "FROM campaign_smart_skips sk WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)") ||
+		strings.Contains(gq, "sk.reason") {
+		t.Error("get-campaign-gmail-gap (a delivery reader) does not exclude every skipped member, audience included, without a reason filter")
 	}
 	// The old reason name is read nowhere.
 	for name, q := range qs {

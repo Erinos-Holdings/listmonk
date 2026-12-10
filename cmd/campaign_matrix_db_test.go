@@ -483,7 +483,10 @@ func TestCampaignMatrixDB(t *testing.T) {
 // last_subscriber_id (not date-bounded), with openers the DISTINCT recipients holding a gmail-proxy
 // (resp. yahoo) view in [from, to] in BOTH tracking modes; NULL on a journey; gap_thresholds the
 // gmailGap of the newest ses document that carries one, verbatim (a newer document without it never
-// nulls it). The threshold numbers here are fixtures, never the live values.
+// nulls it). The threshold numbers here are fixtures, never the live values. GMAIL-GAP-BASE-SPEC
+// I1/I2: a member with a skip row of any reason (lookback, NULL, audience) and, with
+// app.brand_hold_scope true, a member held on a sibling list of the brand count in neither the
+// recipients nor the openers; with the switch false the held member counts.
 func TestCampaignGmailGapDB(t *testing.T) {
 	h := newLinkHarness(t)
 	t.Cleanup(func() { ko.Set("privacy.individual_tracking", true) })
@@ -527,6 +530,18 @@ func TestCampaignGmailGapDB(t *testing.T) {
 	y1 := sub("y1@yahoo.com", "enabled", "", conf)
 	y2 := sub("y2@aol.co.uk", "enabled", "", conf)
 	y3 := sub("y3@ymail.com", "enabled", "", conf)
+	// GMAIL-GAP-BASE-SPEC D1 (I1/I2) -- members the sender leaves out, each with a proxy view: a skip
+	// row of a non-audience reason, one with a NULL reason, an audience skip, and a member held on a
+	// sibling non-transactional list of listS's brand (listS is tagged brand:acme for it).
+	h.db.MustExec(`UPDATE lists SET tags = '{brand:acme}' WHERE id = $1`, listS)
+	listH := h.baList("Gap acme newsletter", "private", "single")
+	h.db.MustExec(`UPDATE lists SET tags = '{brand:acme}' WHERE id = $1`, listH)
+	gSkipLookback := sub("g9@gmail.com", "enabled", "", conf)
+	gSkipNull := sub("g10@gmail.com", "enabled", "", conf)
+	ySkipAudience := sub("y7@yahoo.com", "enabled", "", conf)
+	gHeld := sub("g11@gmail.com", "enabled", "", conf)
+	h.db.MustExec(`INSERT INTO subscriber_lists (subscriber_id, list_id, status, meta) VALUES ($1, $2, 'unsubscribed',
+		'{"hold": {"reason": "never-engaged", "rule": "r1", "at": "2026-05-01T00:00:00Z"}}'::JSONB)`, gHeld, listH)
 	y4 := sub("y4@rocketmail.com", "enabled", "", map[int]string{listD: "unconfirmed"}) // double opt-in, unconfirmed: out
 	y5 := sub("y5@yahoo.de", "enabled", "", map[int]string{listD: "confirmed"})
 	o1 := sub("o1@example.com", "enabled", "", conf)
@@ -539,6 +554,20 @@ func TestCampaignGmailGapDB(t *testing.T) {
 	h.db.MustExec(`UPDATE campaigns SET started_at = $2::TIMESTAMPTZ, last_subscriber_id = $3, attribs = '{"lang": "en"}' WHERE id = $1`, bG, ts(dayAt(5)), y5)
 	h.db.MustExec(`UPDATE campaigns SET evergreen = TRUE, started_at = $2::TIMESTAMPTZ, last_subscriber_id = $3 WHERE id = $1`, jG, ts(dayAt(30)), y6)
 	h.db.MustExec(`INSERT INTO campaign_send_hours (campaign_id, hour, n) VALUES ($1, DATE_TRUNC('hour', $2::TIMESTAMPTZ), 3)`, jG, ts(dayAt(2)))
+	skip := func(s int, reason *string) {
+		h.db.MustExec(`INSERT INTO campaign_smart_skips (campaign_id, subscriber_id, journey_campaign_id, journey_sent_at, reason)
+			VALUES ($1, $2, $3, NOW(), $4)`, bG, s, jG, reason)
+	}
+	sp := func(s string) *string { return &s }
+	skip(gSkipLookback, sp("lookback"))
+	skip(gSkipNull, nil)
+	skip(ySkipAudience, sp("audience"))
+	holdScope := func(v string) {
+		h.db.MustExec(`INSERT INTO settings (key, value) VALUES ('app.brand_hold_scope', $1::JSONB)
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, v)
+	}
+	holdScope("true")
+	t.Cleanup(func() { holdScope("false") })
 
 	view := func(c, s int, client string, at time.Time) {
 		h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client, created_at) VALUES ($1, NULLIF($2, 0), $3, $4::TIMESTAMPTZ)`, c, s, client, ts(at))
@@ -560,6 +589,11 @@ func TestCampaignGmailGapDB(t *testing.T) {
 		view(c, g8, "gmail-proxy", dayAt(4)) // past the checkpoint
 		view(c, y6, "yahoo", dayAt(4))
 		view(c, 0, "gmail-proxy", dayAt(4)) // no subscriber
+		// GMAIL-GAP-BASE-SPEC -- left out of the send: in neither the recipients nor the openers.
+		view(c, gSkipLookback, "gmail-proxy", dayAt(2))
+		view(c, gSkipNull, "gmail-proxy", dayAt(2))
+		view(c, ySkipAudience, "yahoo", dayAt(2))
+		view(c, gHeld, "gmail-proxy", dayAt(2))
 	}
 
 	ip := func(n int) *int { return &n }
@@ -635,6 +669,14 @@ func TestCampaignGmailGapDB(t *testing.T) {
 			t.Fatalf("%s: gmail_gap early range %s, want %s", name("gmail_gap"), baJSON(g.Rows[0].counts), baJSON(want))
 		}
 	}
+
+	// GMAIL-GAP-BASE-SPEC I2 -- with app.brand_hold_scope false (the rule dark) the held member is a
+	// recipient and an opener again; the three skipped members stay out whatever the switch.
+	holdScope("false")
+	if got, want := gapType(time.Unix(0, 0).UTC(), time.Now()).Rows[0].counts, (counts{ip(4), ip(2), ip(4), ip(2)}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("hold scope off: gmail_gap broadcast counts %s, want %s", baJSON(got), baJSON(want))
+	}
+	holdScope("true")
 
 	// gap_thresholds = the NEWEST ses document's campaignThresholds.gmailGap, verbatim.
 	ses := func(day string, doc string) {

@@ -765,6 +765,11 @@ SELECT COALESCE(clicks.n, 0) AS "count", COALESCE(clicks.kind, aud.kind) AS kind
 -- the rows and computes the rates and the gap. The openers come from ONE pre-aggregated pass over
 -- campaign_views (gviews, one row per campaign and subscriber with a proxy view in the range),
 -- joined once to the recipients -- a person counts once whatever the tracking mode.
+-- Fork (integrations GMAIL-GAP-BASE-SPEC D1) -- the base is the members the send was addressed to,
+-- the send predicate INCLUDING both of the sender's exclusions -- every campaign_smart_skips row of
+-- the campaign, whatever its reason, and every brand_hold_rows pair, read per list row exactly as
+-- next-campaign-subscribers reads it (a member still qualifying through another list stays in).
+-- Holds are read as they stand now, not at the send (D2).
 WITH camps AS (
     SELECT id, evergreen FROM campaigns WHERE id = ANY($1::INT[])
 ),
@@ -776,6 +781,15 @@ gviews AS (
     WHERE NOT k.evergreen AND cv.subscriber_id IS NOT NULL AND cv.client IN ('gmail-proxy', 'yahoo')
         AND cv.created_at >= $2 AND cv.created_at <= $3
     GROUP BY 1, 2
+),
+-- The brand-hold pairs, computed ONCE per selected campaign (as the claim's held CTE is) so grecip
+-- anti-joins to them per list row; MATERIALIZED so it is not inlined into a per-row SubPlan. The
+-- function is dark unless app.brand_hold_scope is the JSONB true.
+gheld AS MATERIALIZED (
+    SELECT k.id AS campaign_id, bh.list_id, bh.subscriber_id
+    FROM camps k
+    CROSS JOIN LATERAL brand_hold_rows(k.id) bh
+    WHERE NOT k.evergreen
 ),
 glists AS (
     SELECT DISTINCT cl.list_id FROM campaign_lists cl JOIN camps k ON (k.id = cl.campaign_id) WHERE NOT k.evergreen
@@ -802,11 +816,13 @@ grecip AS (
                   WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'
                   ELSE m.sl_status != 'unsubscribed' END)
         AND (c.attribs->>'lang' IS NULL OR m.lang2 = c.attribs->>'lang')
-        -- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D3; CHARITY-AUDIENCE-SPEC D4, Stage 4
-        -- R1) -- a DELIVERY reader, so a member the claim recorded with reason audience (never sent) is
-        -- no recipient. Only audience -- the existing Smart Sending behaviour is unchanged.
+        -- Fork (integrations GMAIL-GAP-BASE-SPEC D1) -- a DELIVERY reader, so a member the claim recorded
+        -- as skipped (any reason, NULL included -- never sent) is no recipient.
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
-            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id AND sk.reason = 'audience')
+            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)
+        -- A list row brand_hold_rows returns does not qualify the member (the send path's own rule).
+        AND NOT EXISTS (SELECT 1 FROM gheld bh
+            WHERE bh.campaign_id = k.id AND bh.list_id = m.list_id AND bh.subscriber_id = m.subscriber_id)
 ),
 gcnt AS (
     SELECT r.campaign_id,
