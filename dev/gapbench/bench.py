@@ -78,6 +78,10 @@ class DB:
     def run(self, stmt, ids, frm, to, runs, off, explain=False):
         arr = "'{" + ",".join(map(str, ids)) + "}'"
         pre = f"SET statement_timeout = '{self.timeout}s';\n"
+        if getattr(self, "generic", False):
+            # The application PREPAREs this statement, so after five runs on a connection Postgres
+            # may switch to the generic plan (parameters unknown) -- the plan that ran 17 s live.
+            pre += "SET plan_cache_mode = force_generic_plan;\n"
         if off:
             pre += "SET enable_hashjoin = off;\nSET enable_mergejoin = off;\n"
         pre += f"PREPARE q(INT[], TIMESTAMPTZ, TIMESTAMPTZ) AS {stmt};\n"
@@ -150,9 +154,12 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--timeout", type=int, default=300, help="statement_timeout in seconds per run")
     ap.add_argument("--explain", type=int)
+    ap.add_argument("--generic", action="store_true",
+                    help="force the generic plan (what a prepared statement can fall to after five runs)")
     o = ap.parse_args()
 
     db = DB(o.db, o.timeout)
+    db.generic = o.generic
     ref, live = statement(REFERENCE), statement(LIVE)
     if ref == live:
         raise SystemExit("the live statement equals the reference -- nothing to compare")

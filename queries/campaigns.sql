@@ -850,14 +850,20 @@ gaud AS MATERIALIZED (
 -- The openers' side, one row per campaign and subscriber with a proxy view in [$2, $3] at or under
 -- the checkpoint. A DELIVERY reader -- a member the claim recorded as skipped (any reason, NULL
 -- included -- never sent) is no recipient, so the skip test carries no reason filter.
+-- The checkpoint and date tests sit INSIDE the aggregates, not in WHERE, so campaign_views is
+-- reached by campaign_id only. In WHERE the planner (a generic plan above all, where the dates are
+-- unknown) may walk the created_at or subscriber_id index once per campaign. A view above the
+-- checkpoint or outside the range leaves g and y false or NULL, which count as no view.
 gviews AS MATERIALIZED (
     SELECT cv.campaign_id, cv.subscriber_id, c.key_id,
-        BOOL_OR(cv.client = 'gmail-proxy') AS g, BOOL_OR(cv.client = 'yahoo') AS y
+        BOOL_OR(cv.client = 'gmail-proxy' AND cv.subscriber_id <= c.last_subscriber_id
+            AND cv.created_at >= $2 AND cv.created_at <= $3) AS g,
+        BOOL_OR(cv.client = 'yahoo' AND cv.subscriber_id <= c.last_subscriber_id
+            AND cv.created_at >= $2 AND cv.created_at <= $3) AS y
     FROM gcamp c
     JOIN campaign_views cv ON (cv.campaign_id = c.id)
-    WHERE cv.subscriber_id IS NOT NULL AND cv.subscriber_id <= c.last_subscriber_id
+    WHERE cv.subscriber_id IS NOT NULL
         AND cv.client IN ('gmail-proxy', 'yahoo')
-        AND cv.created_at >= $2 AND cv.created_at <= $3
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
             WHERE sk.campaign_id = cv.campaign_id AND sk.subscriber_id = cv.subscriber_id)
     GROUP BY 1, 2, 3
