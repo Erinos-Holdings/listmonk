@@ -74,7 +74,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">Deliverability · Engagement · The policy and its open questions</div>
   <h1>Sunset Policy</h1>
-  <div class="meta">Robbie Jackson · 2026-12-10 · Summarises the Brands › Usage decision record and the decisions of Nov 29 and Dec 10, 2026. Counts are point-in-time.</div>
+  <div class="meta">Robbie Jackson · [D7: the go-live date] · Summarises the Brands › Usage decision record and the decisions of Nov 29 and Dec 10, 2026. Counts are point-in-time.</div>
 </header>
 <p class="lede">Sunset is how we stop mailing people who have stopped responding, so the people who do respond keep getting our emails in their inbox. It is a pause with a way back, never an unsubscribe. This page puts the approved policy, the two meanings of "engaged", and how win-back uses them in one place.</p>
 <p class="meta">Related: <a href="/admin/brands" target="_blank" rel="noopener">Brands › Usage</a> (the decision record this page summarises, items 15 to 23) · <a href="/admin/docs/lifecycle-sources" target="_blank" rel="noopener">Journey Evidence Brief</a> (the case for the intervals) · <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a> (why only some opens count as engagement).</p>
@@ -91,7 +91,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="tablewrap"><table>
   <tr><th>No engagement for</th><th>What happens</th><th>Who can bring them back</th></tr>
   <tr><td>0 to 180 days</td><td>Normal sending</td><td>Not needed</td></tr>
-  <tr><td>180 to 365 days*</td><td>Regular sends stop (a hold). Re-engagement emails at day 180, 270 and 360</td><td>Any engagement: a click, a confirmed open (Gmail or Yahoo Mail) or a purchase. Or ticking the brand on Manage Preferences</td></tr>
+  <tr><td>180 to 365 days*</td><td>Regular sends stop (a hold). Re-engagement emails at day 180, 270 and 360</td><td>Any engagement: a click, a counted open or a purchase. A counted open is a confirmed open (Gmail or Yahoo Mail) or, for an address at any other mail service, an open reported by Outlook, Thunderbird or a browser on Android, iPhone, iPad or Mac. Or ticking the brand on Manage Preferences</td></tr>
   <tr><td>365 days and over</td><td>Inactivity suppression: the brand's marketing emails stop, with a confirmation email</td><td>Only the person's own action: Manage Preferences, signing up again, or opting in at checkout</td></tr>
 </table></div>
 <p class="note">*And at least 6 broadcasts received since they signed up or last came back from a hold. The check runs once a day at 8:00 AM Mountain in winter (9:00 AM in summer).</p>
@@ -101,7 +101,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="tablewrap"><table>
   <tr><th></th><th>Sunset engagement</th><th>Unengaged 60d</th></tr>
   <tr><td>The question</td><td>Is this customer relationship still alive?</td><td>Will mailing this person today help or hurt our inbox placement?</td></tr>
-  <tr><td>What counts</td><td>A click on any of the brand's emails (not the Manage Preferences link), an open we can confirm was a person (today, an open through Gmail or Yahoo Mail, AOL included), <b>or a paid order of the brand</b></td><td>An open or a click on the brand's email. <b>A purchase does not count</b></td></tr>
+  <tr><td>What counts</td><td>A click on any of the brand's emails (not the Manage Preferences link), an open we can confirm was a person (today, an open through Gmail or Yahoo Mail, AOL included), for an address at any other mail service an open reported by Outlook, Thunderbird or a browser on Android, iPhone, iPad or Mac (self-reported by the app, not confirmed), <b>or a paid order of the brand</b></td><td>An open or a click on the brand's email. <b>A purchase does not count</b></td></tr>
   <tr><td>Window</td><td>180 days</td><td>60 days</td></tr>
   <tr><td>Who it looks at</td><td>Every subscriber of the brand</td><td>Only Gmail and Yahoo/AOL addresses that were sent at least 3 of the brand's broadcasts in those 60 days. Anyone who has ever read our mail in Outlook or Thunderbird is always sent</td></tr>
   <tr><td>What it does</td><td>Holds the person: regular sends stop until they engage</td><td>Skips the person for <b>one send only</b>. Nothing is recorded against them and the next send starts fresh</td></tr>
@@ -118,7 +118,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <ul class="plain">
   <li><b>Who.</b> Former customers who opted in to the brand's newsletter in the past and never opted out, but whom we have not mailed in a long time. For Younique (October 2026) that was about 105,000 people whose last purchase was more than 90 days earlier.</li>
   <li><b>How they enter.</b> They are placed straight onto the hold, on the 180-day re-engagement list. They are not active subscribers and get no regular sends.</li>
-  <li><b>How they come back.</b> Exactly as anyone on hold does: a click, a confirmed open (Gmail or Yahoo Mail) or a purchase returns them to regular sends the next day, with no welcome email. Unsubscribing from the ask is a real opt-out.</li>
+  <li><b>How they come back.</b> Exactly as anyone on hold does: a click, a counted open (a confirmed open through Gmail or Yahoo Mail, or a named-client open for an address at any other mail service) or a purchase returns them to regular sends the next day, with no welcome email. Unsubscribing from the ask is a real opt-out.</li>
   <li><b>What happens to the rest.</b> They follow the same dates as everyone else from the day they were placed on hold: a second ask at 90 days, a last chance at 180, and inactivity suppression at 185.</li>
 </ul>
 <h3>What the Younique win-back showed (as of Nov 29, 2026)</h3>
@@ -128,8 +128,10 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>A Gmail-confirmed open</td><td>1,564</td></tr>
   <tr><td>A Yahoo-confirmed open</td><td>counted from the day Yahoo opens began to count</td><td>—</td><td>—</td><td>—</td></tr>
   <tr><td>A purchase</td><td>1,189</td><td>0</td><td>14 (1.2%)</td><td>63 (5%)</td></tr>
+  <tr><td>A named-client open (other mail services)</td><td>counted from the day these opens began to count</td><td>—</td><td>—</td><td>—</td></tr>
 </table></div>
 <p class="note">A Yahoo-confirmed open has counted as engagement since Dec 10, 2026. Before that day a Yahoo open brought nobody back, so this row starts from it.</p>
+<p class="note">A named-client open (Outlook, Thunderbird, or a browser on Android, iPhone, iPad or Mac, for an address outside Gmail and Yahoo Mail) has counted as engagement since [D7: the go-live date]. Before that day it brought nobody back, so this row starts from it.</p>
 <p>People who came back by buying are the best-behaved group: no complaints and very few unsubscribes. They also click our emails far less, which is the reason Unengaged 60d exists alongside sunset.</p>
 <p class="note">The English ask was paused at 46,272 of 71,718 when its complaint rate passed 0.1% and was cancelled on Nov 1. The 26,759 people it never reached were moved to inactivity suppression by hand on Nov 2.</p>
 <div class="warn"><b>A different thing with a similar name: the Join link.</b><p>A win-back campaign can also go to former customers who <i>never</i> subscribed, on a separate win-back list. Its Join link adds someone to the brand's main list only when they click it. Nobody on that list is a subscriber until they do, and sunset does not apply to them.</p></div>
@@ -139,7 +141,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="tablewrap"><table>
   <tr><th>#</th><th>Rule</th><th>Status</th></tr>
   <tr><td>15</td><td><b>Who it applies to.</b> Every brand that sends from listmonk, each brand on its own. Sunset is switched on when a brand is onboarded.</td><td>Approved</td></tr>
-  <tr><td>16</td><td><b>What counts as engagement.</b> A click (other than Manage Preferences), a paid order of the brand whether or not an email drove it, or an open we can confirm was a person. Automatic opens, such as Apple Mail's privacy feature, don't count.</td><td>Approved</td></tr>
+  <tr><td>16</td><td><b>What counts as engagement.</b> A click (other than Manage Preferences), a paid order of the brand whether or not an email drove it, or an open we can confirm was a person (Gmail or Yahoo Mail). For an address at any other mail service, an open reported by Outlook, Thunderbird or a browser on Android, iPhone, iPad or Mac counts too; it is self-reported by the app, not confirmed. Automatic opens (such as Apple Mail's privacy feature), unnamed software and Windows or Linux browsers don't count.</td><td>Re-approval requested Dec 2026 (the named-client open was added). Its current state is on Brands › Usage.</td></tr>
   <tr><td>17</td><td><b>0 to 180 days: normal sending.</b> This is the generous end of common practice (90 to 180 days). If complaint rates rise we will have to shorten it.</td><td>Approved</td></tr>
   <tr><td>18</td><td><b>Hold at 180 days.</b> With no engagement for 180 days and at least 6 broadcasts received, regular sends stop on every list of the brand. Every new engagement restarts the window. A hold is not an unsubscribe.</td><td>Approved</td></tr>
   <tr><td>19</td><td><b>Four emails on a fixed schedule.</b> Day 180 "Reconnect With the Brand", day 270 a second reminder, day 360 a last chance, day 365 a confirmation with a Manage Preferences button. Each is an automation Marketing builds per brand and language. A step with no running automation is simply not sent.</td><td>Approved</td></tr>

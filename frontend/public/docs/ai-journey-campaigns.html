@@ -254,7 +254,7 @@ td:first-child{font-weight:600;white-space:nowrap}
 </div>
 
 <div class="series">
-  <div class="head"><h3>Re-engagement series (Sunset flow)</h3><span>no click, confirmed open (Gmail or Yahoo) or purchase for 180 days, after at least 6 broadcasts since sign-up or the last return from a hold</span></div>
+  <div class="head"><h3>Re-engagement series (Sunset flow)</h3><span>no click, confirmed open (Gmail or Yahoo), named-client open (other mail services) or purchase for 180 days, after at least 6 broadcasts since sign-up or the last return from a hold</span></div>
   <p class="sub">Regular sends stop the day someone is held (day 180), and the first ask goes out that same day. The second and third follow at +90 and +180 days from the hold, then the confirmation at +185 (days 270, 360 and 365 at the default window). Each is an automation Marketing builds per brand, committed to all four on every brand (AI drafts exist for Thirsty Girl, Younique and RUZE so far); the Usage pane shows each step's automations by state (green running, amber paused, grey draft or scheduled, a red 0 for none), and the date schedule runs regardless.</p>
   <div class="track">
     <div class="pt" style="left:0%"><b>Day 180</b><i></i><small>Reconnect With the Brand</small></div>
@@ -322,7 +322,7 @@ td:first-child{font-weight:600;white-space:nowrap}
   <thead><tr><th>Action</th><th>Before day 365 (held)</th><th>After day 365 (suppressed)</th><th>Counts on its own?</th></tr></thead>
   <tbody>
     <tr><td>Click on any tracked link in a re-engagement email</td><td>Releases the hold; regular sends resume the next day, with no new welcome (policy item 21)</td><td>Nothing: only the person's own action brings them back (item 22)</td><td><span class="tag t-ok">Yes</span></td></tr>
-    <tr><td>Confirmed open (Gmail or Yahoo), or a purchase</td><td>Releases the hold the same way</td><td>Nothing on its own; a checkout opt-in does bring them back</td><td><span class="tag t-ok">Yes</span></td></tr>
+    <tr><td>Confirmed open (Gmail or Yahoo), a named-client open (other mail services), or a purchase</td><td>Releases the hold the same way</td><td>Nothing on its own; a checkout opt-in does bring them back</td><td><span class="tag t-ok">Yes</span></td></tr>
     <tr><td>Click on the Manage Preferences link</td><td colspan="2">Nothing by itself: the one tracked link whose click is not engagement, so that opening the page to opt out never re-subscribes anyone</td><td><span class="tag t-ext">No</span></td></tr>
     <tr><td>Ticking the brand on the Manage Preferences page</td><td>An authenticated subscribe: releases the hold at once, with no new welcome (a return from a hold, not a re-subscribe)</td><td>The same tick is the way back</td><td><span class="tag t-ok">Yes</span></td></tr>
     <tr><td>Signing up again, or opting in at checkout</td><td colspan="2">Brings them back at any stage; a new sign-up after a real opt-out is a re-subscribe and sends the Day 0 welcome again (item 5)</td><td><span class="tag t-ok">Yes</span></td></tr>

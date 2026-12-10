@@ -648,6 +648,13 @@ func TestSunsetV2Predicates_PassTableAllowlist(t *testing.T) {
 	L, Q1, Q2, Q3, Q4 := itoa(f.brandID), itoa(q1), itoa(q2), itoa(q3), itoa(q4)
 	Qs := Q1 + ", " + Q2 + ", " + Q3 + ", " + Q4
 
+	// integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D6: the seven labels the named texts carry are
+	// classifyClient's constants, so a renamed constant cannot silently empty the clause.
+	if want := []string{clientOutlookWindows, clientOutlookMac, clientOutlookMobile, clientThunderbird,
+		clientBrowserAndroid, clientBrowserIOS, clientBrowserMac}; strings.Join(sunsetNamedLabels, ",") != strings.Join(want, ",") {
+		t.Fatalf("named labels %v are not the classifyClient constants %v", sunsetNamedLabels, want)
+	}
+
 	// SUNSET-V4-SPEC §3 / K10 (2026-11-01): releases reason-scoped and final_at-excluded over the
 	// four queues and the brand list, a Gmail-open release, the decline over the four queues with
 	// its late arm, and the rule predicate's Gmail NOT IN (unchanged).
@@ -725,6 +732,15 @@ func TestSunsetV2Predicates_PassTableAllowlist(t *testing.T) {
 		"yahoo viewRelease": yahooViewRelease, "yahoo brand viewRelease": yahooBrandRelease,
 		"yahoo rule": rule + yahooList, "yahoo brand rule": brandRule + yahooBrand,
 		"yahoo count-brand rule": countRule + yahooList, "yahoo count-brand brand rule": countBrandRule + yahooBrand,
+		// integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D3/D4: with SUNSET_NAMED_CLIENT_OPENS on (Yahoo
+		// on), the rule with the named clause appended (all four combinations) and the named view
+		// release (both modes).
+		"named rule":                   rule + yahooList + sunsetNamedRule(L, cutoff("180"), false),
+		"named brand rule":             brandRule + yahooBrand + sunsetNamedRule(L, cutoff("180"), true),
+		"named count-brand rule":       countRule + yahooList + sunsetNamedRule(L, cutoff("180"), false),
+		"named count-brand brand rule": countBrandRule + yahooBrand + sunsetNamedRule(L, cutoff("180"), true),
+		"named viewRelease":            sunsetNamedRelease(L, Qs, cutoff("187"), false),
+		"named brand viewRelease":      sunsetNamedRelease(L, Qs, cutoff("187"), true),
 	} {
 		if _, _, err := f.app.core.QuerySubscribers("", pred, nil, "", models.SubscriberFilter{}, "", "", 0, 100); err != nil {
 			t.Fatalf("%s rejected: %v", name, err)
@@ -1007,4 +1023,160 @@ func TestBrandEngagement_OneDefinition(t *testing.T) {
 	view(cStep, sYahooBrand, "yahoo", soon)
 	beYahoo := "brand_engagement(" + L + ", " + since + ", 'manage-preferences.curatedfor.you', 'yahoo')"
 	want("yahoo engaged", ids("SELECT subscriber_id FROM "+beYahoo+" WHERE last_view_at IS NOT NULL"), sYahooBrand)
+
+	// integrations SUNSET-NAMED-CLIENT-OPENS-SPEC I11: a named label keeps the brand scope too -- a
+	// browser-ios view on another brand's campaign is not returned for this brand; one on this
+	// brand's campaign is.
+	sIOSOther, _ := f.sub("ios-other@x", f.brandID, "confirmed")
+	sIOSBrand, _ := f.sub("ios-brand@x", f.brandID, "confirmed")
+	view(cOther, sIOSOther, clientBrowserIOS, soon)
+	view(cStep, sIOSBrand, clientBrowserIOS, soon)
+	beIOS := "brand_engagement(" + L + ", " + since + ", 'manage-preferences.curatedfor.you', 'browser-ios')"
+	want("browser-ios engaged", ids("SELECT subscriber_id FROM "+beIOS+" WHERE last_view_at IS NOT NULL"), sIOSBrand)
+}
+
+// integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D3/D4: the seven NAMED_CLIENTS labels of
+// lib/sunset.ts, literal, in its order (the allowlist test pins them to the classifyClient
+// constants), and the texts it emits with them, copied verbatim (keep in step with that file).
+var sunsetNamedLabels = []string{"outlook-windows", "outlook-mac", "outlook-mobile", "thunderbird", "browser-android", "browser-ios", "browser-mac"}
+
+const sunsetMailbox = "open_observable_provider(subscribers.email)"
+
+func sunsetNamedIn() string {
+	q := make([]string, len(sunsetNamedLabels))
+	for i, c := range sunsetNamedLabels {
+		q[i] = "'" + c + "'"
+	}
+	return "(" + strings.Join(q, ", ") + ")"
+}
+
+// sunsetNamedRule is the D3 clause appended to the rule (after the Yahoo clause): brand mode one
+// brand_engagement call per label, list mode the list view clause with an IN list.
+func sunsetNamedRule(L, cutoff string, brand bool) string {
+	if !brand {
+		return " AND (" + sunsetMailbox + " IS NOT NULL OR subscribers.id NOT IN (SELECT v.subscriber_id FROM campaign_views v " +
+			"JOIN campaign_lists cl ON cl.campaign_id = v.campaign_id WHERE cl.list_id = " + L + " AND v.client IN " + sunsetNamedIn() +
+			" AND v.subscriber_id IS NOT NULL AND v.created_at > " + cutoff + "))"
+	}
+	parts := make([]string, len(sunsetNamedLabels))
+	for i, c := range sunsetNamedLabels {
+		parts[i] = "subscribers.id NOT IN (SELECT subscriber_id FROM brand_engagement(" + L + ", " + cutoff +
+			", 'manage-preferences.curatedfor.you', '" + c + "') WHERE last_view_at IS NOT NULL)"
+	}
+	return " AND (" + sunsetMailbox + " IS NOT NULL OR (" + strings.Join(parts, " AND ") + "))"
+}
+
+// sunsetNamedRelease is the D4 release: a covered mailbox with a named view of the brand after
+// hold.at (brand mode: the seven brand-release texts OR'd; list mode: the list view release).
+func sunsetNamedRelease(L, Qs, since string, brand bool) string {
+	releasable := "b.status = 'unsubscribed' AND b.meta ? 'hold' AND b.meta->'hold'->>'reason' = 'never-engaged' AND NOT (b.meta->'hold' ? 'final_at')"
+	if !brand {
+		return sunsetMailbox + " IS NULL AND subscribers.id IN (SELECT v.subscriber_id FROM campaign_views v " +
+			"JOIN campaign_lists cl ON cl.campaign_id = v.campaign_id " +
+			"JOIN subscriber_lists b ON b.subscriber_id = v.subscriber_id AND b.list_id = " + L + " " +
+			"WHERE cl.list_id IN (" + Qs + ", " + L + ") AND v.client IN " + sunsetNamedIn() + " AND " + releasable + " " +
+			"AND v.created_at > (b.meta->'hold'->>'at')::timestamptz)"
+	}
+	parts := make([]string, len(sunsetNamedLabels))
+	for i, c := range sunsetNamedLabels {
+		parts[i] = "subscribers.id IN (SELECT e.subscriber_id FROM brand_engagement(" + L + ", " + since +
+			", 'manage-preferences.curatedfor.you', '" + c + "') e " +
+			"JOIN subscriber_lists b ON b.subscriber_id = e.subscriber_id AND b.list_id = " + L + " " +
+			"WHERE " + releasable + " AND e.last_view_at > (b.meta->'hold'->>'at')::timestamptz)"
+	}
+	return sunsetMailbox + " IS NULL AND (" + strings.Join(parts, " OR ") + ")"
+}
+
+// TestSunsetNamedClientOpens_ReleaseAndRuleOverRows -- integrations SUNSET-NAMED-CLIENT-OPENS-SPEC
+// I11. Over rows, for a run instant 300 days after NOW(): the D4 brand-mode release selects a held
+// covered address with a browser-ios view after hold.at, never the same view on a held @gmail.com
+// or @yahoo.com address; and the D3 brand-mode rule (Yahoo on, named on) over three members past
+// the thresholds does NOT return a covered address with a browser-ios view in the window, DOES
+// return the same view on a @gmail.com address, and DOES return a covered address with no named view.
+func TestSunsetNamedClientOpens_ReleaseAndRuleOverRows(t *testing.T) {
+	f := newHoldFixture(t)
+	L := itoa(f.brandID)
+	var Qs []string
+	for i := 1; i <= 4; i++ {
+		var id int
+		if err := f.db.Get(&id, `INSERT INTO lists (uuid, name, type, optin, tags) VALUES (gen_random_uuid(), $1, 'private', 'single', $2) RETURNING id`,
+			"Brand re-engagement "+itoa(i), "{reengage:1:"+itoa(i)+"}"); err != nil {
+			t.Fatal(err)
+		}
+		Qs = append(Qs, itoa(id))
+	}
+	// Every date is relative to NOW() (the members' anchor and hold.at are NOW()), so the test does
+	// not depend on the day it runs: the run instant is NOW() + 300 days, so the rule cutoff is
+	// NOW() + 120 days and the release window opens at NOW() + 113 days.
+	run := "(NOW() + INTERVAL '300 days')"
+	cutoff := func(days string) string { return run + " - INTERVAL '" + days + " days'" }
+
+	// Six finished regular broadcasts of the brand list, started NOW() + 1..6 days -- after every
+	// member's anchor and before the rule's cutoff, so the rule members are past the thresholds.
+	camp := func(days int) int {
+		var id int
+		if err := f.db.Get(&id, `INSERT INTO campaigns (uuid, name, subject, from_email, body, messenger, template_id, status, started_at, max_subscriber_id)
+			VALUES (gen_random_uuid(), 'c', 's', 'f@x', 'b', 'email', (SELECT id FROM templates LIMIT 1), 'finished', NOW() + make_interval(days => $1), 2147483647) RETURNING id`, days); err != nil {
+			t.Fatal(err)
+		}
+		f.db.MustExec(`INSERT INTO campaign_lists (campaign_id, list_id, list_name) VALUES ($1, $2, 'x')`, id, f.brandID)
+		return id
+	}
+	var cs []int
+	for d := 1; d <= 6; d++ {
+		cs = append(cs, camp(d))
+	}
+	// A view at NOW() + 200 days: after hold.at, inside the release window and the rule's window.
+	view := func(sub int, client string) {
+		f.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id, client, created_at) VALUES ($1, $2, $3, NOW() + INTERVAL '200 days')`, cs[5], sub, client)
+	}
+	q := func(name, pred string) map[int]bool {
+		t.Helper()
+		subs, _, err := f.app.core.QuerySubscribers("", pred, nil, "", models.SubscriberFilter{}, "", "", 0, 100)
+		if err != nil {
+			t.Fatalf("%s rejected: %v\n%s", name, err, pred)
+		}
+		out := map[int]bool{}
+		for _, s := range subs {
+			out[s.ID] = true
+		}
+		return out
+	}
+	want := func(name string, got map[int]bool, ids ...int) {
+		t.Helper()
+		if len(got) != len(ids) {
+			t.Fatalf("%s = %v, want %v", name, got, ids)
+		}
+		for _, id := range ids {
+			if !got[id] {
+				t.Fatalf("%s = %v, want %v", name, got, ids)
+			}
+		}
+	}
+
+	// D4: held members (hold.at is now), each with a browser-ios view of the brand after it.
+	hCovered, _ := f.sub("held-covered@example.test", f.brandID, "confirmed")
+	hGmail, _ := f.sub("held@gmail.com", f.brandID, "confirmed")
+	hYahoo, _ := f.sub("held@yahoo.com", f.brandID, "confirmed")
+	f.hold([]int{hCovered, hGmail, hYahoo}, "r1", nil, false)
+	for _, id := range []int{hCovered, hGmail, hYahoo} {
+		view(id, clientBrowserIOS)
+	}
+	want("named brand release", q("named brand release", sunsetNamedRelease(L, strings.Join(Qs, ", "), cutoff("187"), true)), hCovered)
+
+	// D3: the brand-mode rule (engagement brand, count list) with the Yahoo and named clauses.
+	be := func(client string) string {
+		return "brand_engagement(" + L + ", " + cutoff("180") + ", 'manage-preferences.curatedfor.you', '" + client + "')"
+	}
+	rule := "subscribers.id IN (SELECT subscriber_id FROM subscription_engagement(" + L + ") " +
+		"WHERE anchor_at <= " + cutoff("180") + " AND eligible_sends >= 6 AND first_eligible_send_at >= '2026-08-31T00:00:00Z') " +
+		"AND subscribers.id NOT IN (SELECT subscriber_id FROM " + be("gmail-proxy") + " WHERE last_click_at IS NOT NULL OR last_view_at IS NOT NULL)" +
+		" AND subscribers.id NOT IN (SELECT subscriber_id FROM " + be("yahoo") + " WHERE last_view_at IS NOT NULL)" +
+		sunsetNamedRule(L, cutoff("180"), true)
+	rCoveredViewed, _ := f.sub("rule-covered@example.test", f.brandID, "confirmed")
+	rGmailViewed, _ := f.sub("rule@gmail.com", f.brandID, "confirmed")
+	rCoveredSilent, _ := f.sub("rule-silent@example.test", f.brandID, "confirmed")
+	view(rCoveredViewed, clientBrowserIOS)
+	view(rGmailViewed, clientBrowserIOS)
+	want("named brand rule", q("named brand rule", rule), rGmailViewed, rCoveredSilent)
 }

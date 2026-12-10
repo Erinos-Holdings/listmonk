@@ -425,7 +425,7 @@
       "key": "sp-engagement",
       "section": "sunset-policy",
       "n": 16,
-      "text": "What counts as engagement. A click on any of the brand's emails other than its Manage Preferences link (that click says nothing either way; only ticking a held brand on that page counts, item 21), a paid order of the brand (whether or not an email drove it), or an open we can confirm was a person — today, an open through Gmail or Yahoo Mail. Automatic opens (such as Apple Mail's privacy feature) and opens we can't confirm don't count; those subscribers are judged on clicks and purchases. (Klaviyo does the same: clicks and placed orders count, and Apple privacy opens are excluded.)",
+      "text": "What counts as engagement. A click on any of the brand's emails other than its Manage Preferences link (that click says nothing either way; only ticking a held brand on that page counts, item 21), a paid order of the brand (whether or not an email drove it), or an open we can confirm was a person — today, an open through Gmail or Yahoo Mail. For an address at any other mail service, which can never show a confirmed open, an open reported by a named mail app or by a phone or Mac browser (Outlook, Thunderbird, a browser on Android, iPhone, iPad or Mac) counts too; these opens are self-reported by the app, not confirmed. Automatic opens (such as Apple Mail's privacy feature), unnamed software and Windows or Linux browsers don't count; those subscribers are judged on clicks and purchases. (Klaviyo does the same: clicks and placed orders count, and Apple privacy opens are excluded.)",
       "changelog": [
         {
           "date": "2026-11-02",
@@ -445,6 +445,13 @@
           "source": "page",
           "line": "A Yahoo Mail open now counts as an open we can confirm was a person, exactly as a Gmail open does (Yahoo, like Gmail, loads images only on a real open); was \"today, an open through Gmail\".",
           "hash": "6a1ed37e1ecde5e29a97106d8aa8695a36224557173d6d987b88c956c7f296ce"
+        },
+        {
+          "date": "2026-12-10",
+          "source": "page",
+          "line": "For an address at any other mail service than Gmail or Yahoo Mail, an open reported by a named mail app or a phone or Mac browser now counts too — self-reported by the app, not confirmed, so the concept changed and the item is asked again; Windows and Linux browsers and unnamed software still don't count.",
+          "hash": "8edf2f66672b20471943614f5e0e2068c8975503497f160193f2c1f30c177064",
+          "reapprove": true
         }
       ]
     },
@@ -548,7 +555,7 @@
       "key": "sp-coming-back",
       "section": "sunset-policy",
       "n": 21,
-      "text": "Coming back. Before day 365, any engagement from item 16 (a click, a confirmed open or a purchase) returns a held subscriber to regular sends the next day, with no new welcome email; ticking the brand on the Manage Preferences page returns them at once, also with no welcome (a return from a hold, not a re-subscribe, item 5). They remain candidates for any journey they have not yet had: a first paid order after coming back enters the Post-purchase series as usual. Unsubscribing from an ask is a real opt-out, recorded on the brand itself from whichever of its emails carried the link, and they are never asked again on that consent; a later genuine re-subscribe starts a new clock.",
+      "text": "Coming back. Before day 365, any engagement from item 16 (a click, a counted open or a purchase) returns a held subscriber to regular sends the next day, with no new welcome email; ticking the brand on the Manage Preferences page returns them at once, also with no welcome (a return from a hold, not a re-subscribe, item 5). They remain candidates for any journey they have not yet had: a first paid order after coming back enters the Post-purchase series as usual. Unsubscribing from an ask is a real opt-out, recorded on the brand itself from whichever of its emails carried the link, and they are never asked again on that consent; a later genuine re-subscribe starts a new clock.",
       "changelog": [
         {
           "date": "2026-11-02",
@@ -580,6 +587,12 @@
           "source": "page",
           "line": "\"A confirmed open\" (item 16: Gmail or Yahoo Mail); was \"a Gmail-confirmed open\".",
           "hash": "8219597e9ac0f62920f1d3e5556cf18c9d05dfe403e6244c4516adbd196c54fd"
+        },
+        {
+          "date": "2026-12-10",
+          "source": "page",
+          "line": "\"A counted open\" (item 16 now also counts a named-client open for addresses outside Gmail and Yahoo Mail); was \"a confirmed open\".",
+          "hash": "8e531eae172e0273c41855698716ae038aad95fa22ddb6fe20fd36e4e112d426"
         }
       ]
     },
@@ -646,7 +659,7 @@
         ["180–365 days*", "Regular sends stop; re-engagement emails at 180, 270 and 360 days"],
         ["365+ days", "Inactivity suppression: marketing emails stop, with a confirmation email"]
       ],
-      "note": "*and at least 6 broadcasts received since they signed up or last returned from a hold. Engagement means a click (other than the Manage Preferences link), a purchase, or a confirmed open (Gmail or Yahoo Mail). Days are the default 180-day window's; the later steps follow the hold at +90, +180 and +185 days."
+      "note": "*and at least 6 broadcasts received since they signed up or last returned from a hold. Engagement means a click (other than the Manage Preferences link), a purchase, or a counted open (item 16). Days are the default 180-day window's; the later steps follow the hold at +90, +180 and +185 days."
     }
   }
 }

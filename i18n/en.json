@@ -1121,7 +1121,7 @@
     "journeyPreview.noCampaign": "No preview campaign for this step yet.",
     "journeyPreview.visual": "Visual direction: {visual}",
     "series.reengagementDay180": "Day 180 Reconnect With the Brand: \"Still want to hear from us?\" Remind them what the brand offers, with hero products and a real reason to explore again.",
-    "series.reengagementDay180Detail": "Sends the day someone is held: 180 days without a click, confirmed open or purchase, after at least 6 broadcasts. No 'we miss you' copy without substance. One click on the button counts as engagement; Manage Preferences only as a second route. CTA: EXPLORE [BRAND].",
+    "series.reengagementDay180Detail": "Sends the day someone is held: 180 days without a click, counted open or purchase, after at least 6 broadcasts. No 'we miss you' copy without substance. One click on the button counts as engagement; Manage Preferences only as a second route. CTA: EXPLORE [BRAND].",
     "series.reengagementDay270": "Day 270 Another Reason to Reconnect: \"Your emails are paused. Here's what you've been missing.\" A firmer reminder from a different angle: product variety, benefits or an evergreen re-engagement offer.",
     "series.reengagementDay270Detail": "90 days after the hold. Never a repeat of the first ask. The button is a tracked link to the brand site (one click counts as engagement); Manage Preferences only as a second route. CTA: FIND YOUR FAVORITES or EXPLORE THE COLLECTION.",
     "series.reengagementDay360": "Day 360 Final Opportunity to Stay Connected: \"Should we stop emailing you?\" Say plainly that unless they respond within 5 days this is the brand's last marketing email.",

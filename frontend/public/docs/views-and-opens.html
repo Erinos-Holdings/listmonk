@@ -77,7 +77,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">Analytics · Engagement · What an open really is</div>
   <h1>Views, Opens and Engagement</h1>
-  <div class="meta">Robbie Jackson · 2026-12-10 · Rules as built Dec 10, 2026, including Confirmed opens (over recipients, with skipped and held members not counted), the ceiling note on Views, and Yahoo-confirmed opens counting for sunset. Example counts are point-in-time.</div>
+  <div class="meta">Robbie Jackson · [D7: the go-live date] · Rules as built [D7: the go-live date], including Confirmed opens (over recipients, with skipped and held members not counted), the ceiling note on Views, Yahoo-confirmed opens counting for sunset, and named-client opens counting for sunset on other mail services. Example counts are point-in-time.</div>
 </header>
 <p class="lede">A "view" (an open) is the least reliable number in email. Machines open email for people, and some people read email without us ever seeing it. This page explains why, what each Views figure on the site counts, which of our rules depend on opens, and which opens each rule trusts. It is the one place to start. The linked pages hold the detail.</p>
 <p class="meta">Related: <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a> (every number on the Analytics page) · <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (holds, win-back and Unengaged 60d) · <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (Brand health and the Gmail gap).</p>
@@ -86,8 +86,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="cards">
   <div class="card"><h3>A view is an image load</h3><p>We see that the email's images were fetched. We do not see who or what fetched them.</p></div>
   <div class="card"><h3>Most views are not people</h3><p>About two thirds of recent view events came from one unnamed source that is almost certainly automatic.</p></div>
-  <div class="card"><h3>Three levels of trust</h3><p>A click is nearly always a person. A Gmail or Yahoo open is a person. Any other view might be a machine.</p></div>
-  <div class="card"><h3>Rules use the level they need</h3><p>Sunset trusts only clicks, Gmail and Yahoo opens, and purchases. Reports show every view and label where it came from.</p></div>
+  <div class="card"><h3>Three levels of trust</h3><p>A click is nearly always a person. A Gmail or Yahoo open is a person. Any other view might be a machine. Where no open can ever be confirmed (an address outside Gmail and Yahoo/AOL), sunset also accepts a view named by Outlook, Thunderbird or a phone or Mac browser.</p></div>
+  <div class="card"><h3>Rules use the level they need</h3><p>Sunset trusts only clicks, Gmail and Yahoo opens, named-client opens on other mail services, and purchases. Reports show every view and label where it came from.</p></div>
 </div>
 
 <h2 id="why">Why can't we just count who opened an email?</h2>
@@ -110,8 +110,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>A click</td><td>Someone followed a link</td><td>High. A few security scanners follow links too</td></tr>
   <tr><td>A view through Gmail's image proxy</td><td>A person opened the email in Gmail. Gmail loads images only on a real open</td><td>High. We call this a <b>Gmail-confirmed open</b></td></tr>
   <tr><td>A view through Yahoo Mail</td><td>A person opened it in Yahoo or AOL. It works the same way as Gmail</td><td>High. We call this a <b>Yahoo-confirmed open</b></td></tr>
-  <tr><td>A view from Outlook or Thunderbird</td><td>A person allowed images in an app that blocks them</td><td>Good, but rare. Most of these readers show no view</td></tr>
-  <tr><td>A view from a browser (Windows, Android, Mac, iOS)</td><td>A person reading webmail, or a security scanner posing as a browser</td><td>Mixed. A ceiling on people, not a count</td></tr>
+  <tr><td>A view from Outlook or Thunderbird</td><td>A person allowed images in an app that blocks them</td><td>Good, but rare. Most of these readers show no view. Sunset counts it for an address outside Gmail and Yahoo/AOL</td></tr>
+  <tr><td>A view from a browser (Windows, Android, Mac, iOS)</td><td>A person reading webmail, or a security scanner posing as a browser</td><td>Mixed. A ceiling on people, not a count. Sunset counts an Android, iPhone, iPad or Mac browser view for an address outside Gmail and Yahoo/AOL, never a Windows or Linux one. That is safe because the scanner we have seen poses as a Windows browser on Gmail addresses, and the rule never applies to a Gmail or Yahoo/AOL address</td></tr>
   <tr><td>A view from Apple Mail</td><td>A person, or Apple's automatic fetch</td><td>Low. The two cannot be told apart</td></tr>
   <tr><td>A view from the unnamed client ("bare Mozilla")</td><td>Software that gives no name at all</td><td>Lowest. Almost certainly automatic</td></tr>
 </table></div>
@@ -151,7 +151,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p>"Engaged" has more than one meaning on the site. Each rule uses the level of trust that fits its job: the more a rule can cost a person, the stricter the proof it needs.</p>
 <div class="tablewrap"><table>
   <tr><th>Rule</th><th>What it decides</th><th>What counts</th><th>Machine opens count?</th></tr>
-  <tr><td>Sunset (hold at 180 days, suppression at 365)</td><td>Whether a brand keeps mailing a person at all</td><td>A click (not Manage Preferences), a Gmail- or Yahoo-confirmed open, or a paid order</td><td>No. Apple and unnamed opens are ignored, or nobody with an iPhone would ever be sunset</td></tr>
+  <tr><td>Sunset (hold at 180 days, suppression at 365)</td><td>Whether a brand keeps mailing a person at all</td><td>A click (not Manage Preferences), a Gmail- or Yahoo-confirmed open, for an address outside Gmail and Yahoo/AOL a named-client open (Outlook, Thunderbird, or a browser on Android, iPhone, iPad or Mac), or a paid order</td><td>No. Apple and unnamed opens are ignored, or nobody with an iPhone would ever be sunset</td></tr>
   <tr><td>Win-back</td><td>Whether a former customer placed on hold comes back to regular sends</td><td>The same as sunset. Win-back is the sunset rule applied to people who start on hold</td><td>No</td></tr>
   <tr><td>Unengaged 60d (a switch on each campaign)</td><td>Whether to skip a quiet person for one send</td><td>Any view or any click in 60 days</td><td>Yes, on purpose. See below</td></tr>
   <tr><td>Brand health: Engagement</td><td>A warning chip when a brand's view rate is under 20%, red under 10%</td><td>Every view</td><td>Yes. Read it as a trend, not a true open rate</td></tr>
@@ -159,7 +159,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Sunset safety check</td><td>Skips a brand's daily sunset run if its latest broadcast shows zero views</td><td>Any view</td><td>Yes. Its only job is to notice broken tracking</td></tr>
 </table></div>
 <h3>Why sunset is strict</h3>
-<p>Sunset can stop a person's email for good, so it must not be fooled in either direction. If machine opens counted, people who never read would stay on the list forever and hurt inbox placement. So it accepts only proof that a person acted. A purchase counts because some real readers, such as Outlook users with images off, can never show an open.</p>
+<p>Sunset can stop a person's email for good, so it must not be fooled in either direction. If machine opens counted, people who never read would stay on the list forever and hurt inbox placement. So it accepts only proof that a person acted. A purchase counts because some real readers, such as Outlook users with images off, can never show an open. On mail services where no open can be confirmed it also accepts an open named by a mail app or a phone or Mac browser; the risk left is a company mail gateway that poses as a phone.</p>
 <h3>Why Unengaged 60d is generous</h3>
 <p>Unengaged 60d skips a person for one send only, and only when their silence means something. It looks only at Gmail and Yahoo/AOL addresses that were sent at least 3 of the brand's broadcasts in 60 days. Anyone who has ever read our mail in Outlook or Thunderbird is always sent, because their silence proves nothing. Any view at all keeps a person in, including an automatic one. The limit to know: a Gmail address read in Apple Mail shows automatic opens, so that person never looks quiet and is never skipped.</p>
 <h3>Why win-back taught us this</h3>
@@ -180,7 +180,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>Every view is labelled by its source.</b> The Email clients tables show the machine rows by name instead of hiding them inside one total.</li>
   <li><b>Trust tiers are shown separately.</b> "From client software", "Via a provider proxy", "Declared machines" and "No tier claimed" are never summed, so the site never publishes a "real opens" figure the data cannot support.</li>
   <li><b>Uncertain labels say so.</b> The largest row is called "Unnamed client", not "Apple", because we have not proven what it is.</li>
-  <li><b>The rules with consequences ignore machine opens.</b> Sunset and win-back accept only clicks, Gmail- or Yahoo-confirmed opens and purchases. A Yahoo-confirmed open counts exactly as a Gmail-confirmed one, because Yahoo Mail, like Gmail, loads images only on a real open.</li>
+  <li><b>The rules with consequences ignore machine opens.</b> Sunset and win-back accept only clicks, Gmail- or Yahoo-confirmed opens, named-client opens and purchases. A Yahoo-confirmed open counts exactly as a Gmail-confirmed one, because Yahoo Mail, like Gmail, loads images only on a real open. A named-client open (Outlook, Thunderbird, or a browser on Android, iPhone, iPad or Mac) counts only for an address outside Gmail and Yahoo/AOL, where no open can ever be confirmed.</li>
   <li><b>The Gmail gap gives one machine-free read</b> of whether Gmail readers are opening, with Yahoo as the comparison.</li>
   <li><b>Confirmed opens sits beside Views.</b> The Views chart on the Campaign pane shows it next to the Views figure, and the hover on a Views rate on the Campaigns page names it. It counts only Gmail and Yahoo/AOL opens, so it is a rate over those recipients, not over Sent. Members a skip rule or a hold left out of the send are not counted.</li>
   <li><b>Views is called a ceiling wherever it is explained.</b> The hovers and notes for Views on the Campaigns page, the Campaign pane, both matrices and Brands › Health end with a short note that Views include automatic opens, and name this page.</li>
@@ -198,7 +198,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 
 <h2 id="sources">Sources</h2>
 <ul class="sources">
-  <li><span class="pill">Internal</span> The tracking, email client and trust tier rules, the sunset engagement rule, Unengaged 60d, Brand health and the Gmail gap as built on Dec 10, 2026.</li>
+  <li><span class="pill">Internal</span> The tracking, email client and trust tier rules, the sunset engagement rule, Unengaged 60d, Brand health and the Gmail gap as built on [D7: the go-live date].</li>
   <li><span class="pill">Internal</span> The Dashboard's Email clients table for the 31 days up to Dec 9, 2026 (the example figures).</li>
   <li><span class="pill">Internal</span> The Gmail gap run of Nov 6, 2026 (the Younique win-back figures).</li>
   <li><span class="pill">Internal</span> <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> and the Brands › Usage decision record, which are the authority for the sunset and win-back rules summarised here.</li>

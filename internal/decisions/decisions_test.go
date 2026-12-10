@@ -53,7 +53,7 @@ func TestItemsShape(t *testing.T) {
 		{"both-language", SectionBoth, intp(14), "2026-10-31"},
 		// USAGE-REENGAGEMENT-SPEC D7: the Curated Sunset Policy section.
 		{"sp-scope", SectionSunsetPolicy, intp(15), "2026-10-30"},
-		{"sp-engagement", SectionSunsetPolicy, intp(16), "2026-11-02"},
+		{"sp-engagement", SectionSunsetPolicy, intp(16), "2026-12-10"}, // re-approval requested (integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D6)
 		{"sp-normal", SectionSunsetPolicy, intp(17), "2026-11-02"},
 		{"sp-hold", SectionSunsetPolicy, intp(18), "2026-10-31"},
 		{"sp-asks", SectionSunsetPolicy, intp(19), "2026-11-02"},        // SUNSET-V4 D8; its NOTE became item 20 (2026-11-02)
@@ -137,7 +137,11 @@ func TestItemsShape(t *testing.T) {
 // hash-bearing "Implemented" entry. The same day (integrations HOLD-SCOPE-SPEC D7, no reapprove)
 // one more "page#10" on items 4, 12, 13 and 18 -- item 13's after its decision entry. 2026-12-10
 // (integrations SUNSET-YAHOO-OPENS-SPEC D6, no reapprove): "page#dec10" = a page entry carrying a text
-// hash dated 2026-12-10 (items 16 and 21: a Yahoo Mail open counts as a confirmed open).
+// hash dated 2026-12-10 (items 16 and 21: a Yahoo Mail open counts as a confirmed open). The same day
+// (integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D6) "reapprove#dec10" = a page entry dated 2026-12-10
+// carrying a text hash AND `reapprove: true` (item 16: a named-client open counts for addresses
+// outside Gmail and Yahoo Mail -- the first re-approval the shipped file requests; its hash is the
+// item's pin), and one more "page#dec10" on item 21 ("a counted open").
 var shippedLineage = map[string][]string{
 	"np-entry":            {"slack", "page#", "page#", "page#9"},
 	"np-exit-on-purchase": {"page#9"},
@@ -153,10 +157,10 @@ var shippedLineage = map[string][]string{
 	"both-multi-brand":     {"page#", "page#10"},
 	"both-per-brand":       {"slack", "page#", "relayed", "page", "page#", "page#", "page#9", "page9", "page#10"},
 	"sp-scope":             {"page#9", "page#10"},
-	"sp-engagement":        {"page#9", "page#dec10"},
+	"sp-engagement":        {"page#9", "page#dec10", "reapprove#dec10"},
 	"sp-hold":              {"page#9", "page#10", "page#10"},
 	"sp-asks":              {"page#8", "page#9", "page#10"},
-	"sp-coming-back":       {"page#9", "page#9", "page#9", "page#dec10"},
+	"sp-coming-back":       {"page#9", "page#9", "page#9", "page#dec10", "page#dec10"},
 	"sp-suppressed":        {"reject-note", "page#8", "page#9", "page#9"},
 }
 
@@ -168,13 +172,18 @@ func checkShippedChangelog(t *testing.T, it Item) {
 		t.Errorf("%s: %d changelog entries, want %d", it.Key, len(cl), 1+len(want))
 		return
 	}
-	if c := cl[0]; !c.Reapprove || c.Source != "page" || c.Line != "Published for approval" || c.Who != "" || c.Hash != pinnedHashes[it.Key] {
+	// The first entry is the publication; the pin is the NEWEST reapprove entry's hash (the first
+	// entry's on every item that never requested a re-approval).
+	if c := cl[0]; !c.Reapprove || c.Source != "page" || c.Line != "Published for approval" || c.Who != "" || c.Hash == "" {
 		t.Errorf("%s: concept entry %+v", it.Key, c)
+	}
+	if Concept(it).Hash != pinnedHashes[it.Key] {
+		t.Errorf("%s: concept hash %s is not the pin", it.Key, Concept(it).Hash)
 	}
 	newestHashed := 0
 	for i, tok := range want {
 		c := cl[i+1]
-		if c.Reapprove || c.Line == "" {
+		if (c.Reapprove && tok != "reapprove#dec10") || c.Line == "" {
 			t.Errorf("%s: entry %d %+v", it.Key, i+1, c)
 		}
 		// What the file guarantees for every entry: a `who` entry is hash-less; a hash-bearing entry
@@ -208,7 +217,9 @@ func checkShippedChangelog(t *testing.T, it Item) {
 		case "page10":
 			ok = c.Date == "2026-11-10" && c.Source == "page" && c.Who == "" && c.Hash == ""
 		case "page#dec10":
-			ok = c.Date == "2026-12-10" && c.Source == "page" && c.Who == "" && c.Hash != ""
+			ok = c.Date == "2026-12-10" && c.Source == "page" && c.Who == "" && c.Hash != "" && !c.Reapprove
+		case "reapprove#dec10":
+			ok = c.Date == "2026-12-10" && c.Source == "page" && c.Who == "" && c.Hash != "" && c.Reapprove
 		}
 		if !ok {
 			t.Errorf("%s: entry %d %+v, want a %s entry", it.Key, i+1, c, tok)
@@ -348,7 +359,7 @@ var pinnedHashes = map[string]string{
 	"both-per-brand":       "fffd6054bb4f91b4c3e0e2cd09a38bdf326bc3bc4e7bed46a93fb50d0e1ae9ef", // NOTE line dropped, Klaviyo aside kept (2026-11-01)
 	"both-language":        "578c218c31eaab2268ed5b8f3fdbf306f4573c3ac4211b697f86e92392cb9d0f",
 	"sp-scope":             "b82a9e15281891935c2c3afc621e29db5f26497c40d8988ba87f32615ba5a54b",
-	"sp-engagement":        "7c179904c1332c8b4065b6b0c0f17bb0bd9b7857ef109b0c02d83fc13f2794fc", // Klaviyo aside parenthesized (2026-11-02)
+	"sp-engagement":        "8edf2f66672b20471943614f5e0e2068c8975503497f160193f2c1f30c177064", // re-approval requested 2026-12-10: a named-client open counts outside Gmail/Yahoo (integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D6); was 7c179904… (2026-11-02)
 	"sp-normal":            "019dcdef0d1a6ca90c79b7808b27a885d03586fa7ee398dabc818cf3a0214a83", // justification reworded (2026-11-02)
 	"sp-hold":              "82038c303d156fcd91d49b849be02297ad47855fa76b036714042ba93c3d52c1",
 	"sp-asks":              "3138349591e68f7ca4675f4a13a676d75b65ba92e7ef77d98126fd4943d91e8a", // SUNSET-V4 D8; its NOTE split out as item 20 (2026-11-02)
@@ -380,15 +391,12 @@ func TestItemHashesPinned(t *testing.T) {
 		if !slices.Contains(Accepted(it), Hash(it.Text)) {
 			t.Errorf("%s: the current text hash is not accepted", it.Key)
 		}
-		// The shipped file requests no re-approval: exactly one reapprove entry, the first.
-		n := 0
-		for _, c := range it.Changelog {
-			if c.Reapprove {
-				n++
-			}
-		}
-		if n != 1 || !it.Changelog[0].Reapprove {
-			t.Errorf("%s: %d reapprove entries (want exactly the first)", it.Key, n)
+		// The rule the package enforces (integrations SUNSET-NAMED-CLIENT-OPENS-SPEC D6, the first
+		// re-approval the shipped file requests): the first entry is reapprove, and the item's newest
+		// reapprove entry's hash is its pin (checked above, Concept). Which items carry a later
+		// reapprove entry is shippedLineage's ("reapprove#dec10": item 16 only).
+		if !it.Changelog[0].Reapprove {
+			t.Errorf("%s: the first changelog entry is not reapprove", it.Key)
 		}
 	}
 	// The hash covers the text only: key, n and the changelog are not hashed.
