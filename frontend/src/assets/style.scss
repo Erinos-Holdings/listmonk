@@ -927,6 +927,33 @@ $doc-answer-font: 1rem;
     color: var(--doc-ink-3);
   }
 
+  // The title row: the Reset link sits right-justified on the title's baseline, as quiet as the title.
+  .doc-ask-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .doc-ask-reset {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.74rem;
+    color: var(--doc-ink-3);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--doc-ink-2, inherit);
+      text-decoration: underline;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+
   .doc-ask-prompt {
     flex: 0 0 auto;
     padding: $doc-column-top 1.25rem 1rem;

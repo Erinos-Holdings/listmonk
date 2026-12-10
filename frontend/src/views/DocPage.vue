@@ -104,7 +104,13 @@
     </div>
     <aside class="doc-ask" :aria-label="$t('docs.askTitle')" data-cy="doc-ask">
       <form class="doc-ask-prompt" @submit.prevent="ask">
-        <p class="doc-toc-title">{{ $t('docs.askTitle') }}</p>
+        <div class="doc-ask-head">
+          <p class="doc-toc-title">{{ $t('docs.askTitle') }}</p>
+          <button type="button" class="doc-ask-reset" :disabled="!question && !result && !busy"
+            data-cy="doc-ask-reset" @click="resetAsk">
+            {{ $t('docs.askReset') }}
+          </button>
+        </div>
         <b-field :message="$t('docs.askHint')">
           <b-input v-model="question" type="textarea" rows="3" :maxlength="maxQuestion" :has-counter="false"
             :placeholder="$t('docs.askPlaceholder')" :disabled="busy" data-cy="doc-ask-question"
@@ -501,6 +507,16 @@ export default Vue.extend({
       if (!err && data) {
         saveAsk(sessionStore(window), q, data);
       }
+    },
+
+    // Clears the question and the answer (and the saved copy a reload would restore). Bumping seq
+    // drops an answer still in flight, so it cannot land after the reset.
+    resetAsk() {
+      this.seq += 1;
+      this.busy = false;
+      this.question = '';
+      this.result = null;
+      clearAsk(sessionStore(window));
     },
 
     onKey(e) {
