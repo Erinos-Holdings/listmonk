@@ -827,10 +827,11 @@ export default Vue.extend({
         ? this.$t('brands.tips.spamRate', { warn: this.pct(t.warn, 1), issues: this.pct(t.issues, 1) }) : '';
     },
 
+    // Integrations CONFIRMED-OPENS-SPEC D4 -- the rule, then the ceiling note.
     tipViewRate() {
       const t = this.detailOf('engagement').thresholds;
       return t && typeof t.minViewRate === 'number' && typeof t.warnViewRate === 'number'
-        ? this.$t('brands.tips.viewRate', { sends: t.sends || '—', min: this.pct(t.minViewRate, 0), warn: this.pct(t.warnViewRate, 0) }) : '';
+        ? `${this.$t('brands.tips.viewRate', { sends: t.sends || '—', min: this.pct(t.minViewRate, 0), warn: this.pct(t.warnViewRate, 0) })} ${this.$t('analytics.viewsCeiling')}` : '';
     },
 
     tipSesRate(kind) {

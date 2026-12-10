@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  REASONS, gapClass, gapCounts, gapHint, gapOf, gapReasonTip, gapSummary, gapText, poolCounts, ratePct,
+  CONFIRMED_FLOOR, REASONS, confirmedOpens, gapClass, gapCounts, gapHint, gapOf, gapReasonTip, gapSummary, gapText,
+  poolCounts, ratePct,
 } from './gmailGap.mjs'; // eslint-disable-line import/extensions
 
 const T = { warn: 0.8, red: 0.4, minControl: 150 };
@@ -126,4 +127,73 @@ test('ratePct and gapText', () => {
   assert.equal(gapText(0.1), '0.10');
   assert.equal(gapText(null), '—');
   assert.equal(gapText(Number.NaN, 'x'), 'x');
+});
+
+// --- integrations CONFIRMED-OPENS-SPEC I1, I2, I4 ---
+
+test('I1 confirmedOpens: pooled (gmail_proxy + yahoo_proxy) / (gmail + yahoo), journeys skipped', () => {
+  const rows = [row(300, 60, 100, 30), row(200, 40, 0, 0), row(null, null, null, null, { campaign_id: 9 })];
+  const pooled = poolCounts(rows);
+  const c = confirmedOpens(rows);
+  assert.equal(c.openers, pooled.gmail_proxy + pooled.yahoo_proxy);
+  assert.equal(c.recipients, pooled.gmail + pooled.yahoo);
+  assert.equal(c.rate, (60 + 40 + 30) / (300 + 200 + 100));
+  assert.equal(c.reason, null);
+});
+
+test('I1 confirmedOpens: null rate with reason journey when no row has counts', () => {
+  [[], null, undefined, [row(null, null, null, null)]].forEach((rows) => {
+    const c = confirmedOpens(rows);
+    assert.equal(c.rate, null);
+    assert.equal(c.reason, REASONS.journey);
+  });
+});
+
+test('I1 confirmedOpens: the floor -- one below is null (floor), at it a rate', () => {
+  const below = confirmedOpens([row(CONFIRMED_FLOOR - 1, 10, 0, 0)]);
+  assert.equal(below.rate, null);
+  assert.equal(below.reason, REASONS.floor);
+  assert.equal(below.recipients, CONFIRMED_FLOOR - 1);
+  // Gmail and Yahoo/AOL recipients together reach the floor.
+  const at = confirmedOpens([row(CONFIRMED_FLOOR - 40, 10, 40, 5)]);
+  assert.equal(at.recipients, CONFIRMED_FLOOR);
+  assert.equal(at.rate, 15 / CONFIRMED_FLOOR);
+  assert.equal(at.reason, null);
+});
+
+test('I2 the Campaign pane shows Confirmed opens from the Gmail gap rows it holds, with one Gmail gap call', () => {
+  const view = readFileSync(new URL('./views/CampaignAnalytics.vue', import.meta.url), 'utf8');
+  assert.equal((view.match(/getCampaignGmailGap/g) || []).length, 1, 'exactly one Gmail gap call');
+  assert.match(view, /confirmedOpens\(this\.gmailGap\.rows\)/);
+  assert.match(view, /if \(this\.gmailGap\.loading \|\| this\.gmailGap\.failed\) \{\s*return null;/);
+  assert.match(view, /k === 'views' && confirmedFigure/);
+  assert.match(view, /\$t\('analytics\.confirmedOpensHelp'\)/);
+});
+
+test('I4 analytics.viewsCeiling: one definition, referenced at every D4 surface, its text not repeated', () => {
+  const raw = readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8');
+  assert.equal((raw.match(/"analytics\.viewsCeiling":/g) || []).length, 1, 'defined once');
+  const en = JSON.parse(raw);
+  const text = en['analytics.viewsCeiling'];
+  assert.ok(text && /ceiling/.test(text));
+  Object.entries(en).forEach(([k, v]) => {
+    if (k !== 'analytics.viewsCeiling' && typeof v === 'string') {
+      assert.ok(!v.includes(text), `${k} repeats the ceiling note`);
+      assert.ok(!/Views are a ceiling/.test(v), `${k} copies the ceiling wording`);
+    }
+  });
+  // The five surfaces (D4): the source that renders each appends the key.
+  [
+    './campaignRates.mjs', // 1 -- Campaigns page, Views rate hover (viewsTip)
+    './views/CampaignAnalytics.vue', // 2 -- Campaign pane, the rate hint
+    './components/CampaignMatrix.vue', // 3 -- Campaign Matrix, Views header
+    './components/BrandMatrix.vue', // 4 -- Brand Matrix, Views header
+    './views/Brands.vue', // 5 -- Brands › Health, the view-rate hover
+  ].forEach((f) => {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.match(src, /\$?t\('analytics\.viewsCeiling'\)/, f);
+  });
+  // Surface 1's hover is the Views rate's only: Campaigns.vue routes only the views field through viewsTip.
+  const page = readFileSync(new URL('./views/Campaigns.vue', import.meta.url), 'utf8');
+  assert.match(page, /if \(!f \|\| f\.field !== 'views'\) \{\s*return base;\s*\}\s*return viewsTip\(/);
 });

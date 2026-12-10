@@ -409,9 +409,11 @@
                and Complaints replace the combined Bounces: both link to the Bounces page for the
                campaign, and their rate text takes the stored tier color (campaignTiers.mjs; none
                without thresholds). -->
+          <!-- Integrations CONFIRMED-OPENS-SPEC D3/D4 -- the Views rate's hover (only) adds the row's
+               Confirmed opens sentence when it has a rate, then the ceiling note. -->
           <p v-for="f in rateFields" :key="f.field" :set="cell = rateOf(props.row, f)">
             <label for="#">{{ $t(f.label) }}</label>
-            <span :title="rateTip(props.row)">
+            <span :title="rateTip(props.row, f)">
               <router-link v-if="f.bouncesLink"
                 :to="{ name: 'bounces', query: { campaign_id: props.row.id } }" :data-cy="`stat-${f.field}`">
                 <template v-if="cell.pct">
@@ -631,7 +633,9 @@ import {
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
 import { audienceLabelKey } from '../audienceSelect.mjs'; // eslint-disable-line import/extensions
 import { promoCells } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
-import { rateCell, rateTipKey } from '../campaignRates.mjs'; // eslint-disable-line import/extensions
+import {
+  confirmedByCampaign, confirmedRequestIds, rateCell, rateTipKey, viewsTip,
+} from '../campaignRates.mjs'; // eslint-disable-line import/extensions
 import { thresholdsFromDocs, tierClass, tierOf } from '../campaignTiers.mjs'; // eslint-disable-line import/extensions
 import {
   canCreateCampaign, storeLists,
@@ -724,6 +728,9 @@ export default Vue.extend({
     return {
       previewItem: null,
       rateFields: RATE_FIELDS,
+      // Integrations CONFIRMED-OPENS-SPEC D3 -- campaign id -> confirmedOpens result from the page's
+      // quiet gmail_gap read, and the read's sequence (a stale response is dropped).
+      confirmed: { seq: 0, byId: {} },
       // Fork (campaign mode, integrations CAMPAIGN-MODE-SPEC D9) -- a group row's glyphs, and the
       // keys of the expanded group rows -- kept with the page state (2026-12-09, the user: back from
       // a campaign, the same groups are open; PAGE-STATE-SPEC D5's restore rules apply).
@@ -1368,10 +1375,40 @@ export default Vue.extend({
     },
 
     // D7 -- the hover names the denominator and the counting mode; none when there is no rate.
-    rateTip(c) {
+    // CONFIRMED-OPENS-SPEC D3/D4 -- the Views field's hover is composed by campaignRates.mjs::viewsTip.
+    rateTip(c, f) {
       const unique = !!(this.serverConfig.privacy && this.serverConfig.privacy.individual_tracking);
       const key = rateTipKey(unique, c.sent);
-      return key ? this.$t(key, { sent: this.$utils.formatNumber(c.sent) }) : null;
+      const base = key ? this.$t(key, { sent: this.$utils.formatNumber(c.sent) }) : null;
+      if (!f || f.field !== 'views') {
+        return base;
+      }
+      return viewsTip(base, this.confirmed.byId[c.id], (k, p) => this.$t(k, p), (n) => this.$utils.formatNumber(n));
+    },
+
+    // CONFIRMED-OPENS-SPEC D3 -- after each page of campaigns loads, one quiet gmail_gap read (the
+    // Campaign Matrix's call shape) over the page's sent, non-automation member rows. Not made
+    // without campaigns:get_analytics or with no such row; a failure, or a row without counts, leaves
+    // the hover without the sentence (no toast); a response for a page no longer shown is dropped.
+    fillConfirmedOpens() {
+      this.confirmed.seq += 1;
+      const { seq } = this.confirmed;
+      const ids = this.$can('campaigns:get_analytics')
+        ? confirmedRequestIds(memberRows((this.campaigns && this.campaigns.results) || []))
+        : [];
+      if (ids.length === 0) {
+        this.confirmed.byId = {};
+        return;
+      }
+      this.$api.getCampaignGmailGapQuiet({ id: ids, from: '1970-01-01T00:00:00Z', to: new Date().toISOString() }).then((resp) => {
+        if (seq === this.confirmed.seq) {
+          this.confirmed.byId = confirmedByCampaign(resp);
+        }
+      }).catch(() => {
+        if (seq === this.confirmed.seq) {
+          this.confirmed.byId = {};
+        }
+      });
     },
 
     // An English audience with no-language rows hovers as the Lists grid's EN+ split
@@ -1587,6 +1624,7 @@ export default Vue.extend({
       const landed = (data) => {
         this.listFetchInFlight -= 1;
         this.fillAudiences();
+        this.fillConfirmedOpens();
         this.afterListFetch(supersedes);
         return data;
       };

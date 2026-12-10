@@ -84,6 +84,35 @@ export function gapOf(counts, thresholds) {
   };
 }
 
+// Fork (integrations CONFIRMED-OPENS-SPEC D1) -- Confirmed opens: the opens known to be a person,
+// (gmail_proxy + yahoo_proxy) / (gmail + yahoo) over the pooled counts (journeys skipped). A rate
+// over the two mail services whose opens can be confirmed -- never over Sent, never compared with
+// Views. CONFIRMED_FLOOR is a DISPLAY floor (recipients, Gmail plus Yahoo/AOL together): below it
+// the rate is noise and is not shown. No color, tier or alert reads it.
+export const CONFIRMED_FLOOR = 100;
+
+// confirmedOpens returns { rate, openers, recipients, reason }: rate null with reason 'journey' when
+// no row carries counts (only journeys, or nothing selected) and 'floor' when recipients are below
+// CONFIRMED_FLOOR; otherwise reason is null.
+export function confirmedOpens(rows) {
+  const c = poolCounts(rows);
+  if (!c) {
+    return {
+      rate: null, openers: 0, recipients: 0, reason: REASONS.journey,
+    };
+  }
+  const openers = c.gmail_proxy + c.yahoo_proxy;
+  const recipients = c.gmail + c.yahoo;
+  if (recipients < CONFIRMED_FLOOR) {
+    return {
+      rate: null, openers, recipients, reason: REASONS.floor,
+    };
+  }
+  return {
+    rate: openers / recipients, openers, recipients, reason: null,
+  };
+}
+
 // gapText is the gap to GAP_DIGITS decimals, or the missing mark.
 export function gapText(gap, missing = '—') {
   return Number.isFinite(gap) ? gap.toFixed(GAP_DIGITS) : missing;

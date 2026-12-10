@@ -67,7 +67,7 @@
               {{ $t('dashboard.matrix.sent') }}<span class="bm-arrow">{{ bmArrow('sent') }}</span>
             </th>
             <th v-for="c in engCells" :key="c.field" class="bm-eng has-text-right"
-              :class="bmTh(c.field)" :title="c.help ? $t(c.help) : null"
+              :class="bmTh(c.field)" :title="engHeadTip(c)"
               :aria-sort="bmAria(c.field)" @click="onSort(c.field)">
               {{ $t(c.label) }}<span class="bm-arrow">{{ bmArrow(c.field) }}</span>
             </th>
@@ -226,6 +226,14 @@ export default Vue.extend({
   },
 
   methods: {
+    // An Engagement header's hover; integrations CONFIRMED-OPENS-SPEC D4 -- Views appends the ceiling note.
+    engHeadTip(c) {
+      if (!c.help) {
+        return null;
+      }
+      return c.field === 'views' ? `${this.$t(c.help)} ${this.$t('analytics.viewsCeiling')}` : this.$t(c.help);
+    },
+
     // GLOBAL-LANG D6 -- the effective language rides the read (none under All), and the Tag
     // selector's tag (CAMPAIGN-TAG-FILTER-SPEC D5).
     scopeParams() {

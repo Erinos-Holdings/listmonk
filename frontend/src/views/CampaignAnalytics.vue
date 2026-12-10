@@ -56,8 +56,9 @@
           </div><!-- columns -->
           <!-- Fork (brand analytics, BRAND-ANALYTICS-SPEC D11) -->
           <p class="is-size-7 has-text-grey date-hint" data-cy="date-hint">{{ $t('analytics.dateRangeHint') }}</p>
-          <!-- Fork (campaign rates, CAMPAIGN-RATES-SPEC follow-up) -->
-          <p class="is-size-7 has-text-grey date-hint" data-cy="rate-hint">{{ $t('analytics.rateHint') }}</p>
+          <!-- Fork (campaign rates, CAMPAIGN-RATES-SPEC follow-up); integrations CONFIRMED-OPENS-SPEC D4
+               -- the ceiling note appended. -->
+          <p class="is-size-7 has-text-grey date-hint" data-cy="rate-hint">{{ $t('analytics.rateHint') }} {{ $t('analytics.viewsCeiling') }}</p>
         </div><!-- columns -->
 
         <div class="column is-1">
@@ -184,10 +185,17 @@
             <!-- Fork (campaign send series, integrations CAMPAIGN-SEND-SERIES-SPEC D7) -- the combined
                  Bounces chart and its split are replaced by the Hard Bounces, Soft Bounces and
                  Complaints charts; each header is its own series summed over the window, over Sent. -->
+            <!-- Integrations CONFIRMED-OPENS-SPEC D2 -- beside the Views figure, Confirmed opens from the
+                 Gmail gap rows this pane already holds (no request of its own); not rendered while that
+                 read loads, when it failed, or with no rate (gmailGap.mjs::confirmedOpens). -->
             <h4 v-if="v.type !== 'bar'" :data-cy="`${k}-total`">
               {{ v.name }}
               <template v-if="!v.loading && totalCells[k].pct">{{ totalCells[k].pct }}</template>
               <span class="has-text-grey-light">({{ totalCells[k].count }})</span>
+              <span v-if="k === 'views' && confirmedFigure" class="has-text-grey-light is-size-6 ml-2"
+                :title="$t('analytics.confirmedOpensHelp')" data-cy="confirmed-opens">
+                {{ $t('analytics.confirmedOpens', confirmedFigure) }}
+              </span>
             </h4>
             <!-- Fork (shop-link header total, 2026-10-19) -- Links too: its clicks over Sent, count in grey. -->
             <h4 v-else-if="k !== 'shopLinks'">
@@ -347,7 +355,9 @@ import {
   shapeClientRows, sortClientRows, withTierRows,
 } from '../clientRows.mjs'; // eslint-disable-line import/extensions
 import { rosterFor } from '../clientRoster.mjs'; // eslint-disable-line import/extensions
-import { gapHint, gapSummary, ratePct } from '../gmailGap.mjs'; // eslint-disable-line import/extensions
+import {
+  confirmedOpens, gapHint, gapSummary, ratePct,
+} from '../gmailGap.mjs'; // eslint-disable-line import/extensions
 import { metricAxisMax, sendOverlayOptions, shapeSendOverlay } from '../sendOverlay.mjs'; // eslint-disable-line import/extensions
 import { aggregateShopLinkRate, shapeShopLinkBars, totalShopLinkClicks } from '../shopLinkBars.mjs'; // eslint-disable-line import/extensions
 import { campaignBrand, contextNotice } from '../brandScope.mjs'; // eslint-disable-line import/extensions
@@ -1170,6 +1180,20 @@ export default Vue.extend({
       return gapSummary(this.gmailGap.rows, this.gmailGap.thresholds, {
         failed: this.gmailGap.failed, fmt: (n) => this.$utils.formatNumber(n),
       });
+    },
+
+    // Integrations CONFIRMED-OPENS-SPEC D2 -- the Views headline's Confirmed opens params, or null
+    // (not rendered) while the Gmail gap read loads, when it failed, or with no rate.
+    confirmedFigure() {
+      if (this.gmailGap.loading || this.gmailGap.failed) {
+        return null;
+      }
+      const c = confirmedOpens(this.gmailGap.rows);
+      if (!Number.isFinite(c.rate)) {
+        return null;
+      }
+      const fmt = (n) => this.$utils.formatNumber(n);
+      return { rate: ratePct(c.rate), openers: fmt(c.openers), recipients: fmt(c.recipients) };
     },
 
     // The reading line: the stored red line interpolated, or the no-number wording without one.

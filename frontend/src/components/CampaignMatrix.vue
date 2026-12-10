@@ -121,7 +121,7 @@
               {{ $t(c.label) }}<span class="bm-arrow">{{ bmArrow(c.field) }}</span>
             </th>
             <th v-for="c in midCols" :key="c.field" class="has-text-right" :class="[bmTh(c.field), c.group]"
-              :title="c.help ? $t(c.help, { date: unsubCountedFrom }) : null" :aria-sort="bmAria(c.field)" @click="onSort(c.field)"
+              :title="c.help ? midHeadTip(c, $t(c.help, { date: unsubCountedFrom })) : null" :aria-sort="bmAria(c.field)" @click="onSort(c.field)"
               :data-cy="`cm-head-${c.field}`">
               {{ $t(c.label) }}<span class="bm-arrow">{{ bmArrow(c.field) }}</span>
             </th>
@@ -339,6 +339,11 @@ export default Vue.extend({
   },
 
   methods: {
+    // A mid column header's hover; integrations CONFIRMED-OPENS-SPEC D4 -- Views appends the ceiling note.
+    midHeadTip(c, tip) {
+      return c.field === 'views' ? `${tip} ${this.$t('analytics.viewsCeiling')}` : tip;
+    },
+
     // The component's ONE row pipeline (the screen's and the export's -- MATRIX-EXPORT-UNSUB-SPEC D12):
     // shaped, launch-, language- and tag-filtered, then Campaign mode's grouping (with `expanded` the
     // set of open group keys) or the name filter, sorted, the totals row last.
