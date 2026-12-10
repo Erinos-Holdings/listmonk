@@ -77,7 +77,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">Campaigns · Analytics · Reading the numbers</div>
   <h1>Reading Campaign Analytics</h1>
-  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+  <div class="meta">Robbie Jackson · 2026-12-09 · Rules as built Dec 9, 2026.</div>
 </header>
 <p class="lede">The Campaign pane of the Analytics page (called "the Analytics page" below) and the Stats column on the Campaigns page show views, clicks, email clients, countries and sales for a campaign. Each number has a rule for what it counts and a limit on what it can tell you. This page says how to read each one, and which ones not to lean on.</p>
 <p class="meta">Related: <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (bounces, complaints and the Gmail gap) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> (the Brand and Campaign matrices and their columns) · <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (how a creator gets credit for a sale) · <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a> (why opens cannot be counted exactly, and which rules rely on them).</p>
@@ -110,7 +110,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p>The main case is Apple Mail. Its privacy proxy fetches the images in advance, whether or not the person ever reads the email. Analytics cannot tell that automatic fetch from a real open in Apple Mail, so both are counted as a view. The Email clients table labels the row <b>Apple Mail (incl. privacy proxy)</b> for that reason, and its views are inflated by machine opens.</p>
 <p>Mail security gateways at companies do the same thing while pretending to be an ordinary browser, and they cannot be separated out either.</p>
 <div class="callout"><p><b>How to use this.</b> Treat Views as a ceiling on how many people opened, not a count of them. Compare the open rate of one campaign with other campaigns of the same brand, where the mix of mail apps is similar. Use Clicks when you need a number that mostly means a person did something. Some security gateways also follow links, so Clicks is firmer than Views, not exact.</p></div>
-<p>Beside the Views figure, <b>Confirmed opens</b> shows the share of Gmail and Yahoo/AOL list members who opened through their mail service's image proxy, which loads images only when a person opens. It leaves out every other mailbox, so it is a rate over those members, not over Sent. Its base also counts members a skip rule or a hold left out of the send, so it is a floor.</p>
+<p>Beside the Views figure, <b>Confirmed opens</b> shows the share of Gmail and Yahoo/AOL recipients who opened through their mail service's image proxy, which loads images only when a person opens. It leaves out every other mailbox, so it is a rate over those recipients, not over Sent. Members a skip rule or a hold left out of the send are not counted.</p>
 <p>What counts as engagement for the sunset is a separate rule, in <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a>. The whole picture, including which opens each rule trusts, is in <a href="/admin/docs/views-and-opens" target="_blank" rel="noopener">Views, Opens and Engagement</a>.</p>
 
 <h2 id="email-clients">What do the Email clients table and its trust tiers mean?</h2>

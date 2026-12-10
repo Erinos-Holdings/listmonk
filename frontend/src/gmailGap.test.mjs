@@ -225,3 +225,38 @@ test('I4 analytics.viewsCeiling: one definition, referenced at every D4 surface,
     assert.match(src, /\$?t\('analytics\.viewsCeiling'\)/, f);
   });
 });
+
+// Fork (integrations GMAIL-GAP-BASE-SPEC I6) -- the base is the members the send was addressed to,
+// so neither Confirmed opens string nor either guide's Confirmed opens text says "floor" or "list
+// members"; the help string (and each guide passage) says skipped and held members are not counted.
+test('I6 Confirmed opens: recipients, no floor, skipped and held members not counted', () => {
+  const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
+  const notCounted = /Members a skip rule or a hold left out of the send are not counted/;
+  const clean = (where, text) => {
+    assert.ok(text, `${where} missing`);
+    assert.doesNotMatch(text, /floor/i, `${where} says floor`);
+    assert.doesNotMatch(text, /list members/i, `${where} says list members`);
+    assert.match(text, /recipients/, `${where} does not say recipients`);
+  };
+  ['analytics.confirmedOpensHelp', 'campaigns.confirmedOpensHelp'].forEach((k) => clean(k, en[k]));
+  assert.match(en['analytics.confirmedOpensHelp'], notCounted);
+
+  const doc = (name) => readFileSync(new URL(`../public/docs/${name}`, import.meta.url), 'utf8');
+  // passage: the one element (tr, li or p) of a guide that contains the anchor text.
+  const passage = (html, tag, anchor) => {
+    const hits = (html.match(new RegExp(`<${tag}>[\\s\\S]*?</${tag}>`, 'g')) || []).filter((e) => e.includes(anchor));
+    assert.equal(hits.length, 1, `one <${tag}> carrying ${anchor}`);
+    return hits[0];
+  };
+  const vo = doc('views-and-opens.html');
+  const ca = doc('campaign-analytics.html');
+  [
+    ['views-and-opens: Campaigns page hover row', passage(vo, 'tr', 'Campaigns page: hover on a Views rate')],
+    ['views-and-opens: Campaign pane row', passage(vo, 'tr', 'Analytics, Campaign pane: Confirmed opens')],
+    ['views-and-opens: sits beside Views item', passage(vo, 'li', 'Confirmed opens sits beside Views')],
+    ['campaign-analytics: Confirmed opens sentence', passage(ca, 'p', '<b>Confirmed opens</b>')],
+  ].forEach(([where, text]) => {
+    clean(where, text);
+    assert.match(text, notCounted, `${where} does not say skipped and held members are not counted`);
+  });
+});

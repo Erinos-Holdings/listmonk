@@ -765,8 +765,14 @@ SELECT COALESCE(clicks.n, 0) AS "count", COALESCE(clicks.kind, aud.kind) AS kind
 -- the rows and computes the rates and the gap. The openers come from ONE pre-aggregated pass over
 -- campaign_views (gviews, one row per campaign and subscriber with a proxy view in the range),
 -- joined once to the recipients -- a person counts once whatever the tracking mode.
+-- Fork (integrations GMAIL-GAP-BASE-SPEC D1) -- the base is the members the send was addressed to,
+-- the send predicate INCLUDING both of the sender's exclusions -- every campaign_smart_skips row of
+-- the campaign, whatever its reason, and every brand_hold_rows pair, read per list row exactly as
+-- next-campaign-subscribers reads it (a member still qualifying through another list stays in),
+-- for a regular campaign only, the function called once per distinct list (ghrep, gheld).
+-- Holds are read as they stand now, not at the send (D2).
 WITH camps AS (
-    SELECT id, evergreen FROM campaigns WHERE id = ANY($1::INT[])
+    SELECT id, evergreen, type FROM campaigns WHERE id = ANY($1::INT[])
 ),
 gviews AS (
     SELECT cv.campaign_id, cv.subscriber_id,
@@ -776,6 +782,25 @@ gviews AS (
     WHERE NOT k.evergreen AND cv.subscriber_id IS NOT NULL AND cv.client IN ('gmail-proxy', 'yahoo')
         AND cv.created_at >= $2 AND cv.created_at <= $3
     GROUP BY 1, 2
+),
+-- The brand-hold pairs, read ONCE PER LIST, not once per selected broadcast (GMAIL-GAP-BASE-SPEC D1,
+-- second attempt -- once per broadcast timed out over the Matrix's window). For a regular,
+-- non-evergreen campaign the function's rows for a campaign list do not depend on which such
+-- campaign asked, so ghrep picks ONE representative per distinct list of the selection (the
+-- lowest-id selected regular non-evergreen campaign on it), and gheld calls brand_hold_rows for the
+-- distinct representatives only, keeping DISTINCT (list, member) pairs. MATERIALIZED so it is not
+-- inlined into a per-row SubPlan. The function is dark unless app.brand_hold_scope is the JSONB true.
+ghrep AS (
+    SELECT cl.list_id, MIN(k.id) AS campaign_id
+    FROM camps k
+    JOIN campaign_lists cl ON (cl.campaign_id = k.id)
+    WHERE NOT k.evergreen AND k.type = 'regular'
+    GROUP BY cl.list_id
+),
+gheld AS MATERIALIZED (
+    SELECT DISTINCT bh.list_id, bh.subscriber_id
+    FROM (SELECT DISTINCT campaign_id FROM ghrep) r
+    CROSS JOIN LATERAL brand_hold_rows(r.campaign_id) bh
 ),
 glists AS (
     SELECT DISTINCT cl.list_id FROM campaign_lists cl JOIN camps k ON (k.id = cl.campaign_id) WHERE NOT k.evergreen
@@ -802,11 +827,16 @@ grecip AS (
                   WHEN m.optin = 'double' THEN m.sl_status = 'confirmed'
                   ELSE m.sl_status != 'unsubscribed' END)
         AND (c.attribs->>'lang' IS NULL OR m.lang2 = c.attribs->>'lang')
-        -- Fork (audience select, integrations AUDIENCE-SELECT-SPEC D3; CHARITY-AUDIENCE-SPEC D4, Stage 4
-        -- R1) -- a DELIVERY reader, so a member the claim recorded with reason audience (never sent) is
-        -- no recipient. Only audience -- the existing Smart Sending behaviour is unchanged.
+        -- Fork (integrations GMAIL-GAP-BASE-SPEC D1) -- a DELIVERY reader, so a member the claim recorded
+        -- as skipped (any reason, NULL included -- never sent) is no recipient.
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
-            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id AND sk.reason = 'audience')
+            WHERE sk.campaign_id = k.id AND sk.subscriber_id = m.subscriber_id)
+        -- A list row brand_hold_rows returns does not qualify the member (the send path's own rule),
+        -- ONLY for a regular campaign -- the function returns nothing for any other type, so an
+        -- opt-in campaign on the same list keeps its members. The type test sits inside the NOT
+        -- EXISTS so the planner keeps an anti-join.
+        AND NOT EXISTS (SELECT 1 FROM gheld bh
+            WHERE c.type = 'regular' AND bh.list_id = m.list_id AND bh.subscriber_id = m.subscriber_id)
 ),
 gcnt AS (
     SELECT r.campaign_id,

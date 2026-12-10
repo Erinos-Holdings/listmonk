@@ -97,8 +97,8 @@ export const CONFIRMED_FLOOR = 100;
 // confirmedOpens returns { rate, openers, recipients, reason }: rate null with reason 'journey' when
 // no row carries counts (only journeys, or nothing selected), 'floor' when recipients are below
 // CONFIRMED_FLOOR and 'noOpens' when no one opened; otherwise reason is null. "recipients" is the
-// read's base: the campaign's Gmail and Yahoo/AOL list members, skipped and held members included
-// (D1 known limitation), so the rate is a floor.
+// read's base: the campaign's Gmail and Yahoo/AOL recipients -- the members the send was addressed
+// to, skipped and held members left out (integrations GMAIL-GAP-BASE-SPEC D1).
 export function confirmedOpens(rows) {
   const c = poolCounts(rows);
   if (!c) {
