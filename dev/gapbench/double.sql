@@ -4,6 +4,7 @@
 -- gapbench only (see seed.sql's header); never the dev database the DB tests use, never production.
 \set ON_ERROR_STOP on
 SET client_min_messages = warning;
+DO $$ BEGIN IF current_database() NOT LIKE 'gapbench%' THEN RAISE EXCEPTION 'gapbench double refused in database %', current_database(); END IF; END $$;
 INSERT INTO campaigns (id, uuid, name, subject, from_email, body, attribs, status, type, messenger, last_subscriber_id, evergreen, started_at)
 SELECT id + 1000, gen_random_uuid(), name || ' (copy)', subject, from_email, body, attribs, status, type, messenger,
     last_subscriber_id, evergreen, started_at

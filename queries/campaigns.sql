@@ -851,7 +851,7 @@ gaud AS MATERIALIZED (
 -- the checkpoint. A DELIVERY reader -- a member the claim recorded as skipped (any reason, NULL
 -- included -- never sent) is no recipient, so the skip test carries no reason filter.
 gviews AS MATERIALIZED (
-    SELECT cv.campaign_id, cv.subscriber_id,
+    SELECT cv.campaign_id, cv.subscriber_id, c.key_id,
         BOOL_OR(cv.client = 'gmail-proxy') AS g, BOOL_OR(cv.client = 'yahoo') AS y
     FROM gcamp c
     JOIN campaign_views cv ON (cv.campaign_id = c.id)
@@ -860,7 +860,7 @@ gviews AS MATERIALIZED (
         AND cv.created_at >= $2 AND cv.created_at <= $3
         AND NOT EXISTS (SELECT 1 FROM campaign_smart_skips sk
             WHERE sk.campaign_id = cv.campaign_id AND sk.subscriber_id = cv.subscriber_id)
-    GROUP BY 1, 2
+    GROUP BY 1, 2, 3
 ),
 -- src 0 an audience member, 1 a campaign's marker at its checkpoint, 2 a skip row at or under the
 -- checkpoint, 3 a gviews row.
@@ -872,8 +872,7 @@ gev AS (
     SELECT c.key_id, sk.subscriber_id, 2, c.id, FALSE, FALSE
         FROM gcamp c JOIN campaign_smart_skips sk ON (sk.campaign_id = c.id AND sk.subscriber_id <= c.last_subscriber_id)
     UNION ALL
-    SELECT c.key_id, v.subscriber_id, 3, c.id, v.g, v.y
-        FROM gcamp c JOIN gviews v ON (v.campaign_id = c.id)
+    SELECT v.key_id, v.subscriber_id, 3, v.campaign_id, v.g, v.y FROM gviews v
 ),
 gwin AS (
     SELECT e.src, e.campaign_id, e.g, e.y,

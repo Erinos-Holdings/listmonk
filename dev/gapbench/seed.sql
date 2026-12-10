@@ -17,6 +17,8 @@
 -- timestamps are relative to the load time.
 \set ON_ERROR_STOP on
 SET client_min_messages = warning;
+-- Refuse any database whose name does not start with gapbench (a mistyped -d stops here).
+DO $$ BEGIN IF current_database() NOT LIKE 'gapbench%' THEN RAISE EXCEPTION 'gapbench seed refused in database %', current_database(); END IF; END $$;
 
 -- gapbench_h is also the marker bench.py checks before it runs (it refuses a database without it).
 CREATE OR REPLACE FUNCTION gapbench_h(a BIGINT, b BIGINT) RETURNS INT AS $$
