@@ -2122,8 +2122,10 @@ RETURNING tags;
 -- name: lock-campaign-set
 -- Fork (integrations listmonk/CAMPAIGN-GROUP-EDIT-SPEC D6) -- the group Edit write's first statement,
 -- in its transaction. Every member of the set ($1), locked in id order, with the status the handler
--- compares with the one it evaluated. The scheduler's claim and every other write to these rows wait
--- until the commit, so no write below carries a status predicate of its own.
+-- compares with the one it evaluated. The lock serialises other writers of these rows and makes that
+-- comparison stable against a scheduler claim that has already committed. It does not stop a claim
+-- that is already in flight (its update carries no status predicate) -- the same exposure
+-- update-campaign has.
 SELECT id, status FROM campaigns WHERE id = ANY($1::INT[]) ORDER BY id FOR UPDATE;
 
 -- name: update-campaign-set-fields

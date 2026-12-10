@@ -235,6 +235,13 @@ export default Vue.extend({
     };
   },
 
+  // The parent refuses to close the modal while a preview or save is in flight (its outcome would be lost).
+  watch: {
+    busy(v) {
+      this.$emit('busy', v);
+    },
+  },
+
   computed: {
     mixed() {
       return mixedFlags(this.members);

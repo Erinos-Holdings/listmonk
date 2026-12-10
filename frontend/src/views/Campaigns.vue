@@ -625,11 +625,11 @@
 
     <!-- Integrations CAMPAIGN-GROUP-EDIT-SPEC D11 -- the group Edit form (the whole set, from GET .../set). -->
     <b-modal scroll="keep" :aria-modal="true" :active="!!groupEdit" :width="760"
-      :can-cancel="['escape', 'x']" @close="closeGroupEdit">
+      :can-cancel="groupEdit && groupEdit.busy ? false : ['escape', 'x']" @close="closeGroupEdit">
       <group-edit-modal v-if="groupEdit" :anchor="groupEdit.anchor" :members="groupEdit.members"
         :fields="groupEdit.fields" :review-enabled="groupEdit.reviewEnabled" :brand-row="groupEdit.brandRow"
         :audiences="serverConfig.audiences || []" :brands="brandRows"
-        @saved="onGroupEditSaved" @changed="getCampaigns" @close="closeGroupEdit" />
+        @saved="onGroupEditSaved" @changed="getCampaigns" @busy="onGroupEditBusy" @close="closeGroupEdit" />
     </b-modal>
   </section>
 </template>
@@ -1303,7 +1303,15 @@ export default Vue.extend({
         fields: Array.isArray(data.fields) ? data.fields : [],
         reviewEnabled: data.reviewEnabled === true,
         brandRow: findBrandRow(this.brandRows, row.brand),
+        busy: false,
       };
+    },
+
+    // The form's preview / save in flight: the modal cannot be closed meanwhile.
+    onGroupEditBusy(busy) {
+      if (this.groupEdit) {
+        this.groupEdit.busy = busy;
+      }
     },
 
     // D11 step 3 -- a 200 write: close, toast, refetch the list.
@@ -1316,6 +1324,9 @@ export default Vue.extend({
     },
 
     closeGroupEdit() {
+      if (this.groupEdit && this.groupEdit.busy) {
+        return;
+      }
       this.groupEdit = null;
     },
 

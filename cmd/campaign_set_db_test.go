@@ -516,6 +516,16 @@ func TestCampaignSetWriteScope(t *testing.T) {
 		columns []string // the row columns that may change (besides updated_at)
 		check   func(t *testing.T, id int)
 	}{
+		// A name-only write: the name column only, updated_at NOT bumped (checked below), the former
+		// name recorded (former_names is its own table).
+		{"name", "Scope Sale Two", []string{"name"}, func(t *testing.T, id int) {
+			if f.row(t, id)["name"] != "Scope Sale Two" {
+				t.Fatal("name not set")
+			}
+			if fn, ok := formerRow(t, f.h, "campaign", id); !ok || fn != "Scope Sale" {
+				t.Fatalf("former name %q %v", fn, ok)
+			}
+		}},
 		{"send_at", futureSendAt(), []string{"send_at"}, func(t *testing.T, id int) {
 			if f.row(t, id)["send_at"] == nil {
 				t.Fatal("send_at not set")
@@ -612,6 +622,9 @@ func TestCampaignSetWriteScope(t *testing.T) {
 			if after["id"] != before[id]["id"] || after["status"] != before[id]["status"] {
 				t.Fatalf("%s: id or status changed", s.field)
 			}
+			if s.field == "name" && after["updated_at"] != before[id]["updated_at"] {
+				t.Fatalf("a name-only write bumped updated_at on %d", id)
+			}
 			at := after["attribs"].(map[string]any)
 			if at["lang"] != before[id]["attribs"].(map[string]any)["lang"] || at["preheader"] != "Pre" || at["unrelated_key"] != "keep" {
 				t.Fatalf("%s: lang / preheader / unrelated key lost: %v", s.field, at)
@@ -621,6 +634,41 @@ func TestCampaignSetWriteScope(t *testing.T) {
 		if got := f.snapListsMedia(t, ids...); got != lm {
 			t.Fatalf("%s: lists or media changed", s.field)
 		}
+	}
+
+	// A cleared send_at on a SCHEDULED member: only send_at, status (scheduled -> draft) and updated_at
+	// differ; its draft twin differs only in send_at and updated_at.
+	sAt := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	sc1 := f.add(sc{name: "Clear Sale", status: "scheduled", sendAt: sAt})
+	sc2 := f.add(sc{name: "Clear Sale", lang: "es", sendAt: sAt})
+	f.h.db.MustExec(`INSERT INTO campaign_media (campaign_id, media_id, filename) VALUES ($1, $2, 'a.png')`, sc1, media)
+	clm := f.snapListsMedia(t, sc1, sc2)
+	b1, b2 := f.row(t, sc1), f.row(t, sc2)
+	code, body := f.put(t, setEditor, sc1, []int{sc1, sc2}, false, map[string]any{"send_at": nil})
+	if code != http.StatusOK {
+		t.Fatalf("clear scheduled: %d %s", code, body)
+	}
+	if _, _, _, _, un := decodeSetOut(t, body).member(t, sc1); !un {
+		t.Fatal("the scheduled member is not flagged unschedules")
+	}
+	a1, a2 := f.row(t, sc1), f.row(t, sc2)
+	if a1["send_at"] != nil || a1["status"] != "draft" || b1["status"] != "scheduled" || a2["send_at"] != nil || a2["status"] != "draft" {
+		t.Fatalf("clear scheduled: %v %v / %v %v", a1["send_at"], a1["status"], a2["send_at"], a2["status"])
+	}
+	if !reflect.DeepEqual(withoutKeys(b1, "send_at", "status", "updated_at"), withoutKeys(a1, "send_at", "status", "updated_at")) {
+		t.Fatalf("clear scheduled: the scheduled member changed beyond send_at / status / updated_at\nbefore %v\nafter  %v", b1, a1)
+	}
+	if !reflect.DeepEqual(b1["attribs"], a1["attribs"]) || !reflect.DeepEqual(b2["attribs"], a2["attribs"]) {
+		t.Fatal("clear scheduled: attribs changed")
+	}
+	if !reflect.DeepEqual(withoutKeys(b2, "send_at", "updated_at"), withoutKeys(a2, "send_at", "updated_at")) {
+		t.Fatalf("clear scheduled: the draft member changed beyond send_at / updated_at")
+	}
+	if a1["updated_at"] == b1["updated_at"] {
+		t.Fatal("clear scheduled: updated_at not bumped")
+	}
+	if f.snapListsMedia(t, sc1, sc2) != clm {
+		t.Fatal("clear scheduled: lists or media changed")
 	}
 
 	// A member already at the target (effective value) is not written while another changes: a stored
@@ -941,6 +989,17 @@ func TestCampaignSetValidators(t *testing.T) {
 		if w, _, bm, _, _ := decodeSetOut(t, body).member(t, g1); code != http.StatusOK || len(bm) != 0 || len(w) != 1 {
 			t.Fatalf("footer draft %s: %d %v %v", field, code, w, bm)
 		}
+	}
+	// Its scheduled twin: the same stored body, scheduled, blocks the same two changes as invalid.
+	h1 := f.add(sc{name: "Footer Sched"})
+	h2 := f.add(sc{name: "Footer Sched", lang: "es", status: "scheduled", sendAt: time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+		body: "<p>No link</p>", tpl: bare})
+	for _, ch := range []map[string]any{{"send_at": futureSendAt()}, {"from_email": setNatFrom}} {
+		var field string
+		for k := range ch {
+			field = k
+		}
+		invalid("scheduled footer "+field, h2, []int{h1, h2}, ch, field)
 	}
 
 	// The final-queue guard: a broadcast on a list carrying a final-queue tag blocks any field other
