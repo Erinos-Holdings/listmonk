@@ -78,7 +78,7 @@ td:first-child{font-weight:600}
   <div class="meta">Robbie Jackson · 2026-12-10 · The tags and settings as live on Dec 10, 2026.</div>
 </header>
 <p class="lede">When someone clicks a shop link in one of our emails, listmonk adds four tracking tags (UTM parameters) to the address the shop opens. The shop records them on the order, and BI's reporting uses them to credit the order to the email. This page explains each tag, which links get them, and what you can and cannot change.</p>
-<p class="meta">Related: <a href="/admin/docs/campaign-analytics#conversions" target="_blank" rel="noopener">Reading Campaign Analytics</a> (Tracked and Matched conversions) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> · <a href="/admin/docs/campaign-mode#rename" target="_blank" rel="noopener">Campaign Mode</a> (renaming a set) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> (the name standard) · <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a> (short links have their own tags).</p>
+<p class="meta">Related: <a href="/admin/docs/campaign-analytics#conversions" target="_blank" rel="noopener">Reading Campaign Analytics</a> (Tracked and Matched conversions) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> · <a href="/admin/docs/campaign-mode#edit" target="_blank" rel="noopener">Campaign Mode</a> (editing a set) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> (the name standard) · <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a> (short links have their own tags).</p>
 
 <h2 id="summary">Summary</h2>
 <div class="cards">
@@ -127,7 +127,7 @@ td:first-child{font-weight:600}
 <ul class="plain">
   <li><b>It is fixed at the first send.</b> The moment a campaign first starts sending (started by hand, at its scheduled time, or an automation's first run), its <code>utm_campaign</code> is stored. Every later click carries that stored value.</li>
   <li><b>A rename before the first send is followed.</b> A draft or scheduled campaign has no stored value yet, so it takes whatever name it has when it starts.</li>
-  <li><b>A rename after the first send changes the name only.</b> The campaign page shows a grey line under the Name once the value is stored: "Link tag (utm_campaign) fixed at first send". The group Rename window in <a href="/admin/docs/campaign-mode#rename" target="_blank" rel="noopener">Campaign mode</a> says the same.</li>
+  <li><b>A rename after the first send changes the name only.</b> The campaign page shows a grey line under the Name once the value is stored: "Link tag (utm_campaign) fixed at first send". The group Edit form in <a href="/admin/docs/campaign-mode#edit" target="_blank" rel="noopener">Campaign mode</a> says the same.</li>
   <li><b>There is no field to edit it.</b> If a stored value is wrong, ask Robbie; an admin can correct it, and the correction reaches clicks within five minutes.</li>
   <li><b>A clone is a new campaign.</b> It has a new ID and gets its own <code>utm_campaign</code> at its own first send.</li>
 </ul>

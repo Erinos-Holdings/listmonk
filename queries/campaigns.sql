@@ -2119,6 +2119,41 @@ UPDATE campaigns SET tags = ARRAY(
 WHERE id = $1
 RETURNING tags;
 
+-- name: lock-campaign-set
+-- Fork (integrations listmonk/CAMPAIGN-GROUP-EDIT-SPEC D6) -- the group Edit write's first statement,
+-- in its transaction. Every member of the set ($1), locked in id order, with the status the handler
+-- compares with the one it evaluated. The scheduler's claim and every other write to these rows wait
+-- until the commit, so no write below carries a status predicate of its own.
+SELECT id, status FROM campaigns WHERE id = ANY($1::INT[]) ORDER BY id FOR UPDATE;
+
+-- name: update-campaign-set-fields
+-- Fork (integrations listmonk/CAMPAIGN-GROUP-EDIT-SPEC D6) -- the group Edit's one write besides the
+-- rename and tags statements. $1 id; $2 whether send_at is written, $3 its value (NULL clears it);
+-- $4 whether from_email is written, $5 its value; $6 the attribs keys to set (an object); $7 the
+-- attribs keys to remove. The handler names only the six keys smart_sending, promo_code, promo_step,
+-- promo_tags, audience and silent_skip. Nothing else is written -- not lists, media, body, subject,
+-- headers, template, messenger, archive, evergreen, delay, attribs.lang or attribs.preheader. The
+-- status changes only as update-campaign changes it -- scheduled to draft when the send time is
+-- cleared. updated_at is bumped.
+UPDATE campaigns SET
+    send_at=(CASE WHEN $2::BOOLEAN THEN $3::TIMESTAMP WITH TIME ZONE ELSE send_at END),
+    status=(
+        CASE
+            WHEN $2::BOOLEAN AND $3::TIMESTAMP WITH TIME ZONE IS NULL AND status = 'scheduled' THEN 'draft'
+            ELSE status
+        END
+    ),
+    from_email=(CASE WHEN $4::BOOLEAN THEN $5::TEXT ELSE from_email END),
+    attribs=(
+        CASE
+            WHEN CARDINALITY($7::TEXT[]) = 0 AND $6::JSONB = '{}'::JSONB THEN attribs
+            ELSE (COALESCE(attribs, '{}'::JSONB) - $7::TEXT[]) || $6::JSONB
+        END
+    ),
+    updated_at=NOW()
+WHERE id = $1
+RETURNING id;
+
 -- name: get-campaign-tags
 -- Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D3) -- the distinct tags, sorted, of the campaigns $1.
 -- The ids come from query-campaigns and query-analytics-campaigns, the one home of each scope.

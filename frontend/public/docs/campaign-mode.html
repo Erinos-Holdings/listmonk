@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<!-- Campaign Mode: the navbar's Campaign mode switch for Marketing: what a group (a send's language variants; a promo series) is, where the mode applies (the Campaigns page, the Campaign Matrix, the Analytics campaign picker), how a group row's numbers are added up, and every group action on the Campaigns page (Rename, Start, Pause, Schedule, Cancel, Preview, Analytics, Delete, the inspection row). Listed in the library's contents column (docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). The owning code is internal/core/campaign_groups.go (the grouping rule) and frontend/src/campaignGroups.mjs (the group rows and actions). Refresh by editing this file and releasing the fork. -->
+<!-- Campaign Mode: the navbar's Campaign mode switch for Marketing: what a group (a send's language variants; a promo series) is, where the mode applies (the Campaigns page, the Campaign Matrix, the Analytics campaign picker), how a group row's numbers are added up, and every group action on the Campaigns page (Edit, Start, Pause, Schedule, Cancel, Preview, Analytics, Delete, the inspection row). Listed in the library's contents column (docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). The owning code is internal/core/campaign_groups.go (the grouping rule) and frontend/src/campaignGroups.mjs (the group rows and actions). Refresh by editing this file and releasing the fork. -->
 <title>Campaign Mode</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -76,7 +76,7 @@ td:first-child{font-weight:600}
   <h1>Campaign Mode</h1>
   <div class="meta">Robbie Jackson · 2026-12-10 · Campaign mode as released Dec 10, 2026.</div>
 </header>
-<p class="lede">One send is usually several campaigns: the same email in each language. Campaign mode shows those campaigns as one row, adds their numbers together, and lets you rename, inspect, schedule, start, pause, cancel, preview or delete them in one step. This page covers everywhere the mode applies and what each group action does.</p>
+<p class="lede">One send is usually several campaigns: the same email in each language. Campaign mode shows those campaigns as one row, adds their numbers together, and lets you edit, inspect, schedule, start, pause, cancel, preview or delete them in one step. This page covers everywhere the mode applies and what each group action does.</p>
 <p class="meta">Related: <a href="/admin/campaigns" target="_blank" rel="noopener">Campaigns</a> · <a href="/admin/analytics" target="_blank" rel="noopener">Analytics</a> · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> · <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a>.</p>
 
 <h2 id="summary">Summary</h2>
@@ -84,7 +84,7 @@ td:first-child{font-weight:600}
   <div class="card"><h3>One switch</h3><p><b>Campaign mode</b> is a switch at the top of the page. It changes how campaigns are listed, never what you are allowed to see or do.</p></div>
   <div class="card"><h3>Grouped by name</h3><p>Campaigns of one brand with the same name and the same promo Code are one row. Nothing is stored: rename a campaign and it moves.</p></div>
   <div class="card"><h3>Three places</h3><p>The Campaigns page, the Campaign Matrix and the campaign picker on Analytics. Everywhere else the switch is grey.</p></div>
-  <div class="card"><h3>All or nothing</h3><p>Group Start, Schedule and Rename run only when every member they would touch is ready. One blocked member blocks the set.</p></div>
+  <div class="card"><h3>All or nothing</h3><p>Group Start, Schedule and Edit run only when every member they would touch is ready. One blocked member blocks the set.</p></div>
 </div>
 
 <h2 id="switch">Where is the switch, and what does it change?</h2>
@@ -156,7 +156,7 @@ td:first-child{font-weight:600}
 <p>A group row has its own row of icons. Each one acts on the members the row shows. An icon that cannot act is greyed with a hover saying why, for example "No member is running".</p>
 <div class="tablewrap"><table>
   <tr><th>Action</th><th>Acts on</th><th>What happens</th></tr>
-  <tr><td>Rename</td><td>Every member</td><td>Gives the whole set one new name. All or nothing. See <a href="#rename">Rename</a></td></tr>
+  <tr><td>Edit</td><td>The whole set, whatever the filters</td><td>Changes the fields every language shares (name, send time, tags, sender, Smart Sending, promo, audience, Unengaged 60d) in one save. All or nothing. See <a href="#edit">Edit</a></td></tr>
   <tr><td>Start</td><td>Drafts with no send time, and paused members</td><td>Starts the drafts and resumes the paused ones. All or nothing: every one must have a passing inspection</td></tr>
   <tr><td>Pause</td><td>Running members</td><td>Pauses them</td></tr>
   <tr><td>Schedule</td><td>Drafts with a send time</td><td>Schedules each at its own send time. All or nothing. See <a href="#schedule">Schedule</a></td></tr>
@@ -170,26 +170,34 @@ td:first-child{font-weight:600}
 <ol class="flow">
   <li><b>The list is re-read first.</b><span>The confirm window is built from the campaigns as they are now, not as the page last showed them.</span></li>
   <li><b>The window lists every member.</b><span>Under "Will …" the members the action will change; under <b>Skipped</b> the ones it does not apply to, with the reason; under <b>Blocked</b> the ones that stop it.</span></li>
-  <li><b>Blocked means nothing runs.</b><span>For Start, Schedule and Rename the confirm button stays disabled until nothing is blocked. Pause, Cancel and Delete have no Blocked list.</span></li>
+  <li><b>Blocked means nothing runs.</b><span>For Start, Schedule and Edit the confirm button stays disabled until nothing is blocked. Pause, Cancel and Delete have no Blocked list.</span></li>
   <li><b>The members are changed one at a time.</b><span>Each is checked by the server just as a single campaign is: your permissions, the language rule, the inspection gate and the footer check all apply.</span></li>
   <li><b>A result list shows each member's outcome.</b><span>If the server refuses one member, the others are still changed and the refused one shows the reason. Nothing is rolled back.</span></li>
 </ol>
 <div class="warn"><b>Resuming a paused automation sends to everyone who joined while it was paused.</b><p>Group Start says so in its confirm window when a member is a paused automation. See <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</p></div>
 
-<h2 id="rename">How does group Rename work?</h2>
-<p>Rename opens a window with one Name field, filled with the newest member's name and checked by the same <a href="/admin/docs/sending-a-campaign#naming" target="_blank" rel="noopener">name rules</a> as the campaign form. Confirming gives every member that name, so the set stays one row.</p>
+<h2 id="edit">How does group Edit work?</h2>
+<p>Edit (the pencil, first on the group row) opens one form for the fields every language of a send shares. It always covers the whole set, even when a filter hides some members, so an edit never splits a set.</p>
+<ol class="flow">
+  <li><b>Change what you need.</b><span>Each field shows the set's value, or <b>Mixed</b> when the members differ. Only the fields you change are saved; a Mixed field you leave alone stays as each member has it.</span></li>
+  <li><b>Review changes.</b><span>The server lists, for each member, what <b>Will change</b>, what is <b>Skipped</b> (a field that does not apply to it) and what is <b>Blocked</b>, with the reason.</span></li>
+  <li><b>Save.</b><span>Every member is changed in one save, or none is. If anything is blocked, or another editor changed the set meanwhile, nothing is saved.</span></li>
+</ol>
 <div class="tablewrap"><table>
-  <tr><th>Situation</th><th>What happens</th></tr>
-  <tr><td>Every member is a draft, paused or scheduled</td><td>Anyone who can edit the campaigns can rename the set</td></tr>
-  <tr><td>A member has started (running, finished or cancelled)</td><td>Only an admin can rename the set. For anyone else that member is Blocked: "Started — an admin renames it"</td></tr>
-  <tr><td>A list, status, language or tag filter is on</td><td>Rename is disabled: "Clear the list, status, language and tag filters first". A rename must cover every member, or the set would split</td></tr>
-  <tr><td>A member has a code name (CATALOG)</td><td>Blocked. Code-named campaigns are never renamed</td></tr>
-  <tr><td>Another campaign of the brand already has the new name</td><td>An amber note: the two sets would merge into one row. It does not block</td></tr>
-  <tr><td>One member is refused during the run</td><td>The set is split into two rows. Rename the remaining members to rejoin it</td></tr>
+  <tr><th>Field</th><th>Applies to</th><th>Can be changed while the member is</th></tr>
+  <tr><td>Name</td><td>Every member</td><td>A draft, paused or scheduled; an admin also renames started members. Never a code-named (CATALOG) campaign. Checked by the same <a href="/admin/docs/sending-a-campaign#naming" target="_blank" rel="noopener">name rules</a> as the campaign form</td></tr>
+  <tr><td>Tags</td><td>Every member</td><td>Any status. Tags that only some members have are listed under the field and left as they are</td></tr>
+  <tr><td>Send time, Sender</td><td>Send time: broadcasts only. Sender: every member</td><td>A draft, paused or scheduled</td></tr>
+  <tr><td>Smart Sending</td><td>Broadcasts only</td><td>A draft, paused or scheduled</td></tr>
+  <tr><td>Promo Code, Step, Purchase tags, Audience, Unengaged 60d</td><td>Broadcasts only</td><td>A draft or paused. A scheduled member is Blocked: unschedule it first</td></tr>
 </table></div>
 <ul class="plain">
-  <li><b>A rename does not need a new inspection.</b></li>
-  <li><b>A rename does not change the link tag of a campaign that has been sent.</b> Its <code>utm_campaign</code> was fixed at its first send, and the window says so. Reporting follows the campaign's ID in any case. See <a href="/admin/docs/utm-tracking#utm-campaign" target="_blank" rel="noopener">UTM Tracking</a>.</li>
+  <li><b>Editing never schedules or starts anything.</b> Setting a send time does not schedule: use <a href="#schedule">Schedule</a>. Clearing the time on a scheduled member turns it back into a draft, and the review says "Will be unscheduled (back to draft)".</li>
+  <li><b>The campaign form's own checks apply to each member.</b> A sender that is not the brand's or one of its personas, a promo Step or tags without a Code, a footer without an unsubscribe link: that member is Blocked with the reason.</li>
+  <li><b>Some fields void a passed inspection.</b> When inspection is on, the promo, audience and Unengaged 60d fields carry the line "Changing this voids a passed inspection — inspect the group again before sending." Name, send time, tags, sender and Smart Sending do not.</li>
+  <li><b>A new name or Code that another campaign of the brand already uses is refused,</b> because the two would merge into one row. Pick another name, or rename that campaign first.</li>
+  <li><b>Changing the Step does not switch Unengaged 60d</b> here, unlike the campaign form.</li>
+  <li><b>A rename does not change the link tag of a campaign that has been sent.</b> Its <code>utm_campaign</code> was fixed at its first send, and the form says so. Reporting follows the campaign's ID in any case. See <a href="/admin/docs/utm-tracking#utm-campaign" target="_blank" rel="noopener">UTM Tracking</a>.</li>
 </ul>
 
 <h2 id="schedule">How does group Schedule work?</h2>
@@ -220,7 +228,7 @@ td:first-child{font-weight:600}
 
 <h2 id="sources">Sources</h2>
 <ul class="sources">
-  <li><span class="pill">Internal</span> The four Campaign mode specifications in the integrations repo: the grouping and reporting rules, group Inspect, Start and Pause, group Cancel, Preview and Delete, and group Rename and Schedule (Dec 10, 2026).</li>
+  <li><span class="pill">Internal</span> The four Campaign mode specifications in the integrations repo: the grouping and reporting rules, group Inspect, Start and Pause, group Cancel, Preview and Delete, group Schedule (Dec 10, 2026), and group Edit, which replaced group Rename.</li>
   <li><span class="pill">Internal</span> The inspection row on the Campaigns page as amended Dec 9, 2026.</li>
 </ul>
 </div>

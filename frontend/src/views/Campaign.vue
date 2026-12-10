@@ -849,6 +849,8 @@ import {
   namePlaceholder, namePrefill, nameWarnings,
 } from '../naming.mjs'; // eslint-disable-line import/extensions
 import { frozenUTM } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
+// Fork -- a send date's minute (shared with the group Edit form, CAMPAIGN-GROUP-EDIT-SPEC D11).
+import { toSendAtMinute } from '../sendAtMinute.mjs'; // eslint-disable-line import/extensions
 import { campaignLinkDefault } from '../linkDefaults.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 import BrandContextNotice from '../components/BrandContextNotice.vue';
@@ -872,18 +874,6 @@ const DATA_OBJECT_PATH = 'M4 7v2c0 .55-.45 1-1 1H2v4h1c.55 0 1 .45 1 1v2c0 1.65 
 const DISPLAY_TIME_ZONE = 'America/Denver';
 // The alt generation's builder load (ALT-AUTOGEN-SPEC D5 step 6): one cache-bust per page load.
 const BUILDER_CACHE_BUST = Date.now();
-
-// Fork: a scheduled send always fires on the minute — the picker hands back the wall-clock
-// seconds of the click. Every reader of the picked date (save payload, draft dirty-check)
-// goes through this so they agree. Invalid / missing → null.
-const toSendAtMinute = (d) => {
-  if (!(d instanceof Date) || Number.isNaN(d.getTime())) {
-    return null;
-  }
-  const z = new Date(d.getTime());
-  z.setSeconds(0, 0);
-  return z;
-};
 
 // Canonical casing, folded at the comparison — mirrors `sesTagHeader` in cmd/campaigns_brand.go,
 // which is the half that actually enforces this. The header name should exist exactly once per

@@ -18,8 +18,7 @@ import {
   reasonDanger, resultWarnings, runGroupDelete,
   displayedRunningIds, displayedState, groupInspectState, overlayFailed, overlayRunning, overlaySettled, pollIds,
   refetchOnReturn, settledIds, supersededIds,
-  anyFrozen, eligibleMembers, frozenUTM, isEditable, isSchedulable, narrowsSet, newestName, renameConfirmable,
-  renameMerges, renameSnapshot, renameTargets, resultNote, runGroupRename, sendTimesDiffer,
+  anyFrozen, eligibleMembers, frozenUTM, isSchedulable, resultNote, sendTimesDiffer,
 } from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import * as campaignGroups from './campaignGroups.mjs'; // eslint-disable-line import/extensions
 import { GUIDE_MIN_COLUMN } from './brandUsage.mjs'; // eslint-disable-line import/extensions
@@ -396,14 +395,14 @@ test('flattenGroups and memberRows', () => {
   assert.equal(stepRow.code, 'BF');
   assert.equal(stepRow.step, 2);
   assert.deepEqual(groupAnalyticsRoute(v), { name: 'campaignAnalytics', query: { id: [3, 1] } });
-  // CAMPAIGN-GROUP-RENAME-SPEC S1 (replaces CAMPAIGN-GROUP-MANAGE M1) -- Rename, Start, Pause,
+  // CAMPAIGN-GROUP-EDIT-SPEC E15 (replaces CAMPAIGN-GROUP-RENAME S1) -- Edit, Start, Pause,
   // Schedule, Cancel, Preview, Analytics and Delete act; Resume is gone; Clone "Not available for a
-  // group"; Rename is first; an enabled entry's hover is its label; no entry uses
+  // group"; Edit is first; an enabled entry's hover is its label; no entry uses
   // campaigns.group.later and en.json no longer has it. CAMPAIGN-INSPECT-ROW F5: Inspect left the
   // glyph row (the inspection row's AI glyph).
   assert.deepEqual(
     GROUP_ACTIONS.filter((a) => a.enabled).map((a) => a.action).sort(),
-    ['analytics', 'cancel', 'delete', 'pause', 'preview', 'rename', 'schedule', 'start'],
+    ['analytics', 'cancel', 'delete', 'edit', 'pause', 'preview', 'schedule', 'start'],
   );
   assert.deepEqual(
     GROUP_ACTIONS.filter((a) => !a.enabled).map((a) => [a.action, a.tip]),
@@ -412,9 +411,10 @@ test('flattenGroups and memberRows', () => {
   GROUP_ACTIONS.filter((a) => a.enabled).forEach((a) => assert.equal(a.tip, a.label, a.action));
   assert.deepEqual(
     GROUP_ACTIONS.map((a) => a.action).sort(),
-    ['analytics', 'cancel', 'clone', 'delete', 'pause', 'preview', 'rename', 'schedule', 'start'],
+    ['analytics', 'cancel', 'clone', 'delete', 'edit', 'pause', 'preview', 'schedule', 'start'],
   );
-  assert.equal(GROUP_ACTIONS[0].action, 'rename');
+  assert.equal(GROUP_ACTIONS[0].action, 'edit');
+  assert.equal(GROUP_ACTIONS[0].label, 'campaigns.group.edit');
   assert.equal(GROUP_ACTIONS[0].icon, 'pencil-outline');
   assert.equal(GROUP_ACTIONS.find((a) => a.action === 'inspect'), undefined);
   GROUP_ACTIONS.forEach((a) => assert.notEqual(a.tip, 'campaigns.group.later', a.action));
@@ -1021,8 +1021,8 @@ test('M13: groupActionPlan -- one plan per modal action; null otherwise; the vie
     await p.run([4], stub);
     assert.deepEqual(calls, status ? [['status', 4, status, { quiet: true }]] : [['delete', 4, { quiet: true }]], action);
   }, Promise.resolve());
-  // CAMPAIGN-GROUP-RENAME S3: Schedule has a plan; Rename keeps its own modal (no plan).
-  ['inspect', 'preview', 'analytics', 'rename', 'clone', 'resume', '', undefined, 'toString', '__proto__']
+  // CAMPAIGN-GROUP-RENAME S3: Schedule has a plan; CAMPAIGN-GROUP-EDIT D11: Edit has its own form (no plan).
+  ['inspect', 'preview', 'analytics', 'edit', 'rename', 'clone', 'resume', '', undefined, 'toString', '__proto__']
     .forEach((a) => assert.equal(groupActionPlan(a), null, String(a)));
   // The outcome word is outcomeKey's for a status plan, `deleted` for Delete.
   assert.equal(groupActionPlan('start').outcome('paused'), 'resumed');
@@ -1048,7 +1048,7 @@ test('M13: groupActionPlan -- one plan per modal action; null otherwise; the vie
     const p = groupActionPlan(a);
     [p.title, p.will, p.button, p.dismiss, p.final, p.partial].filter(Boolean).forEach((k) => assert.ok(en[k], `${a}: ${k}`));
   });
-  ['started', 'resumed', 'paused', 'scheduled', 'cancelled', 'deleted', 'renamed'].forEach((w) => assert.ok(en[`campaigns.group.result.${w}`], w));
+  ['started', 'resumed', 'paused', 'scheduled', 'cancelled', 'deleted'].forEach((w) => assert.ok(en[`campaigns.group.result.${w}`], w));
   // The views take the action's permission, runner and words from the plan -- no action-name ternary.
   const page = read('./views/Campaigns.vue');
   const modal = read('./components/GroupActionModal.vue');
@@ -1220,129 +1220,48 @@ test('D4 (amended 2026-12-09): the AI glyph opens every member per its own D5 de
   assert.deepEqual(groupOpenPlan(null, () => 'open'), []);
 });
 
-// --- Integrations CAMPAIGN-GROUP-RENAME-SPEC R4-R7, R9, S2-S4, S6, F8 --------------------------------
+// --- Integrations CAMPAIGN-GROUP-RENAME-SPEC S2-S4, S6; CAMPAIGN-GROUP-EDIT-SPEC E15 ------------------
 
-test('R4: groupActionState(rename) -- D2 rows in order; exempt and startedAdminOnly; an admin renamer', () => {
+test('E15: groupActionState(edit) -- noPermission, none, else enabled; a narrowing filter never disables it', () => {
   const members = [
     cm(1, 'draft', { name: 'Sale' }),
     cm(2, 'running', { name: 'Sale' }),
     cm(3, 'finished', { name: 'CATALOG Sale' }),
     cm(4, 'scheduled', { name: 'Sale' }),
   ];
-  // Row 1: no manage permission -- before the narrowed check.
-  const noPerm = groupActionState('rename', members, { ...CTX, canManage: false, narrowed: true });
+  const noPerm = groupActionState('edit', members, { ...CTX, canManage: false });
   assert.deepEqual([noPerm.enabled, noPerm.tip, noPerm.eligible], [false, 'campaigns.group.noPermission', []]);
-  // Row 2: a narrowed view.
-  const narrowed = groupActionState('rename', members, { ...CTX, narrowed: true });
-  assert.deepEqual([narrowed.enabled, narrowed.tip], [false, 'campaigns.group.renameNarrowed']);
-  // Row 3: no member.
-  const none = groupActionState('rename', [], CTX);
-  assert.deepEqual([none.enabled, none.tip], [false, 'campaigns.group.rename']);
-  // Row 4: every member eligible; blocked first-match -- exempt before startedAdminOnly.
-  const editor = groupActionState('rename', members, CTX);
-  assert.deepEqual([editor.enabled, editor.tip], [true, 'campaigns.group.rename']);
+  const none = groupActionState('edit', [], CTX);
+  assert.deepEqual([none.enabled, none.tip], [false, 'campaigns.group.edit']);
+  // Every member -- running, exempt and all -- is the server's to judge (D3/D5); none is blocked here.
+  const editor = groupActionState('edit', members, CTX);
+  assert.deepEqual([editor.enabled, editor.tip], [true, 'campaigns.group.edit']);
   assert.deepEqual(editor.eligible, [1, 2, 3, 4]);
-  assert.deepEqual(editor.skipped, []);
-  assert.deepEqual(editor.blocked, [{ id: 2, reason: 'startedAdminOnly' }, { id: 3, reason: 'exempt' }]);
-  // An admin renamer has no startedAdminOnly; exempt still blocks.
-  const admin = groupActionState('rename', members, { ...CTX, adminRename: true });
-  assert.deepEqual(admin.blocked, [{ id: 3, reason: 'exempt' }]);
-  assert.equal(reasonKey('exempt'), 'campaigns.group.renameExempt');
-  assert.equal(reasonKey('startedAdminOnly'), 'campaigns.group.renameStartedAdminOnly');
-  // Editable is the server's three statuses.
-  const statuses = ['draft', 'paused', 'scheduled', 'running', 'finished', 'cancelled'];
-  assert.deepEqual(statuses.map((s) => isEditable(cm(1, s))), [true, true, true, false, false, false]);
+  assert.deepEqual([editor.skipped, editor.blocked], [[], []]);
+  // D9 -- the former narrowing / admin-rename context values change nothing.
+  const narrowed = groupActionState('edit', members, { ...CTX, narrowed: true, adminRename: true });
+  assert.deepEqual([narrowed.enabled, narrowed.eligible], [true, [1, 2, 3, 4]]);
+  // D10 -- the rename half is gone: no rename action, no rename export, no campaigns.group.rename* key
+  // in en.json or in source.
+  assert.equal(GROUP_ACTIONS.find((a) => a.action === 'rename'), undefined);
+  ['runGroupRename', 'renameConfirmable', 'renameSnapshot', 'renameTargets', 'renameMerges', 'newestName',
+    'narrowsSet', 'isEditable'].forEach((n) => assert.equal(campaignGroups[n], undefined, n));
+  const en = enJson();
+  const stale = Object.keys(en).filter((k) => /^campaigns\.group\.(rename|willRename|result\.renamed)/.test(k));
+  assert.deepEqual(stale, []);
+  const files = [];
+  const walk = (dir) => readdirSync(dir).forEach((f) => {
+    const p = `${dir}/${f}`;
+    if (statSync(p).isDirectory()) walk(p);
+    else if (/\.(vue|js|mjs)$/.test(f) && !/\.test\.mjs$/.test(f)) files.push(p);
+  });
+  walk(new URL('.', import.meta.url).pathname.replace(/\/$/, ''));
+  files.forEach((p) => assert.doesNotMatch(readFileSync(p, 'utf8'), /campaigns\.group\.(rename|willRename|result\.renamed)/, p));
+  assert.ok(!files.some((p) => p.endsWith('/GroupRenameModal.vue')));
 });
 
-test('R5: narrowsSet -- status, lang, tag, route ids, single list, route list scope; never search, kind or brand', () => {
-  assert.equal(narrowsSet({ routeStatus: 'running' }), true);
-  assert.equal(narrowsSet({ langSelection: 'es' }), true);
-  assert.equal(narrowsSet({ tagSelection: 'promo' }), true);
-  assert.equal(narrowsSet({ routeIDs: [4, 5] }), true);
-  assert.equal(narrowsSet({ listID: 7 }), true);
-  assert.equal(narrowsSet({ routeListIDs: [7, 8] }), true);
-  assert.equal(narrowsSet({ query: 'sale' }), false);
-  assert.equal(narrowsSet({ evergreen: true }), false);
-  assert.equal(narrowsSet({ evergreen: null }), false);
-  assert.equal(narrowsSet({ scopeListIds: [1, 2, 3] }), false);
-  assert.equal(narrowsSet({ langSelection: 'all' }), false);
-  assert.equal(narrowsSet({ routeIDs: [], routeListIDs: [] }), false);
-  assert.equal(narrowsSet({}), false);
-  assert.equal(narrowsSet(null), false);
-});
-
-test('R6: renameConfirmable -- blocked, blocking code, empty, over the limit, nothing differs', () => {
-  const members = [cm(1, 'draft', { name: 'Old Sale' }), cm(2, 'paused', { name: 'Old Sale' })];
-  const state = groupActionState('rename', members, CTX);
-  assert.equal(renameConfirmable(state, 'New Sale', members), true);
-  assert.equal(renameConfirmable(state, '  New Sale  ', members), true);
-  // A blocked member.
-  const withRunning = [...members, cm(3, 'running', { name: 'Old Sale' })];
-  assert.equal(renameConfirmable(groupActionState('rename', withRunning, CTX), 'New Sale', withRunning), false);
-  // A blocking name code (underscore), an empty name, a name over the limit.
-  assert.equal(renameConfirmable(state, 'New_Sale', members), false);
-  assert.equal(renameConfirmable(state, '   ', members), false);
-  assert.equal(renameConfirmable(state, 'N'.repeat(31), members), false);
-  // No member whose name differs.
-  assert.equal(renameConfirmable(state, 'Old Sale', members), false);
-  // One differing member is enough.
-  const mixed = [cm(1, 'draft', { name: 'New Sale' }), cm(2, 'paused', { name: 'Old Sale' })];
-  assert.equal(renameConfirmable(groupActionState('rename', mixed, CTX), 'New Sale', mixed), true);
-  assert.equal(renameConfirmable(null, 'New Sale', members), false);
-  // The snapshot, the targets and the prefill.
-  assert.deepEqual(renameSnapshot(mixed, groupActionState('rename', mixed, CTX)), [{ id: 1, name: 'New Sale' }, { id: 2, name: 'Old Sale' }]);
-  assert.deepEqual(renameTargets(mixed, ' New Sale ').map((c) => c.id), [2]);
-  assert.equal(newestName([cm(3, 'draft', { name: 'Third' }), cm(9, 'draft', { name: 'Ninth' }), cm(4, 'draft')]), 'Ninth');
-  assert.equal(newestName([]), '');
-});
-
-test('R7: runGroupRename -- quiet, sequential, the snapshotted ids whose name differs, all attempted', async () => {
-  const calls = [];
-  let inFlight = 0;
-  let maxInFlight = 0;
-  const stub = {
-    renameCampaign: async (id, name, opts) => {
-      calls.push([id, name, opts]);
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((r) => { setTimeout(r, 1); });
-      inFlight -= 1;
-      if (id === 2) throw httpErr(403, 'A campaign that has started is renamed by an admin');
-      return { id, name };
-    },
-  };
-  const snapshot = [{ id: 1, name: 'Old' }, { id: 2, name: 'Old' }, { id: 5, name: 'New' }, { id: 3, name: 'Old' }];
-  const run = runGroupRename(snapshot, '  New ', stub);
-  snapshot.push({ id: 4, name: 'Old' }); // a change after the snapshot changes nothing
-  const out = await run;
-  assert.deepEqual(calls, [[1, 'New', { quiet: true }], [2, 'New', { quiet: true }], [3, 'New', { quiet: true }]]);
-  assert.equal(maxInFlight, 1);
-  assert.deepEqual(out, [
-    { id: 1, ok: true, message: '' },
-    { id: 2, ok: false, message: 'A campaign that has started is renamed by an admin' },
-    { id: 3, ok: true, message: '' },
-  ]);
-  assert.deepEqual(await runGroupRename([{ id: 1, name: 'New' }], 'New', stub), []);
-});
-
-test('R9: renameMerges -- a same-brand non-member carrying the name; anyFrozen iff a member has utmCampaign', () => {
-  const listBrands = { 1: 'curated', 2: 'other' };
+test('anyFrozen iff a member has utmCampaign (the Edit form keeps the Phase 4 line, D11)', () => {
   const members = [cm(1, 'draft', { name: 'Sale' }), cm(2, 'draft', { name: 'Sale', attribs: { lang: 'es' } })];
-  const rows = [
-    ...members,
-    cm(10, 'draft', { name: 'Winter Sale', attribs: { lang: 'fr' } }),
-    cm(11, 'draft', { name: 'Spring Sale', lists: [{ id: 2, name: 'L2' }] }),
-  ];
-  // A same-brand non-member with the name (any language) merges.
-  assert.equal(renameMerges('Winter Sale', members, rows, listBrands), true);
-  assert.equal(renameMerges(' Winter Sale ', members, rows, listBrands), true);
-  // Another brand's campaign with the name does not; a member's own name does not; no match does not.
-  assert.equal(renameMerges('Spring Sale', members, rows, listBrands), false);
-  assert.equal(renameMerges('Sale', members, rows, listBrands), false);
-  assert.equal(renameMerges('Autumn Sale', members, rows, listBrands), false);
-  assert.equal(renameMerges('', members, rows, listBrands), false);
-  assert.equal(renameMerges('Winter Sale', [], rows, listBrands), false);
-  // anyFrozen / frozenUTM.
   assert.equal(anyFrozen(members), false);
   assert.equal(anyFrozen([...members, cm(3, 'finished', { utmCampaign: 'curated-sale-en' })]), true);
   assert.equal(anyFrozen([cm(3, 'finished', { utmCampaign: null })]), false);
@@ -1419,31 +1338,25 @@ test('S4: sendTimesDiffer -- false for one member or equal instants, true otherw
   assert.equal(sendTimesDiffer([]), false);
 });
 
-test('S6: resultNote -- the partial line iff a member failed (Schedule and Rename)', () => {
+test('S6: resultNote -- the partial line iff a member failed (Schedule)', () => {
   const key = groupActionPlan('schedule').partial;
   assert.equal(key, 'campaigns.group.schedulePartial');
   assert.equal(resultNote([{ id: 1, ok: true }, { id: 2, ok: false }], key), key);
   assert.equal(resultNote([{ id: 1, ok: true }], key), null);
   assert.equal(resultNote(null, key), null);
   assert.equal(resultNote([{ id: 1, ok: false }], null), null);
-  assert.equal(resultNote([{ id: 1, ok: false }], 'campaigns.group.renameSplit'), 'campaigns.group.renameSplit');
+  assert.equal(resultNote([{ id: 1, ok: false }], 'campaigns.group.schedulePartial'), 'campaigns.group.schedulePartial');
   assert.equal(groupActionPlan('start').partial, null);
 });
 
-test('F8: every new i18n key of CAMPAIGN-GROUP-RENAME exists in en.json', () => {
+test('F8: every surviving i18n key of CAMPAIGN-GROUP-RENAME exists in en.json (its rename keys left with Rename)', () => {
   const en = enJson();
   [
-    'campaigns.group.rename', 'campaigns.group.renameNarrowed', 'campaigns.group.renameTitle', 'campaigns.group.willRename',
-    'campaigns.group.renameN', 'campaigns.group.renameMerges', 'campaigns.group.renameExempt',
-    'campaigns.group.renameStartedAdminOnly', 'campaigns.group.renameUtmKept', 'campaigns.group.renameSplit',
-    'campaigns.group.result.renamed', 'campaigns.group.noneToSchedule', 'campaigns.group.scheduleTitle',
+    'campaigns.group.noneToSchedule', 'campaigns.group.scheduleTitle',
     'campaigns.group.willSchedule', 'campaigns.group.scheduleN', 'campaigns.group.result.scheduled',
     'campaigns.group.sendTimesDiffer', 'campaigns.group.noSendTime', 'campaigns.group.sendTimePast',
     'campaigns.group.schedulePartial', 'campaigns.utmFrozen', 'campaigns.utmUnresolved', 'campaigns.utmNotStarted',
     'campaigns.utmInvalid', 'naming.renameStarted',
   ].forEach((k) => assert.ok(en[k], k));
   assert.match(en['campaigns.utmFrozen'], /\{value\}/);
-  // Every key the new views name exists too.
-  const keysIn = (src) => [...src.matchAll(/'((?:campaigns|naming)\.[A-Za-z.]+)'/g)].map((x) => x[1]);
-  keysIn(read('./components/GroupRenameModal.vue')).forEach((k) => assert.ok(en[k], `GroupRenameModal: ${k}`));
 });

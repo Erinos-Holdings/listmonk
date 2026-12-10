@@ -887,12 +887,18 @@ export const changeCampaignStatus = async (id, status, { quiet = false } = {}) =
   { loading: models.campaigns, camelCase: campaignCamel(''), disableToast: quiet },
 );
 
-// Integrations CAMPAIGN-GROUP-RENAME-SPEC D4 (R8) -- the name-only rename (PUT /api/campaigns/:id/name);
-// `quiet` (the group Rename) adds disableToast, as changeCampaignStatus's does.
-export const renameCampaign = async (id, name, { quiet = false } = {}) => http.put(
-  `/api/campaigns/${id}/name`,
-  { name },
-  { loading: models.campaigns, camelCase: campaignCamel(''), disableToast: quiet },
+// Integrations CAMPAIGN-GROUP-EDIT-SPEC D2/D11 -- the group Edit: the anchor's set (the members are
+// campaign rows, camelCased as every campaign read) and its preview / write. A refused GET toasts the
+// server's message (the form then opens nothing); the PUT is quiet -- the form shows every refusal.
+export const getCampaignSet = async (id) => http.get(
+  `/api/campaigns/${id}/set`,
+  { camelCase: campaignCamel('.members.*') },
+);
+
+export const putCampaignSet = async (id, body) => http.put(
+  `/api/campaigns/${id}/set`,
+  body,
+  { disableToast: true },
 );
 
 export const updateCampaignArchive = async (id, data) => http.put(

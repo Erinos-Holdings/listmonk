@@ -312,6 +312,11 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D2) -- the tags-only write in every status,
 		// UpdateCampaign's permission (the handler adds its per-campaign list check).
 		g.PUT("/api/campaigns/:id/tags", pm(hasID(a.UpdateCampaignTags), "campaigns:manage_all", "campaigns:manage"))
+		// Fork (integrations CAMPAIGN-GROUP-EDIT-SPEC D1) -- the group Edit: the anchor's set and its
+		// all-or-nothing write, under PUT /api/campaigns/:id's permission (each member's own manage
+		// check in the handler).
+		g.GET("/api/campaigns/:id/set", pm(hasID(a.GetCampaignSet), "campaigns:manage_all", "campaigns:manage"))
+		g.PUT("/api/campaigns/:id/set", pm(hasID(a.UpdateCampaignSet), "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id/archive", pm(hasID(a.UpdateCampaignArchive), "campaigns:manage_all", "campaigns:manage"))
 		g.DELETE("/api/campaigns", pm(a.DeleteCampaigns, "campaigns:manage", "campaigns:manage_all"))
 		g.DELETE("/api/campaigns/:id", pm(hasID(a.DeleteCampaign), "campaigns:manage_all", "campaigns:manage"))

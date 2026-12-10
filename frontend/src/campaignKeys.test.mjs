@@ -157,18 +157,29 @@ test('M7: deleteCampaign takes { quiet } -> disableToast, as changeCampaignStatu
   assert.doesNotMatch(groups, /deleteCampaigns\(/);
 });
 
-// Integrations CAMPAIGN-GROUP-RENAME-SPEC R8 -- renameCampaign PUTs /api/campaigns/:id/name with
-// { name }; quiet adds disableToast; the response is camelCased like every campaign read.
-test('R8: renameCampaign PUTs /api/campaigns/:id/name with { name }; { quiet } -> disableToast', () => {
+// Integrations CAMPAIGN-GROUP-EDIT-SPEC E17 (replaces CAMPAIGN-GROUP-RENAME R8) -- getCampaignSet GETs
+// /api/campaigns/:id/set with the members camelCased like every campaign read (one level down);
+// putCampaignSet PUTs the body to the same path quietly (disableToast -- the form shows the refusal);
+// renameCampaign is gone, and groupEdit.mjs is the one caller of putCampaignSet.
+test('E17: getCampaignSet / putCampaignSet -- GET and PUT /api/campaigns/:id/set; the PUT is quiet', () => {
   const src = readFileSync(new URL('./api/index.js', import.meta.url), 'utf8');
-  const start = src.indexOf('export const renameCampaign = ');
-  assert.ok(start >= 0, 'renameCampaign exported');
-  const end = src.indexOf('\nexport ', start + 1);
-  const b = src.slice(start, end < 0 ? undefined : end);
-  assert.match(b, /^export const renameCampaign = async \(id, name, \{ quiet = false \} = \{\}\) =>/);
-  assert.match(b, /http\.put\(\s*`\/api\/campaigns\/\$\{id\}\/name`,\s*\{ name \},/);
-  assert.match(b, /disableToast: quiet \}/);
-  assert.match(b, /camelCase: campaignCamel\(''\)/);
-  const groups = readFileSync(new URL('./campaignGroups.mjs', import.meta.url), 'utf8');
-  assert.match(groups, /api\.renameCampaign\(id, n, \{ quiet: true \}\)/);
+  const block = (name) => {
+    const start = src.indexOf(`export const ${name} = `);
+    assert.ok(start >= 0, `${name} exported`);
+    const end = src.indexOf('\nexport ', start + 1);
+    return src.slice(start, end < 0 ? undefined : end);
+  };
+  const get = block('getCampaignSet');
+  assert.match(get, /^export const getCampaignSet = async \(id\) =>/);
+  assert.match(get, /http\.get\(\s*`\/api\/campaigns\/\$\{id\}\/set`,/);
+  assert.match(get, /camelCase: campaignCamel\('\.members\.\*'\)/);
+  assert.doesNotMatch(get, /disableToast/);
+  const put = block('putCampaignSet');
+  assert.match(put, /^export const putCampaignSet = async \(id, body\) =>/);
+  assert.match(put, /http\.put\(\s*`\/api\/campaigns\/\$\{id\}\/set`,\s*body,/);
+  assert.match(put, /disableToast: true/);
+  assert.equal(src.indexOf('export const renameCampaign = '), -1);
+  const edit = readFileSync(new URL('./groupEdit.mjs', import.meta.url), 'utf8');
+  assert.match(edit, /api\.putCampaignSet\(anchor, requestBody\(members, changes, true\)\)/);
+  assert.match(edit, /api\.putCampaignSet\(anchor, requestBody\(members, changes, false\)\)/);
 });

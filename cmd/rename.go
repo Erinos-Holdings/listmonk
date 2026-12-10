@@ -132,24 +132,42 @@ func isAdminRenamer(user auth.User) bool {
 	return user.HasPerm(auth.PermCampaignsManageAll) && user.HasPerm(auth.PermCampaignsReviewStructure)
 }
 
+// campaignRenamePerm is the campaign name grant's permission half (CAMPAIGN-GROUP-RENAME-SPEC D1),
+// shared by RenameCampaign and the group Edit (integrations CAMPAIGN-GROUP-EDIT-SPEC D5): an admin
+// renamer passes (admin true); anyone else must hold a campaign manage permission and pass the
+// per-campaign check (checkCampaignPerm). The status half is campaignRenameStatusOK.
+func (a *App) campaignRenamePerm(c echo.Context, id int) (bool, error) {
+	user := auth.GetUser(c)
+	admin := isAdminRenamer(user)
+	if !admin {
+		// The route admits campaigns:manage_all and campaigns:manage; held here too, so the editor
+		// grant never rests on the route alone.
+		if !user.HasPerm(auth.PermCampaignsManageAll) && !user.HasPerm(auth.PermCampaignsManage) {
+			return false, echo.NewHTTPError(http.StatusForbidden, "permission denied: "+auth.PermCampaignsManage)
+		}
+		if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+			return false, err
+		}
+	}
+	return admin, nil
+}
+
+// campaignRenameStatusOK is the name grant's status half: an admin renamer renames in every status,
+// anyone else only while the STORED status is editable (canEditCampaign).
+func campaignRenameStatusOK(admin bool, status string) bool {
+	return admin || canEditCampaign(status)
+}
+
 // RenameCampaign handles PUT /api/campaigns/:id/name. Integrations CAMPAIGN-GROUP-RENAME-SPEC D1 --
 // two grants, in order: (1) an admin renamer renames in every status, as before; (2) anyone else
 // (review_structure without manage_all included) must hold a campaign manage permission, pass the
 // form's per-campaign check (checkCampaignPerm) and find the STORED status editable
 // (canEditCampaign), else 403 naming.renameStarted. Everything after the grant is unchanged.
 func (a *App) RenameCampaign(c echo.Context) error {
-	user := auth.GetUser(c)
 	id := getID(c)
-	admin := isAdminRenamer(user)
-	if !admin {
-		// The route admits campaigns:manage_all and campaigns:manage; held here too, so the editor
-		// grant never rests on the route alone.
-		if !user.HasPerm(auth.PermCampaignsManageAll) && !user.HasPerm(auth.PermCampaignsManage) {
-			return echo.NewHTTPError(http.StatusForbidden, "permission denied: "+auth.PermCampaignsManage)
-		}
-		if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
-			return err
-		}
+	admin, err := a.campaignRenamePerm(c, id)
+	if err != nil {
+		return err
 	}
 	name, err := bindRename(c)
 	if err != nil {
@@ -159,7 +177,7 @@ func (a *App) RenameCampaign(c echo.Context) error {
 	if err != nil {
 		return as404(err)
 	}
-	if !admin && !canEditCampaign(cm.Status) {
+	if !campaignRenameStatusOK(admin, cm.Status) {
 		return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("naming.renameStarted"))
 	}
 	if err := a.renameRefusal(models.NameKindCampaign, cm.Name, name); err != nil {

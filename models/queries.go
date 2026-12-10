@@ -242,6 +242,9 @@ type Queries struct {
 	// Fork (integrations CAMPAIGN-TAG-FILTER-SPEC D2/D3) -- the tags-only write and the tag options.
 	UpdateCampaignTags *sqlx.Stmt `query:"update-campaign-tags"`
 	GetCampaignTags    *sqlx.Stmt `query:"get-campaign-tags"`
+	// Fork (integrations CAMPAIGN-GROUP-EDIT-SPEC D6) -- the group Edit's lock and its fields write.
+	LockCampaignSet         *sqlx.Stmt `query:"lock-campaign-set"`
+	UpdateCampaignSetFields *sqlx.Stmt `query:"update-campaign-set-fields"`
 	RegisterCampaignView     *sqlx.Stmt `query:"register-campaign-view"`
 	DeleteCampaign           *sqlx.Stmt `query:"delete-campaign"`
 	DeleteCampaigns          *sqlx.Stmt `query:"delete-campaigns"`
