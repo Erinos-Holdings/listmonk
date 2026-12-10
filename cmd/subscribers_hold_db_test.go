@@ -705,10 +705,26 @@ func TestSunsetV2Predicates_PassTableAllowlist(t *testing.T) {
 	countBrandRule := counted + ") " +
 		"AND subscribers.id NOT IN (SELECT subscriber_id FROM " + brandEng(cutoff("180")) + " WHERE last_click_at IS NOT NULL OR last_view_at IS NOT NULL)"
 
+	// integrations SUNSET-YAHOO-OPENS-SPEC D3/D4: with SUNSET_YAHOO_OPENS on, the Yahoo view release
+	// (the Gmail text with the client swapped, both modes) and the rule with the Yahoo clause appended
+	// (all four engagement x count combinations), copied verbatim for the same $L and run start.
+	yahooViewRelease := strings.Replace(viewRelease, "'gmail-proxy'", "'yahoo'", 1)
+	brandEngYahoo := "brand_engagement(" + L + ", " + cutoff("187") + ", 'manage-preferences.curatedfor.you', 'yahoo')"
+	yahooBrandRelease := "subscribers.id IN (SELECT e.subscriber_id FROM " + brandEngYahoo + " e " +
+		"JOIN subscriber_lists b ON b.subscriber_id = e.subscriber_id AND b.list_id = " + L + " " +
+		"WHERE " + releasable + " AND e.last_view_at > (b.meta->'hold'->>'at')::timestamptz)"
+	yahooList := " AND subscribers.id NOT IN (SELECT v.subscriber_id FROM campaign_views v JOIN campaign_lists cl ON cl.campaign_id = v.campaign_id " +
+		"WHERE cl.list_id = " + L + " AND v.client = 'yahoo' AND v.subscriber_id IS NOT NULL AND v.created_at > " + cutoff("180") + ")"
+	yahooBrand := " AND subscribers.id NOT IN (SELECT subscriber_id FROM brand_engagement(" + L + ", " + cutoff("180") +
+		", 'manage-preferences.curatedfor.you', 'yahoo') WHERE last_view_at IS NOT NULL)"
+
 	for name, pred := range map[string]string{
 		"clickRelease": clickRelease, "viewRelease": viewRelease, "decline": decline, "rule": rule,
 		"brand clickRelease": brandRelease("last_click_at"), "brand viewRelease": brandRelease("last_view_at"), "brand rule": brandRule,
 		"count-brand rule": countRule, "count-brand brand rule": countBrandRule,
+		"yahoo viewRelease": yahooViewRelease, "yahoo brand viewRelease": yahooBrandRelease,
+		"yahoo rule": rule + yahooList, "yahoo brand rule": brandRule + yahooBrand,
+		"yahoo count-brand rule": countRule + yahooList, "yahoo count-brand brand rule": countBrandRule + yahooBrand,
 	} {
 		if _, _, err := f.app.core.QuerySubscribers("", pred, nil, "", models.SubscriberFilter{}, "", "", 0, 100); err != nil {
 			t.Fatalf("%s rejected: %v", name, err)
@@ -981,4 +997,14 @@ func TestBrandEngagement_OneDefinition(t *testing.T) {
 	sPlain, _ := f.sub("plain@x", plain, "confirmed")
 	click(cPlain, sPlain, shop, soon)
 	want("untagged list", ids("SELECT subscriber_id FROM brand_engagement("+itoa(plain)+", "+since+", 'manage-preferences.curatedfor.you', 'gmail-proxy')"), sPlain)
+
+	// integrations SUNSET-YAHOO-OPENS-SPEC I9: the Yahoo call (p_view_client 'yahoo') keeps the brand
+	// scope -- a yahoo view on another brand's campaign is not returned for this brand; one on this
+	// brand's campaign is.
+	sYahooOther, _ := f.sub("yahoo-other@x", f.brandID, "confirmed")
+	sYahooBrand, _ := f.sub("yahoo-brand@x", f.brandID, "confirmed")
+	view(cOther, sYahooOther, "yahoo", soon)
+	view(cStep, sYahooBrand, "yahoo", soon)
+	beYahoo := "brand_engagement(" + L + ", " + since + ", 'manage-preferences.curatedfor.you', 'yahoo')"
+	want("yahoo engaged", ids("SELECT subscriber_id FROM "+beYahoo+" WHERE last_view_at IS NOT NULL"), sYahooBrand)
 }

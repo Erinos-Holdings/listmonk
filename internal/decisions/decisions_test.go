@@ -135,7 +135,9 @@ func TestItemsShape(t *testing.T) {
 // text hash dated 2026-11-10 (items 7, 9, 15, 18, 19); "page10" = a HASH-LESS page entry dated
 // 2026-11-10 -- item 7's History clarifier (how the 15-day step was transitioned), before its
 // hash-bearing "Implemented" entry. The same day (integrations HOLD-SCOPE-SPEC D7, no reapprove)
-// one more "page#10" on items 4, 12, 13 and 18 -- item 13's after its decision entry.
+// one more "page#10" on items 4, 12, 13 and 18 -- item 13's after its decision entry. 2026-12-10
+// (integrations SUNSET-YAHOO-OPENS-SPEC D6, no reapprove): "page#dec10" = a page entry carrying a text
+// hash dated 2026-12-10 (items 16 and 21: a Yahoo Mail open counts as a confirmed open).
 var shippedLineage = map[string][]string{
 	"np-entry":            {"slack", "page#", "page#", "page#9"},
 	"np-exit-on-purchase": {"page#9"},
@@ -151,10 +153,10 @@ var shippedLineage = map[string][]string{
 	"both-multi-brand":     {"page#", "page#10"},
 	"both-per-brand":       {"slack", "page#", "relayed", "page", "page#", "page#", "page#9", "page9", "page#10"},
 	"sp-scope":             {"page#9", "page#10"},
-	"sp-engagement":        {"page#9"},
+	"sp-engagement":        {"page#9", "page#dec10"},
 	"sp-hold":              {"page#9", "page#10", "page#10"},
 	"sp-asks":              {"page#8", "page#9", "page#10"},
-	"sp-coming-back":       {"page#9", "page#9", "page#9"},
+	"sp-coming-back":       {"page#9", "page#9", "page#9", "page#dec10"},
 	"sp-suppressed":        {"reject-note", "page#8", "page#9", "page#9"},
 }
 
@@ -205,6 +207,8 @@ func checkShippedChangelog(t *testing.T, it Item) {
 			ok = c.Date == "2026-11-10" && c.Source == "page" && c.Who == "" && c.Hash != ""
 		case "page10":
 			ok = c.Date == "2026-11-10" && c.Source == "page" && c.Who == "" && c.Hash == ""
+		case "page#dec10":
+			ok = c.Date == "2026-12-10" && c.Source == "page" && c.Who == "" && c.Hash != ""
 		}
 		if !ok {
 			t.Errorf("%s: entry %d %+v, want a %s entry", it.Key, i+1, c, tok)
