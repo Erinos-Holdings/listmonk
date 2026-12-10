@@ -246,6 +246,37 @@ func TestUTMFreezeInertToTheSend(t *testing.T) {
 	}
 }
 
+// F3 (Stage 4 R1) -- a PANIC in the hook is recovered: with the hook's first statement nil (the
+// shop-link snapshot test's device) NextCampaigns still returns the claimed campaigns and no error.
+func TestUTMFreezePanicRecovered(t *testing.T) {
+	h := newLinkHarness(t)
+	f := newUTMFixture(t, h, acmeTags)
+	a := f.campaign(t, "Panicky", "running", false)
+
+	// The hook reads through core, which shares the harness's Queries; restore the statement after.
+	stmt := h.q.GetUnfrozenCampaignIDs
+	h.q.GetUnfrozenCampaignIDs = nil
+	t.Cleanup(func() { h.q.GetUnfrozenCampaignIDs = stmt })
+	var buf bytes.Buffer
+	st := newManagerStore(h.q, h.app.core, nil, h.db, log.New(&buf, "", 0), h.app.linkFallbacks)
+
+	out, err := st.NextCampaigns([]int64{}, []int64{})
+	if err != nil {
+		t.Fatalf("NextCampaigns with the hook panicking: %v", err)
+	}
+	st.snapshots.Wait()
+	found := false
+	for _, c := range out {
+		found = found || c.ID == a
+	}
+	if !found {
+		t.Fatalf("NextCampaigns did not return campaign %d", a)
+	}
+	if !strings.Contains(buf.String(), "panic freezing utm_campaign") {
+		t.Fatalf("recover did not log the panic: %q", buf.String())
+	}
+}
+
 // F5.
 func TestUTMCampaignEndpoint(t *testing.T) {
 	h := newLinkHarness(t)
