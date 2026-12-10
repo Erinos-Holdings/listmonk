@@ -283,6 +283,12 @@ func (a *App) UpdateSettings(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest,
 			a.i18n.Ts("settings.privacy.invalidUTMParam", "key", key, "error", err.Error()))
 	}
+	// Fork (integrations UTM-SETTINGS-GUARD-SPEC D4) -- the pinned UTM values are an external
+	// contract; a save that breaks one is refused before anything is written.
+	if key, want, bad := utmGuardViolation(set.UTMEnable, set.UTMParams); bad {
+		return echo.NewHTTPError(http.StatusBadRequest,
+			a.i18n.Ts("settings.privacy.utmGuard", "key", key, "value", want))
+	}
 
 	// Validate slow query caching cron.
 	if set.CacheSlowQueries {
@@ -330,6 +336,13 @@ func (a *App) UpdateSettingsByKey(c echo.Context) error {
 		if err := json.Unmarshal(b, &v); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
 		}
+	}
+
+	// Fork (integrations UTM-SETTINGS-GUARD-SPEC D3) -- app.utm_enable and app.utm_params keep
+	// their pinned values on this route too.
+	if k, want, bad := utmGuardByKey(key, b); bad {
+		return echo.NewHTTPError(http.StatusBadRequest,
+			a.i18n.Ts("settings.privacy.utmGuard", "key", k, "value", want))
 	}
 
 	// Update the value in the DB.

@@ -1859,6 +1859,7 @@
     "settings.privacy.linkFallbackURL": "Link fallback URL",
     "settings.privacy.linkFallbackURLHelp": "Where a personalized link (a button URL using a merge field) redirects when it cannot be resolved for the clicking subscriber and the campaign's lists carry no brand — a brand's fallback is https://<domain of its list's from: tag>, or its site: tag. Blank shows an error page instead.",
     "settings.privacy.utmEnable": "Append UTM parameters to tracked links",
+    "settings.privacy.utmGuard": "UTM setting \"{key}\" must stay \"{value}\" — the BI email dashboard and conversion reporting depend on it. Nothing was saved.",
     "settings.privacy.utmEnableHelp": "At click time, add the UTM parameters below to the destination when its host is a storefront (a configured sending domain, a list's site: tag, or one of the hosts below) and the URL carries no utm_ parameter already.",
     "settings.privacy.utmHosts": "Additional UTM hosts",
     "settings.privacy.utmHostsHelp": "Storefront hosts to tag beyond the sending domains and site: tags. Subdomains match.",
