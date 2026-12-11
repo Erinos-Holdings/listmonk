@@ -143,6 +143,9 @@ test('I5: DocPage.vue reaches page.docs only through pageState.mjs + docState.mj
   assert.match(page, /loadPageState\(sessionStore\(window\), DOCS_STATE\)/);
   assert.match(page, /savePageState\(sessionStore\(window\), DOCS_STATE, state\)/);
   assert.equal((page.match(/(?:load|save)PageState\(/g) || []).length, 2, 'one reader and one writer (loadDocs / saveDocs)');
+  // I2's wiring (stage 4 R3): the frame's src and the restore decide "is this a link" by the same test.
+  assert.match(page, /docHref\(this\.page\.slug\) \+ \(isSectionHash\(hash\) \? hash : ''\)/);
+  assert.match(page, /articleRestore\(this\.loadDocs\(\), slug, sections\.map\(\(s\) => s\.id\), this\.\$route\.hash\)/);
   const kit = read('../../cmd/docs_sections.go');
   assert.doesNotMatch(kit, /Storage/, 'the kit stays the builder of the sections and the handler of a #id only');
   const router = read('./router/index.js');

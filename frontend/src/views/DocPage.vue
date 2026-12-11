@@ -770,6 +770,11 @@ export default Vue.extend({
         win.addEventListener('scroll', record, { passive: true });
         win.addEventListener('resize', onScroll);
       }
+      // D6 (stage 4 R1): a #id link's result -- its section open, scrolled to -- is recorded here,
+      // once, so it never depends on whether the kit's own scroll event lands before or after load.
+      if (isSectionHash(this.$route.hash)) {
+        record();
+      }
       this.measure('article');
       doc.addEventListener('click', (e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
