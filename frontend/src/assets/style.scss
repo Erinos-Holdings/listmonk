@@ -1282,6 +1282,15 @@ body.is-noscroll {
   td.actions {
     white-space: nowrap;
   }
+  // The row action glyphs on every table (Campaigns, Lists, Subscribers, Templates, Bounces,
+  // Users, Roles, SMS Admin) a tad larger -- 14.5px over the 14px text (16px was too much, 15px
+  // on Campaigns alone 2026-12-09; the user, 2026-12-11: 14.5px on every page). One rule, so the
+  // pages match.
+  td.actions a .icon.is-small {
+    width: 1.0357rem;
+    height: 1.0357rem;
+    font-size: 1.0357rem;
+  }
   .actions a[data-disabled],
   .actions .icon[data-disabled] {
     pointer-events: none;
@@ -3597,15 +3606,9 @@ section.campaigns {
       border-left: 3px solid $grey-lighter;
     }
 
-    // The user, 2026-12-09: the row action glyphs (Start, Cancel, Preview, Clone, Analytics, Delete;
-    // a group's glyph row too) a tad larger -- 15px over the 14px text (16px was too much). A single
-    // row's AI glyph matches them; the group's inspection strip (its AI glyph and language toggles)
-    // keeps its size.
-    td.actions a .icon.is-small {
-      width: 1.075rem;
-      height: 1.075rem;
-      font-size: 1.075rem;
-    }
+    // The row action glyphs are 14.5px on every table (`.main table td.actions a .icon.is-small`). A
+    // single row's AI glyph matches them; the group's inspection strip (its AI glyph and language
+    // toggles) keeps its size.
     td.actions .inspect-strip a.inspect-btn .icon.is-small {
       width: 1rem;
       height: 1rem;
