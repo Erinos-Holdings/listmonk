@@ -6,7 +6,8 @@
 // two tabs (integrations DOCS-TABS-SPEC D2): Guides lists guidePages() then the upstream manual
 // (EXTERNAL_DOCS), Analysis lists the hub then its analyses -- only the column's display splits, the
 // roster stays one. The left navigation carries one Documentation item and lists no page (user
-// 2026-12-04); it opens the first guide.
+// 2026-12-04); it returns to the last Documentation location of the browser session, else the first
+// guide (DOCS-PAGE-STATE-SPEC D3, docState.mjs::entrySlug).
 
 //
 // The `analysis` page is the hub of decision analyses (user 2026-12-01): each analysis is its own
@@ -24,9 +25,9 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'campaign-mode', label: 'docs.campaignMode' }),
   Object.freeze({ slug: 'deliverability', label: 'docs.deliverability' }),
   Object.freeze({ slug: 'automations', label: 'docs.automations' }),
+  Object.freeze({ slug: 'claude-team-account', label: 'docs.claudeTeam' }),
   Object.freeze({ slug: 'lifecycle-sources', label: 'docs.journeyEvidence' }),
   Object.freeze({ slug: 'matrices', label: 'docs.matrices' }),
-  Object.freeze({ slug: 'claude-team-account', label: 'docs.claudeTeam' }),
   Object.freeze({ slug: 'campaign-analytics', label: 'docs.campaignAnalytics' }),
   Object.freeze({ slug: 'sending-a-campaign', label: 'docs.sendingACampaign' }),
   Object.freeze({ slug: 'shop-link-attribution', label: 'docs.shopLinks' }),
@@ -90,12 +91,12 @@ export const docTab = (slug) => {
 };
 
 // The Guides tab's pages: the roster minus the hub, in roster order (alphabetical by English
-// label). The first is the /documentation landing page and the Guides tab's target.
+// label). The first is the Guides tab's default target and the /documentation fallback.
 export const guidePages = () => DOC_PAGES.filter((d) => d.slug !== ANALYSIS_HUB);
 
 // DOCS-TABS-SPEC D2 -- the Guides tab opens the last guide viewed in this browser session: each guide
-// shown writes its slug to sessionStorage under LAST_GUIDE_PREF (the only stored value; the tab
-// itself is never stored). The /documentation redirect ignores it.
+// shown writes its slug to sessionStorage under LAST_GUIDE_PREF (the tab itself is never stored). The /documentation redirect does not read it: it returns to the last
+// location of any tab (page.docs, DOCS-PAGE-STATE-SPEC D3).
 export const LAST_GUIDE_PREF = 'docs.lastGuide';
 
 // The Guides tab's target: the stored slug when it is a guide, else the first guide (the hub, an

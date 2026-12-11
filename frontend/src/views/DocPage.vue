@@ -93,7 +93,7 @@
       <!-- D11: on Call-outs the pane is DocCallouts, scrolling itself under the same fades. -->
       <doc-callouts v-if="onCallouts" ref="callouts" :data="callouts" :view="calloutsView"
         @update="callouts = $event" @reload="loadCallouts" @view="setCalloutsView"
-        @scroll.native="onCalloutsScroll" />
+        @scroll.native="onCalloutsScrolled" />
       <iframe v-else-if="page" ref="frame" :key="page.slug" :src="src" :title="page.name" class="doc-frame"
         data-cy="doc-frame" @load="onLoad" />
       <!-- On Call-outs the top fade starts under the pinned head, never over it. -->
@@ -206,6 +206,10 @@ import {
 import {
   CALLOUTS_SLUG, VIEW_PREF, currentGroup, groupContents, initialView, tabShown,
 } from '../docCallouts.mjs'; // eslint-disable-line import/extensions
+import { loadPageState, savePageState } from '../pageState.mjs'; // eslint-disable-line import/extensions
+import {
+  DOCS_STATE, articleRestore, calloutsTop, isSectionHash, withArticle, withCalloutsTop, withLast,
+} from '../docState.mjs'; // eslint-disable-line import/extensions
 import { askDocs, getDocCallouts } from '../api';
 import DocCallouts from '../components/DocCallouts.vue';
 
@@ -240,6 +244,9 @@ export default Vue.extend({
       calloutsCurrent: null,
       // The pinned head's height on Call-outs (0 elsewhere): the top fade starts below it.
       calloutsHead: 0,
+      // DOCS-PAGE-STATE-SPEC D5: the Call-outs pane's stored position is applied once, after the first
+      // render of the loaded entries; its scroll is recorded only after that (never a 0 over it).
+      calloutsRestored: false,
     };
   },
 
@@ -327,7 +334,16 @@ export default Vue.extend({
     // DOCS-ASK-SPEC §3.4 deep links: the route's hash (a section id) goes into the frame.
     src() {
       const { hash } = this.$route;
-      return docHref(this.page.slug) + (/^#[A-Za-z0-9_-]+$/.test(hash || '') ? hash : '');
+      return docHref(this.page.slug) + (isSectionHash(hash) ? hash : '');
+    },
+
+    // DOCS-PAGE-STATE-SPEC D3: the Documentation location shown -- a guide, the hub, an analysis, or the
+    // Call-outs tab once it shows -- or null (nothing shown yet, or about to leave).
+    location() {
+      if (this.onCallouts) {
+        return this.calloutsShown ? CALLOUTS_SLUG : null;
+      }
+      return this.page ? this.page.slug : null;
     },
   },
 
@@ -345,6 +361,16 @@ export default Vue.extend({
         }
         // A new frame: nothing measured until it loads.
         this.scroll.article = UNSCROLLED();
+      },
+    },
+
+    // DOCS-PAGE-STATE-SPEC D3: every location shown is the one /documentation returns to.
+    location: {
+      immediate: true,
+      handler(slug) {
+        if (slug) {
+          this.saveDocs(withLast(this.loadDocs(), slug));
+        }
       },
     },
 
@@ -459,8 +485,78 @@ export default Vue.extend({
       this.trackCurrentGroup();
     },
 
+    // DOCS-PAGE-STATE-SPEC D5: the user's scroll of the pane is recorded -- only once the stored
+    // position has been applied, so the first render can never record 0 over it.
+    onCalloutsScrolled() {
+      const pane = this.calloutsPane();
+      if (pane && this.calloutsRestored) {
+        this.saveDocs(withCalloutsTop(this.loadDocs(), pane.scrollTop));
+      }
+      this.onCalloutsScroll();
+    },
+
     afterCalloutsRender() {
-      this.$nextTick(() => this.onCalloutsScroll());
+      this.$nextTick(() => {
+        this.restoreCalloutsTop();
+        this.onCalloutsScroll();
+      });
+    },
+
+    // D5: once, after the first render of the loaded entries, the pane returns to its stored position
+    // (calloutsTop: validated, else 0; the browser clamps one past the end).
+    restoreCalloutsTop() {
+      const pane = this.calloutsPane();
+      if (this.calloutsRestored || !this.calloutsShown || !pane) {
+        return;
+      }
+      this.calloutsRestored = true;
+      pane.scrollTop = calloutsTop(this.loadDocs());
+    },
+
+    // DOCS-PAGE-STATE-SPEC D1: page.docs, read and written only through pageState.mjs.
+    loadDocs() {
+      return loadPageState(sessionStore(window), DOCS_STATE);
+    },
+
+    saveDocs(state) {
+      savePageState(sessionStore(window), DOCS_STATE, state);
+    },
+
+    // D4: a framed article's sections as the kit built them (cmd/docs_sections.go): each
+    // details.sec, identified by its <h2 id>.
+    articleSections(doc) {
+      return [...doc.querySelectorAll('details.sec')].map((d) => {
+        const h2 = d.querySelector(':scope > summary > h2');
+        return { d, id: h2 && h2.id ? h2.id : null };
+      }).filter((s) => s.id);
+    },
+
+    // D4: what the article shows -- its open sections' ids and the frame's scroll position -- recorded
+    // over this article's entry only (withArticle keeps every other one, last and Call-outs, I4).
+    recordArticle(doc, slug) {
+      const box = doc.scrollingElement || doc.documentElement;
+      const open = this.articleSections(doc).filter((s) => s.d.open).map((s) => s.id);
+      this.saveDocs(withArticle(this.loadDocs(), slug, { open, top: box ? box.scrollTop : 0 }));
+    },
+
+    // D6/D7/D8: without a #id link, open the stored sections that still exist, then set the stored
+    // scroll position (articleRestore validates both; null -- a link, or nothing stored -- applies nothing).
+    restoreArticle(doc, slug) {
+      const sections = this.articleSections(doc);
+      const r = articleRestore(this.loadDocs(), slug, sections.map((s) => s.id), this.$route.hash);
+      if (!r) {
+        return;
+      }
+      sections.forEach((s) => {
+        if (r.open.includes(s.id)) {
+          // eslint-disable-next-line no-param-reassign
+          s.d.open = true;
+        }
+      });
+      const box = doc.scrollingElement || doc.documentElement;
+      if (box) {
+        box.scrollTop = r.top;
+      }
     },
 
     // D11: a group in the contents scrolls the pane to its heading (#group-<key>); a grey group has
@@ -658,11 +754,20 @@ export default Vue.extend({
       if (!doc) {
         return;
       }
+      // DOCS-PAGE-STATE-SPEC D8, in order: align the header, restore (no #id: the stored sections,
+      // then the scroll position), then listen -- so restoring re-records the same state and can never
+      // record an empty one over it. A toggle (one section, or Expand all / Collapse all) and a scroll
+      // record what the page shows (D4). `toggle` does not bubble, so it is caught on the way down.
       this.alignHeader(doc);
+      const { slug } = this.page;
+      this.restoreArticle(doc, slug);
+      const record = () => this.recordArticle(doc, slug);
+      doc.addEventListener('toggle', record, true);
       const win = doc.defaultView;
       if (win) {
         const onScroll = () => this.measure('article');
         win.addEventListener('scroll', onScroll, { passive: true });
+        win.addEventListener('scroll', record, { passive: true });
         win.addEventListener('resize', onScroll);
       }
       this.measure('article');

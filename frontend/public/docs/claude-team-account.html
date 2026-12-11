@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<!-- Moving to the Company Claude Account: why we are moving from personal Claude accounts to the company Team account, the two ways to move (the built-in move for a personal account on the same work email, the manual move for a personal account on Gmail or any other address), what moves and what does not (chats, projects, memory, instructions, skills, connectors, artifacts), connecting Claude to listmonk and Microsoft 365, who can see work in the Team account, and managing usage (limits, checking usage, choosing a model). Each section is a collapsible <details>, closed by default; the script at the end opens the section holding a linked #id (call-out links) and drives Expand all. Linked from the Documentation page's Guides tab, served to a logged-in user by /admin/docs/:page. Refresh by editing this file and releasing the fork; Anthropic's menus and limits change, so re-check the Sources before each refresh. -->
-<title>Moving to the Company Claude Account</title>
+<!-- How do I connect my Claude Team account?: first, for people already on the company Claude Team account, connecting Claude to listmonk (Plugins, search "curated", Curated Campaign Manager, Connect, sign in, Permissions > Always allow); then, for people still on a personal Claude account, why we are moving to the company Team account, the two ways to move (the built-in move for a personal account on the same work email, the manual move for a personal account on Gmail or any other address), what moves and what does not (chats, projects, memory, instructions, skills, connectors, artifacts), connecting Claude to listmonk and Microsoft 365, who can see work in the Team account, and managing usage (limits, checking usage, choosing a model). Each section is a collapsible <details>, closed by default; the script at the end opens the section holding a linked #id (call-out links) and drives Expand all. Linked from the Documentation page's Guides tab, served to a logged-in user by /admin/docs/:page. Refresh by editing this file and releasing the fork; Anthropic's menus and limits change, so re-check the Sources before each refresh. -->
+<title>How do I connect my Claude Team account?</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
 html,body{margin:0}
@@ -75,21 +75,38 @@ td:first-child{font-weight:600}
 <body>
 <div class="wrap">
 <header>
-  <div class="eyebrow">Claude · Team account · Migration · Usage</div>
-  <h1>Moving to the Company Claude Account</h1>
-  <div class="meta">2026-12-08 · Anthropic's rules and menus as published Dec 8, 2026.</div>
+  <div class="eyebrow">Claude · Team account · Connect · Migration · Usage</div>
+  <h1>How do I connect my Claude Team account?</h1>
+  <div class="meta">2026-12-10 · Claude's menus as seen Dec 10, 2026; Anthropic's rules as published Dec 8, 2026.</div>
 </header>
-<p class="lede">The company is moving everyone from personal Claude accounts to one company Claude Team account. This page explains why, walks you through moving your chats, projects, memory, skills and connections, shows how to connect Claude to listmonk, and ends with how to make your usage last the week.</p>
+<p class="lede">If you already have a seat on the company Claude Team account, you only need to connect it to listmonk: go to "How do I connect my Claude account to listmonk?", the first section after the summary. If you still use a personal Claude account, move to the company account first, following the sections after it, then come back to that section to connect. The page ends with how to make your usage last the week.</p>
 <p class="meta">Questions about your invitation, your sign-in or what is switched on in the company account go to IT at <a href="mailto:ithelp@curatedby.you">ithelp@curatedby.you</a>.</p>
 <p><span class="pushback" data-callout-legend><span class="lead">Updated</span>Red text is what changed after Kaylinn Brophy's first move on Dec 8, 2026, where Claude's menus differed from these steps.</span></p>
 
 <h2 id="summary">Summary</h2>
 <div class="cards">
+  <div class="card"><h3>1. Already on the company account</h3><p>Connect Claude to listmonk in three steps: find Curated Campaign Manager under Plugins and click Connect, sign in with your listmonk credentials, then set its permissions to Always allow.</p></div>
+  <div class="card"><h3>2. Still on a personal account</h3><p>Move to the company account first. A personal account on your work email moves with Anthropic's built-in tool; one on Gmail moves by hand. Then return to the connect section.</p></div>
   <div class="card"><h3>More usage</h3><p>Your company seat includes 25% more usage in each five-hour session than the personal plan you move from: Pro to a standard seat, Max to a premium seat.</p></div>
-  <div class="card"><h3>Company connections</h3><p>Claude on the company account can connect to company systems such as listmonk and Microsoft 365.</p></div>
   <div class="card"><h3>Protection for company data</h3><p>Anthropic does not train its models on Team content by default.</p></div>
-  <div class="card"><h3>Two ways to move</h3><p>A personal account on your work email moves with Anthropic's built-in tool. A personal account on Gmail moves by hand, following the steps on this page.</p></div>
 </div>
+
+<h2 id="listmonk-connector">How do I connect my Claude account to listmonk?</h2>
+<p>The connector is named <b>Curated Campaign Manager</b> in Claude. It lets Claude read what the listmonk pages show you: this documentation, the Campaign Matrix and Brand Matrix, Brand Usage, brand health, campaign rates and analytics, conversions and shop-link attribution. It is read-only and returns totals only, never subscriber or order records. Claude sees what your own listmonk account is allowed to see.</p>
+<p>You need a seat on the company Claude Team account. If you still use a personal Claude account, move first (start at "Which way do I move?" on this page), then return here.</p>
+<p>Before you start you need two things on your listmonk account:</p>
+<ul class="plain">
+  <li><b>Approval.</b> The connector serves only listmonk users whose Claude connector switch is on. Ask an administrator to switch on Claude connector for your listmonk user.</li>
+  <li><b>An authenticator app on your listmonk account.</b> The connector signs in with a 6-digit code and cannot use a passkey. If you only have a passkey, add an authenticator app first (see <a href="/admin/docs/signing-in" target="_blank" rel="noopener">Signing In and Account Security</a>).</li>
+</ul>
+<p>IT has already added the connector to the company account for everyone, so you do not add it yourself. You only find it and connect.</p>
+<ol class="flow">
+  <li><b>Find the connector and click Connect.</b><span>In Claude, go to <b>Plugins</b> and search for "curated". Find <b>Curated Campaign Manager</b> and click <b>Connect</b>. A listmonk sign-in page opens.</span></li>
+  <li><b>Sign in with your listmonk credentials.</b><span>Enter your listmonk username, your password and the 6-digit code from your authenticator app. The site is <b>email.curatedfor.you</b>, and the authenticator profile is named <b>Curated Campaign Manager</b>. <i>These reminders are there to help you find the right entry in your password manager and authenticator app.</i></span></li>
+  <li><b>Set the permissions to Always allow.</b><span>Once connected, click <b>Curated Campaign Manager &gt; Permissions</b> and select <b>Always allow</b>, so that Claude does not ask for your approval one tool at a time. The connector can only read, so there is nothing for it to change.</span></li>
+</ol>
+<p>Then ask in a chat, for example, "Show me last week's campaigns for my brand with their open and click rates." If Claude does not use the connector, click the <b>+</b> button at the lower left of the message box, then <b>Connectors</b>, and check that Curated Campaign Manager is switched on.</p>
+<p>If you do not use the connector for 3 days, and in any case 7 days after you connected, Claude asks you to sign in again. Follow a listmonk sign-in link only when you have just clicked Connect in your own Claude. Never open one that someone sends you: that is how another person's Claude account would be attached to your listmonk data.</p>
 
 <h2 id="why-move">Why are we moving to the company Claude account?</h2>
 <ul class="plain">
@@ -145,7 +162,7 @@ td:first-child{font-weight:600}
   <li><b>Choose "Use your organization only".</b><span>Claude asks when you accept the invitation, and shows a reminder banner for about seven days. Later, start from the company account on the website or desktop app at <b>Settings &gt; Account &gt; Close your personal account</b>. Despite the name, that is where the move starts, and nothing closes until you confirm.</span></li>
   <li><b>Choose "Bring what you can".</b><span>The other choice, "Start fresh", moves nothing.</span></li>
   <li><b>Confirm, then wait a few minutes.</b><span>When the move finishes you are signed out on all your devices. Sign in again with the same email address. The last screen tells you if any chats were too large to move.</span></li>
-  <li><b>Redo what does not move.</b><span>Upload your skills and reconnect your apps (see "How do I move my skills?" and "How do I reconnect my apps?" on this page).</span></li>
+  <li><b>Redo what does not move.</b><span>Upload your skills and reconnect your apps (see "How do I move my skills?" and "How do I reconnect my apps?" on this page), then connect listmonk (see "How do I connect my Claude account to listmonk?" on this page).</span></li>
 </ol>
 <div class="callout"><p><b>The move cannot be reversed.</b> When it finishes, your personal account closes. You cannot open it or export from it again.</p>
 <p><b>Your subscription is handled for you.</b> A Pro or Max subscription bought directly from Anthropic is canceled as part of the move, with a refund for the unused time issued about 24 hours later. A Google Play subscription is canceled for you and refunded in one to two weeks. An Apple subscription is not canceled; cancel it yourself.</p></div>
@@ -161,7 +178,7 @@ td:first-child{font-weight:600}
   <li><b>Rebuild your projects.</b><span>For each project you still use, create a project with the same name in the company account, copy the project instructions across, and upload the same files again from your computer. The export does not contain your uploaded files, so download any file you no longer have from the old project first.</span></li>
   <li><b>Carry over the chats you are still working in.</b><span>Chats cannot be moved. In each old chat you want to continue, ask: "Summarize this conversation so I can continue it in a new chat: the goal, what we decided, where we are now, and what is still open." Paste the summary as the first message of a new chat in the company account. Everything else stays readable in your export.</span></li>
   <li><b>Save your artifacts.</b><span>Open each document, page or chart you made that you still need and copy or download its content, then add it to the right project in the company account.</span></li>
-  <li><b>Upload your skills and reconnect your apps.</b><span>See "How do I move my skills?" and "How do I reconnect my apps?" on this page.</span></li>
+  <li><b>Upload your skills and reconnect your apps.</b><span>See "How do I move my skills?" and "How do I reconnect my apps?" on this page. Then connect listmonk (see "How do I connect my Claude account to listmonk?" on this page).</span></li>
   <li><b>Work in the company account for a few days.</b><span>Go back to the old account only to fetch something you missed.</span></li>
   <li><b>Cancel the old subscription.</b><span>In the old account go to <b>Settings &gt; Billing</b> and click <b>Cancel</b>, at least 24 hours before the next billing date. The plan keeps working until the end of the period you paid for. Anthropic does not refund the unused part of a period on an ordinary cancellation. If you pay through Apple or Google Play, cancel in that store.</span></li>
 </ol>
@@ -191,7 +208,7 @@ td:first-child{font-weight:600}
 <p>There is no automatic path for skills on either way of moving. Skills that came with Claude are already in the company account; only the ones you made or uploaded need moving.</p>
 <ol class="flow">
   <li><b>Download each skill from the old account.</b><span><span class="pushback" data-callout="cta-skills-section-download" id="callout-cta-skills-section-download">Go to <b>Plugins</b>, open <b>Skills</b>, filter by <b>Your skills</b> and click the skill,</span> click the <b>...</b> button next to its toggle and choose <b>Download</b>. You get a ZIP file. Do this before a built-in move, because the old account closes when it finishes.</span></li>
-  <li><b>Upload it in the company account.</b><span>Go to <b>Customize &gt; Skills</b>, click the <b>+</b> button, then <b>Create skill</b>, then <b>Upload a skill</b>, and choose the ZIP file.</span></li>
+  <li><b>Upload it in the company account.</b><span>Go to <b>Plugins</b>, click <b>Add</b>, then <b>Upload plugin</b>, and choose the ZIP file.</span></li>
   <li><b>Test it.</b><span>Start a new chat and ask for something the skill handles. Check that Claude uses it and that anything it depends on, such as a connected app, is connected in the company account.</span></li>
 </ol>
 <p>If a skill would help your whole team, send the ZIP file to IT. An owner can add it under Organization settings so that everyone in the company account gets it, and each person can still switch it off for themselves.</p>
@@ -199,27 +216,11 @@ td:first-child{font-weight:600}
 <h2 id="connectors">How do I reconnect my apps?</h2>
 <p>Connections belong to an account, so each one is made again in the company account.</p>
 <ul class="plain">
-  <li><b>An app already in the list.</b> Go to <b>Customize &gt; Connectors</b>, find the app and click <b>Connect</b>, then sign in to that app with your work account.</li>
+  <li><b>An app already in the list.</b> Go to <b>Plugins</b> and click <b>Connectors</b>, next to the search bar, find the app and click <b>Connect</b>, then sign in to that app with your work account. For listmonk, see "How do I connect my Claude account to listmonk?" on this page.</li>
   <li><b>An app that is not in the list.</b> Open it in the Connectors Directory and click <b>Request</b>. The request goes to the owners of the company account.</li>
   <li><b>Microsoft 365.</b> It needs IT to switch it on for the company and to approve it once on the Microsoft side. After that you connect it like any other app. It reads by default; Claude can send, create or update things only where write tools are enabled, and asks you first.</li>
   <li><b>In a chat.</b> Switch a connector on for a conversation with the <b>+</b> button at the lower left of the message box, then <b>Connectors</b>. Switch off the ones you are not using; connected tools use up your usage faster.</li>
 </ul>
-
-<h2 id="listmonk-connector">How do I connect my Claude account to listmonk?</h2>
-<p>The listmonk connector lets Claude read what the listmonk pages show you: this documentation, the Campaign Matrix and Brand Matrix, Brand Usage, brand health, campaign rates and analytics, conversions and shop-link attribution. It is read-only and returns totals only, never subscriber or order records. Claude sees what your own listmonk account is allowed to see.</p>
-<p>Before you start you need three things:</p>
-<ul class="plain">
-  <li><b>Approval.</b> The connector serves only listmonk users whose Claude connector switch is on. Ask an administrator to switch on Claude connector for your listmonk user.</li>
-  <li><b>An authenticator app on your listmonk account.</b> The connector signs in with a 6-digit code and cannot use a passkey. If you only have a passkey, add an authenticator app first (see <a href="/admin/docs/signing-in" target="_blank" rel="noopener">Signing In and Account Security</a>).</li>
-  <li><b>The connector in the company account.</b> On a Team account only an owner can add a custom connector, so IT adds the listmonk connector once for everyone.</li>
-</ul>
-<ol class="flow">
-  <li><b>Open Customize &gt; Connectors in Claude.</b><span>Find the listmonk connector. It usually carries a "Custom" label.</span></li>
-  <li><b>Click Connect.</b><span>A listmonk sign-in page opens.</span></li>
-  <li><b>Sign in.</b><span>Enter your listmonk username, your password and the 6-digit code from your authenticator app.</span></li>
-  <li><b>Switch it on in a chat.</b><span>Click the <b>+</b> button at the lower left of the message box, then <b>Connectors</b>, and switch listmonk on. Then ask, for example, "Show me last week's campaigns for my brand with their open and click rates."</span></li>
-</ol>
-<p>If you do not use the connector for 3 days, and in any case 7 days after you connected, Claude asks you to sign in again. Follow a listmonk sign-in link only when you have just clicked Connect in your own Claude. Never open one that someone sends you: that is how another person's Claude account would be attached to your listmonk data.</p>
 
 <h2 id="who-can-see">Who can see my work in the company account?</h2>
 <p>Treat the company account like your work email. It is managed by the company, and its Primary Owner can export the account's data, which can include your conversations, the files you uploaded and how much you use Claude. Work brought over by the built-in move is included. Incognito chats are included in those exports too.</p>
@@ -288,7 +289,8 @@ td:first-child{font-weight:600}
   <li><span class="pill">Anthropic</span> <a href="https://support.claude.com/en/articles/8325617" target="_blank" rel="noopener">Cancel a subscription</a>, <a href="https://support.claude.com/en/articles/12386328" target="_blank" rel="noopener">Refunds</a> and <a href="https://support.claude.com/en/articles/9028421" target="_blank" rel="noopener">Delete your account</a>.</li>
   <li><span class="pill">Anthropic</span> <a href="https://support.claude.com/en/articles/9266767" target="_blank" rel="noopener">The Team plan</a> (standard and premium seats: 1.25 and 6.25 times Pro), <a href="https://support.claude.com/en/articles/11049741" target="_blank" rel="noopener">The Max plan</a> (5 times Pro), <a href="https://support.claude.com/en/articles/15424964" target="_blank" rel="noopener">Fable models on each plan</a>, <a href="https://support.claude.com/en/articles/11647753" target="_blank" rel="noopener">Usage limits</a>, <a href="https://support.claude.com/en/articles/9797557" target="_blank" rel="noopener">Usage limit best practices</a> and <a href="https://support.claude.com/en/articles/8664678" target="_blank" rel="noopener">Models and effort</a>.</li>
   <li><span class="pill">Anthropic</span> <a href="https://privacy.claude.com/en/articles/7996868" target="_blank" rel="noopener">Training on business-plan data</a>, <a href="https://support.claude.com/en/articles/9265372" target="_blank" rel="noopener">What the Primary Owner can access</a>, <a href="https://support.claude.com/en/articles/12542951" target="_blank" rel="noopener">The Microsoft 365 connector</a> and the <a href="https://trust.anthropic.com" target="_blank" rel="noopener">trust center</a>.</li>
-  <li><span class="pill">Internal</span> The listmonk connector as built: read-only, totals only, sign-in with a listmonk username, password and authenticator code, approved usernames only.</li>
+  <li><span class="pill">Internal</span> The listmonk connector as built: read-only, totals only, sign-in with a listmonk username, password and authenticator code, approved users only. Published to the company account as Curated Campaign Manager.</li>
+  <li><span class="pill">Internal</span> Claude's menus as checked on Dec 10, 2026: Plugins has replaced Customize; the Plugins search, Plugins &gt; Connectors and a connector's Permissions. Some of Anthropic's help articles above still say Customize.</li>
   <li><span class="pill">Internal</span> The company Claude Team account as IT is setting it up in December 2026, owned by IT.</li>
   <li><span class="pill">Internal</span> Kaylinn Brophy's first move from a Gmail account, Dec 8, 2026: the Plugins menus for skills and connectors, the export's verification code and date range, and the manifest download.</li>
 </ul>

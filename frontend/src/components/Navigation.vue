@@ -93,7 +93,8 @@
          and the subset contains no help/question/book glyph at all. -->
     <!-- Fork (the documentation library; user 2026-11-29, 2026-12-04) -- Documentation is ONE item:
          the pages are not listed here (their names wrap, and the list grows). It opens the
-         library (/documentation -> the first roster page, views/DocPage.vue), whose own contents
+         library (/documentation -> the last Documentation location of the session, else the first
+         guide -- integrations DOCS-PAGE-STATE-SPEC D3; views/DocPage.vue), whose own contents
          column lists every page and the upstream manual. Hidden from an analytics-only user. -->
     <b-menu-item v-if="!analyticsOnly" to="/documentation" tag="router-link" :active="!!activeItem.doc"
       data-cy="docs" icon="file-multiple-outline" :label="$t('docs.title')" /><!-- docs -->

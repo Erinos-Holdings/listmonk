@@ -1,6 +1,7 @@
 import Vue from 'vue';
 import VueRouter from 'vue-router';
-import { guidePages } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
+import { DOCS_STATE, entrySlug } from '../docState.mjs'; // eslint-disable-line import/extensions
+import { loadPageState, sessionStore } from '../pageState.mjs'; // eslint-disable-line import/extensions
 
 Vue.use(VueRouter);
 
@@ -68,12 +69,13 @@ const routes = [
   // Fork (the documentation library in the app; user 2026-11-30) -- a roster page (docsLibrary.mjs)
   // framed inside the app. Not /docs/:slug: /admin/docs/:page is the server's bare-page route, so a
   // reload there would leave the app. The navigation's one Documentation item opens /documentation,
-  // which lands on the first guide (integrations DOCS-TABS-SPEC D2: the Guides tab); the page's own
-  // contents column lists the rest (user 2026-12-04). The redirect is unnamed: it is never a page,
-  // so the per-route tables skip it.
+  // which returns to the last Documentation location of this browser session when it is still valid,
+  // else the first guide (integrations DOCS-PAGE-STATE-SPEC D3, docState.mjs::entrySlug); the page's
+  // own contents column lists the rest (user 2026-12-04). The redirect is unnamed: it is never a
+  // page, so the per-route tables skip it.
   {
     path: '/documentation',
-    redirect: { name: 'doc', params: { slug: guidePages()[0].slug } },
+    redirect: () => ({ name: 'doc', params: { slug: entrySlug(loadPageState(sessionStore(window), DOCS_STATE)) } }),
   },
   {
     path: '/documentation/:slug',

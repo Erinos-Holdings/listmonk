@@ -22,8 +22,9 @@ test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the
   const labels = guidePages().map((d) => en[d.label]);
   assert.deepEqual(labels, [
     'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
-    'Building an Email', 'Campaign Mode', 'Deliverability and Brand Health', 'How Automations Run', 'Journey Evidence Brief',
-    'Matrices', 'Moving to the Company Claude Account', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
+    'Building an Email', 'Campaign Mode', 'Deliverability and Brand Health', 'How Automations Run',
+    'How do I connect my Claude Team account?', 'Journey Evidence Brief',
+    'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
     'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
     'UTM Tracking', 'Views, Opens and Engagement',
     "Why Didn't They Get It?",
@@ -63,14 +64,16 @@ test('docTab: the hub and every analysis are on Analysis, every other roster pag
   });
 });
 
-// integrations DOCS-TABS-SPEC I3: the first guide is the /documentation landing page and the Guides
-// tab's target; the router redirect's source is guidePages()[0].
-test('the first guide is the landing page and the Guides tab\'s target', () => {
+// integrations DOCS-TABS-SPEC I3, as amended by DOCS-PAGE-STATE-SPEC D3/I1: the first guide is the
+// Guides tab's default target and the /documentation fallback; the redirect returns to the session's
+// last Documentation location (page.docs, docState.mjs::entrySlug -- which falls back to guidePages()[0]).
+test('the first guide is the Guides tab\'s target; /documentation returns to the last location, else the first guide', () => {
   assert.equal(docTab(guidePages()[0].slug), 'guides');
   const router = read('./router/index.js');
-  assert.match(router, /path: '\/documentation',\s*redirect: \{ name: 'doc', params: \{ slug: guidePages\(\)\[0\]\.slug \} \}/);
-  assert.match(router, /import \{ guidePages \} from '\.\.\/docsLibrary\.mjs'/);
-  // The stored last guide steers the tab click only, never the redirect.
+  assert.match(router, /path: '\/documentation',\s*redirect: \(\) => \(\{ name: 'doc', params: \{ slug: entrySlug\(loadPageState\(sessionStore\(window\), DOCS_STATE\)\) \} \}\)/);
+  assert.match(router, /import \{ DOCS_STATE, entrySlug \} from '\.\.\/docState\.mjs'/);
+  assert.match(router, /import \{ loadPageState, sessionStore \} from '\.\.\/pageState\.mjs'/);
+  // The stored last guide (docs.lastGuide) steers the Guides tab click only, never the redirect.
   assert.doesNotMatch(router, /lastGuide|LAST_GUIDE_PREF|guideTarget/);
   assert.equal(guideTarget(null), guidePages()[0].slug);
 });
@@ -91,8 +94,7 @@ test('guideTarget: a stored guide opens itself; the hub, an analysis, an unknown
 });
 
 // integrations DOCS-TABS-SPEC D1/D2 (I4 is the G3 headless pass; these pin the wiring a reviewer reads):
-// the shared header with the two tabs, the tab from the address, and the only stored value is
-// docs.lastGuide (the tab itself is never stored).
+// the shared header with the two tabs, the tab from the address, and the tab itself is never stored.
 test('the library page uses the shared page header; the tab comes from the address only', () => {
   const page = read('./views/DocPage.vue');
   assert.match(page, /<page-head :title="\$t\('docs\.title'\)" :value="tab" :tabs="tabs" data-cy="docs-head" @input="selectTab" \/>/);
@@ -104,7 +106,9 @@ test('the library page uses the shared page header; the tab comes from the addre
   assert.ok(keys.length >= 2);
   // DOC-CALLOUTS-SPEC D8/D11: the Call-outs View choice (docs.calloutsView) is the other stored value --
   // owned here since its contents column greys by it; never the tab.
-  assert.deepEqual([...new Set(keys)].sort(), ['LAST_GUIDE_PREF', 'VIEW_PREF'], 'docs.lastGuide and docs.calloutsView are the only stored values');
+  // DOCS-PAGE-STATE-SPEC D1: the page's location state (page.docs) goes through pageState.mjs, never
+  // readPane/writePane (docState.test.mjs pins it).
+  assert.deepEqual([...new Set(keys)].sort(), ['LAST_GUIDE_PREF', 'VIEW_PREF'], 'docs.lastGuide and docs.calloutsView are the only pane prefs');
   assert.doesNotMatch(tocOf(page), /doc-toc-title/, 'the contents column has no title of its own');
   assert.match(page, /<p class="doc-toc-title">\{\{ \$t\('docs\.askTitle'\) \}\}<\/p>/, 'the Ask column keeps its title');
 });
@@ -205,8 +209,9 @@ test('the contents column opens a roster page in the app (route doc), the manual
   assert.match(manual, /target="_blank"/);
   const router = read('./router/index.js');
   assert.match(router, /path: '\/documentation\/:slug',\s*name: 'doc',\s*meta: \{ title: 'docs\.title' \}/);
-  // The navigation's item lands on the first guide (DOCS-TABS-SPEC I3); the redirect has no name of its own.
-  assert.match(router, /path: '\/documentation',\s*redirect: \{ name: 'doc', params: \{ slug: guidePages\(\)\[0\]\.slug \} \}/);
+  // The navigation's item returns to the last location, else the first guide (DOCS-PAGE-STATE-SPEC D3);
+  // the redirect has no name of its own.
+  assert.match(router, /path: '\/documentation',\s*redirect: \(\) => \(\{ name: 'doc', params: \{ slug: entrySlug\(/);
   assert.doesNotMatch(router, /path: '\/docs\//, '/admin/docs/:page is the server route for the bare page');
   // A <doc-link> elsewhere still opens the bare page in a new tab.
   assert.match(read('./components/DocLink.vue'), /target="_blank"/);
