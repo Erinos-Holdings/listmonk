@@ -5,7 +5,7 @@ package main
 // (its workers send through a recording messenger and stamp campaign_resends). Shares newLinkHarness
 // (LISTMONK_TEST_PG opt-in; a plain go test skips).
 //   I1  TestResendRefusesCampaign  every campaign-level refusal is a 400 with its reason, no row, no message
-//   I2  TestResendGuards           each of D5's six rules refuses with its reason; first failing rule wins
+//   I2  TestResendGuards           each of D5's five rules refuses with its reason; first failing rule wins
 //   I3  TestResendOnce             never twice: sequential, concurrent and a repeated id
 //   I3b TestResendUnsent           a failure before the queue stamps error; the unsent read; resent count
 //   I3c TestResendLoadsCampaign    a re-sent message carries the attachment and the FROZEN template
@@ -362,11 +362,13 @@ func TestResendGuards(t *testing.T) {
 	f.bounce(unconfirmedDbl, cDbl, "soft")
 	confirmedDbl := f.eligible("dblok@x.test", cDbl, f.txnDbl)
 
-	since := f.sub("since@x.test", "enabled") // unsubscribed from ANOTHER list after the send
+	// An unsubscribe or hold on ANOTHER list never refuses, before or after the send: a
+	// transactional notice is not marketing (the same rule as the original send).
+	since := f.sub("since@x.test", "enabled") // unsubscribed from ANOTHER list after the send: accepted
 	f.row(since, f.txn, "confirmed", `{}`, "30 days")
 	f.row(since, f.other, "unsubscribed", `{}`, "1 hour")
 	f.bounce(since, c, "soft")
-	heldSince := f.sub("heldsince@x.test", "enabled") // held on another list after the send
+	heldSince := f.sub("heldsince@x.test", "enabled") // held on the marketing list after the send: accepted
 	f.row(heldSince, f.txn, "confirmed", `{}`, "30 days")
 	f.row(heldSince, f.mktg, "unsubscribed", `{"hold":{"reason":"never-engaged"}}`, "2 hours")
 	f.bounce(heldSince, c, "soft")
@@ -388,7 +390,7 @@ func TestResendGuards(t *testing.T) {
 	multiA := f.sub("multia@x.test", "blocklisted") // no soft bounce + blocklisted + engaged
 	f.row(multiA, f.txn, "unsubscribed", `{}`, "1 hour")
 	f.h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id) VALUES ($1, $2)`, c, multiA)
-	multiB := f.eligible("multib@x.test", c, f.txn) // already re-sent + blocklisted + unsubscribed since + engaged
+	multiB := f.eligible("multib@x.test", c, f.txn) // already re-sent + blocklisted + engaged
 	f.h.db.MustExec(`UPDATE subscribers SET status = 'blocklisted' WHERE id = $1`, multiB)
 	f.h.db.MustExec(`INSERT INTO campaign_resends (campaign_id, subscriber_id, requested_by) VALUES ($1, $2, 'x')`, c, multiB)
 	f.h.db.MustExec(`INSERT INTO campaign_views (campaign_id, subscriber_id) VALUES ($1, $2)`, c, multiB)
@@ -402,12 +404,12 @@ func TestResendGuards(t *testing.T) {
 	if r.Code != http.StatusOK {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
-	if fmt.Sprint(r.Accepted) != fmt.Sprint(sortedInts(accepted, before, viewedElsewhere)) {
-		t.Fatalf("accepted %v, want %v", r.Accepted, sortedInts(accepted, before, viewedElsewhere))
+	if fmt.Sprint(r.Accepted) != fmt.Sprint(sortedInts(accepted, since, heldSince, before, viewedElsewhere)) {
+		t.Fatalf("accepted %v, want %v", r.Accepted, sortedInts(accepted, since, heldSince, before, viewedElsewhere))
 	}
 	want := map[int]string{
 		missing: "not_found", noSoft: "no_soft_bounce", already: "already_resent", blocked: "blocklisted",
-		unsub: "not_subscribed", held: "not_subscribed", since: "unsubscribed_since", heldSince: "unsubscribed_since",
+		unsub: "not_subscribed", held: "not_subscribed",
 		viewed: "engaged", clicked: "engaged", multiA: "no_soft_bounce", multiB: "already_resent", multiC: "blocklisted",
 	}
 	if fmt.Sprint(r.Refused) != fmt.Sprint(want) {

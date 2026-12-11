@@ -29,11 +29,11 @@ FROM campaigns c WHERE c.id = $1;
 --   blocklisted        (3)
 --   not_subscribed     (4) the broadcast rule on the campaign's one list (next-campaigns' aud CTE):
 --                      confirmed on a double opt-in list, else not unsubscribed -- refuses anyone
---                      unsubscribed or held on that list
---   unsubscribed_since (5) an unsubscribed row on ANY list whose updated_at is after the campaign's
---                      started_at (a hold is an unsubscribed row). A NULL updated_at or started_at
---                      counts as "since" (the conservative reading: it refuses)
---   engaged            (6) a campaign_views or link_clicks row for (campaign, subscriber)
+--                      unsubscribed or held on that list. Deliberately the SAME rule as the
+--                      original send and nothing wider: a transactional notice is not marketing,
+--                      so an unsubscribe or hold on any OTHER list (this brand's marketing lists,
+--                      another brand) never refuses a re-send
+--   engaged            (5) a campaign_views or link_clicks row for (campaign, subscriber)
 -- The campaign CTE repeats get-resend-campaign's eligibility in this statement's snapshot; an
 -- ineligible campaign yields NO rows (the handler refuses with not_eligible).
 WITH camp AS (
@@ -60,10 +60,6 @@ eval AS (
             WHERE sl.subscriber_id = s.id AND sl.list_id = camp.list_id
                 AND (CASE WHEN camp.optin = 'double' THEN sl.status = 'confirmed' ELSE sl.status != 'unsubscribed' END))
             THEN 'not_subscribed'
-        WHEN EXISTS (SELECT 1 FROM subscriber_lists sl
-            WHERE sl.subscriber_id = s.id AND sl.status = 'unsubscribed'
-                AND COALESCE(sl.updated_at, 'infinity'::TIMESTAMPTZ) > COALESCE(camp.started_at, '-infinity'::TIMESTAMPTZ))
-            THEN 'unsubscribed_since'
         WHEN EXISTS (SELECT 1 FROM campaign_views v WHERE v.campaign_id = camp.id AND v.subscriber_id = s.id)
             OR EXISTS (SELECT 1 FROM link_clicks k WHERE k.campaign_id = camp.id AND k.subscriber_id = s.id)
             THEN 'engaged'

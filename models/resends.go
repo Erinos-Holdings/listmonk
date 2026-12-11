@@ -20,7 +20,6 @@ const (
 	ResendAlreadyResent         = "already_resent"
 	ResendBlocklisted           = "blocklisted"
 	ResendNotSubscribed         = "not_subscribed"
-	ResendUnsubscribedSince     = "unsubscribed_since"
 	ResendEngaged               = "engaged"
 	ResendSubscriberNotFound    = "not_found"
 	ResendMaxSubscribersPerCall = 100
