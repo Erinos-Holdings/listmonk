@@ -23,6 +23,7 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'brand-affiliates', label: 'docs.brandAffiliates' }),
   Object.freeze({ slug: 'building-an-email', label: 'docs.buildingAnEmail' }),
   Object.freeze({ slug: 'campaign-mode', label: 'docs.campaignMode' }),
+  Object.freeze({ slug: 'klaviyo-comparison', label: 'docs.klaviyoComparison' }),
   Object.freeze({ slug: 'deliverability', label: 'docs.deliverability' }),
   Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'claude-team-account', label: 'docs.claudeTeam' }),

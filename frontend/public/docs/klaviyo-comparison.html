@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Curated Campaign Manager vs. Klaviyo: where each is stronger, for Marketing and leadership (user 2026-12-10). The Klaviyo facts were checked against Klaviyo's own pages on 2026-12-10 and are linked under Sources; our side is drawn from the other guides in this library. Served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork; re-check the Klaviyo facts when you do, since Klaviyo ships often. -->
+<title>Curated Campaign Manager vs. Klaviyo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Product · Comparison</div>
+  <h1>Curated Campaign Manager vs. Klaviyo</h1>
+  <div class="meta">Robbie Jackson · 2026-12-10 · Klaviyo's side was checked against Klaviyo's own pages on Dec 10, 2026.</div>
+</header>
+<p class="lede">Klaviyo is the stronger general-purpose marketing platform by a wide margin: more channels, a visual flow builder, A/B testing, predictive analytics, AI authoring and built-in translation. Curated Campaign Manager is stronger at the four things our business model depends on and Klaviyo does not do: one person across many brands, creator shop-link attribution, a pre-send inspection that blocks a bad send, and automatic list hygiene built on opens we can trust. Neither is "the world's most powerful" in general. For a multi-brand creator-sales platform, ours is the better fit today, with real gaps in languages and automation that this page names.</p>
+<p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> · <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> · <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a> · <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a> · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Where we lead</h3><p>Many brands in one system with one record per person. Creator shop links built in and enforced. An inspection that must pass before a send. Automatic sunset that ignores machine opens.</p></div>
+  <div class="card"><h3>Where Klaviyo leads</h3><p>Translation into 60+ languages inside one campaign. Branching flows on any event. A/B testing. Segmentation and predictions. AI that drafts and builds. SMS, RCS, WhatsApp and push.</p></div>
+  <div class="card"><h3>What decides it</h3><p>Our model is many brands sold through creators. Klaviyo's model is one account per brand with no creator concept. Fitting our model into Klaviyo means rebuilding our lead by hand.</p></div>
+  <div class="card"><h3>The price of our lead</h3><p>We own the software. Every feature Klaviyo ships to 211,000 customers, we build ourselves or do without, and the system depends on a small team.</p></div>
+</div>
+
+<h2 id="where-we-lead">Where we lead</h2>
+<p>Four differences matter. Each one comes from the same cause: the product was built around our business, and Klaviyo was built around a single online store.</p>
+<div class="tablewrap"><table>
+  <tr><th>Area</th><th>Curated Campaign Manager</th><th>Klaviyo</th></tr>
+  <tr><td>Many brands, one person</td><td>All brands in one system. A person is one record shared by every brand. Each brand has its own sending domain, From, footer, health row and unsubscribe</td><td>One account per brand. A branded sending domain must share one root domain per account, so brands on separate domains cannot share an account. Consent stays inside each account</td></tr>
+  <tr><td>Creator attribution</td><td>Every subscriber holds a shop link per brand that credits the right creator, kept current in real time, used by every button, and reported per campaign</td><td>No affiliate or creator feature. A link can be personalized from a custom profile field, which you would have to compute and keep current yourself</td></tr>
+  <tr><td>Pre-send inspection</td><td>81 questions (66 fixed checks, 15 AI). Start and Schedule stay disabled until the campaign passes</td><td>An AI audit you can ask for, a manual checklist, and inbox previews. Nothing stops a send</td></tr>
+  <tr><td>Engagement we can trust</td><td>Confirmed opens from Gmail and Yahoo, Gmail's own spam rate beside every campaign, and an automatic sunset that ignores Apple's automatic opens</td><td>Apple's automatic opens are labeled, not corrected. Sunset is a segment and a bulk action you build and run yourself. Gmail's spam rate is not in the product</td></tr>
+</table></div>
+
+<h3>Many brands, one person</h3>
+<p>A customer who follows three of our brands is one person here. Unsubscribing from one brand leaves the other two alone. A spam complaint blocks mail from every brand at once. One Manage Preferences page shows every brand, with a language picker. Staff are given access by brand, and a creator can be given a read-only login to their brand's analytics.</p>
+<p>In Klaviyo each brand is a separate account with its own profiles, consent and billing. Klaviyo's Portfolio adds a shared dashboard and one-time copying of campaigns, flows and templates between accounts. A newer layer, Organizations, can recognize the same person across accounts, but it is in beta and leaves consent in each account. We found no Klaviyo documentation of an unsubscribe or a complaint carrying from one brand's account to another. Inside one account, the unsubscribe choices are the whole account or a single list, and any send to a segment unsubscribes the whole account.</p>
+
+<h3>Creator attribution</h3>
+<p>This is the center of our business and the largest gap in Klaviyo. Our system decides whose link each subscriber holds (their own, their creator's, the founder's or the corporate site), never takes credit away because of a click or a purchase, and updates as sign-ups and orders arrive. The inspection blocks a campaign whose links skip the reader's shop link. Campaign Analytics shows clickers by link kind.</p>
+<p>Klaviyo's affiliate integrations (Refersion, Friendbuy and others) sync data about the affiliate, such as their own referral link and commissions. None that we could read writes the creator onto the customer's profile. The rules for who gets credit, and the reporting, would be ours to build outside Klaviyo.</p>
+<div class="warn"><b>Klaviyo's acceptable use policy is a risk for our model</b><p>The policy (updated Apr 9, 2026) prohibits promoting recruiting for multi-level, network or referral marketing arrangements, and promotions whose primary purpose is affiliate marketing. A brand emailing its own customers with creator links is not plainly covered. Mail that recruits creators arguably is. Klaviyo enforces the policy at its own discretion, and we have not asked Klaviyo for a ruling.</p></div>
+
+<h3>Pre-send inspection</h3>
+<p>Inspect checks links, creator attribution, the footer and legal text, image sizes, dark mode, Outlook rendering, Gmail clipping, the spam score, and whether the subject and copy are in the campaign's language. It writes alt text for every image in that language. A blocker stops the send until it is fixed or a reviewer accepts the risk by name.</p>
+<p>Klaviyo's AI assistant, Composer, can audit a campaign when asked, and paid accounts get 100 inbox preview tests per user each month. We found no check in Klaviyo for missing alt text, wrong-language content or dark-mode defects, and no generated alt text.</p>
+
+<h3>Engagement we can trust</h3>
+<p>Apple Mail opens every message automatically, so a raw open rate overstates interest. Klaviyo says it cannot tell a real open from an automatic one; it labels Apple's and lets you exclude them. We go further in two ways. We report confirmed opens (Gmail and Yahoo only) and the Gmail gap, our one read on Gmail inbox placement. And the sunset runs on its own: a hold at 180 days without a click, a confirmed open or an order, then suppression at 365 days, brand by brand.</p>
+<p>Klaviyo's deliverability score and inbox-provider reports are good, but its spam complaint rate leaves out Gmail, because Gmail does not report complaints to senders. We read Gmail's rate from Google Postmaster Tools and show it on each campaign and brand.</p>
+
+<h3>Cost and control</h3>
+<p>We run the software on our own AWS account and pay for sending, not per profile. A person on four brands costs nothing extra. Klaviyo bills each account for every profile it can email and quotes custom pricing above 150,000 profiles or for several brands, so we have no verified Klaviyo price for our size. When we need a feature, such as the sunset's Yahoo opens or Campaign mode, we build it ourselves, on our own schedule. The cost of that control is under <a href="#where-klaviyo-leads">Where Klaviyo leads</a>.</p>
+
+<h2 id="where-klaviyo-leads">Where Klaviyo leads</h2>
+<div class="tablewrap"><table>
+  <tr><th>Area</th><th>Klaviyo</th><th>Curated Campaign Manager</th></tr>
+  <tr><td>Languages</td><td>One campaign or flow holds every language. AI translates into 60+ languages, each person gets their version, and one report covers them all</td><td>Five languages. One campaign per language, cloned and translated by hand. Campaign mode groups them into one row afterward</td></tr>
+  <tr><td>Automation</td><td>A visual flow builder with branching, triggered by any event: abandoned cart, browsing, price drop, back in stock, a date</td><td>Five fixed triggers (sign-up, order, delivery, SKU, inactivity). One list per step. No branching</td></tr>
+  <tr><td>A/B testing</td><td>Subject, content and send time in campaigns; split paths in flows</td><td>None</td></tr>
+  <tr><td>Segments and predictions</td><td>Segments on any behavior, updating in near real time. Predicted lifetime value, churn risk and next order date</td><td>A campaign goes to one list, whole or one narrow audience. No segment builder, no predictions</td></tr>
+  <tr><td>AI that writes and builds</td><td>Composer plans and drafts campaigns and flows. A Customer Agent answers shoppers. Claude or ChatGPT can create and send campaigns through Klaviyo's connector</td><td>AI inspects and writes alt text. Journey drafts are AI-written once, outside the app. Our Claude connector is read-only</td></tr>
+  <tr><td>Channels</td><td>Email, SMS in 23 countries, RCS, WhatsApp and mobile push from one place</td><td>Email. Texts are written and sent by hand in Clerk, to US and Canadian numbers only</td></tr>
+  <tr><td>Scale and ecosystem</td><td>211,000 customers, 350 to 400+ integrations, a deep Shopify tie, 160+ templates, peer benchmarks, a public company's engineering team</td><td>One sending server, one team, and every integration built by us</td></tr>
+</table></div>
+
+<h3>Languages</h3>
+<p>For a product that sends in five languages, this is the gap that costs us the most work. Klaviyo's Smart Translations (paid accounts) turns one campaign into many languages with AI and falls back to a default language for anyone whose language is missing. We clone a campaign per language and translate each by hand.</p>
+<p>Two points go our way. Our inspection checks that the subject, copy, alt text and help links really are in the campaign's language; Klaviyo warns that its machine translations may contain errors and does not check them. And our automations never fall back to English, which is a deliberate choice: nobody gets an email in the wrong language.</p>
+
+<h3>Automation and testing</h3>
+<p>Klaviyo's flows react to what a shopper does on the site, branch on conditions, and test variants against each other. Ours are a fixed set of journeys driven by sign-ups, orders and delivery dates. They cover the standard lifecycle well, and SKU replenishment and delivery-timed steps are things many Klaviyo users never set up. But we have no abandoned-cart or browse emails, no branching, and no way to test one subject line against another.</p>
+
+<h3>The other side of owning the software</h3>
+<p>Klaviyo is a service: it scales, fails over and improves without us. Ours runs on a single sending server that must never be restarted during a broadcast, a missed recipient is never re-sent automatically, and the open to-do list includes security and hardening work that a vendor would carry for us. Our tracking history begins Aug 31, 2026.</p>
+
+<h2 id="about-even">About even</h2>
+<ul class="plain">
+  <li><b>Email builder.</b> Both are block builders with saved brand elements. Klaviyo has more templates and product blocks fed by the store catalog. Ours has locked official footers and approved logos per brand and language.</li>
+  <li><b>Not over-sending.</b> Both skip people who were just mailed. Klaviyo's Smart Sending looks back 16 hours on any email. Ours looks 24 hours back and 24 hours ahead for a journey email from the same brand.</li>
+  <li><b>Bounces and complaints.</b> Both suppress a hard bounce at once. Klaviyo also suppresses after 7 soft bounces in a row; ours records soft bounces only. We verify each new address at sign-up; Klaviyo skips addresses that have bounced elsewhere on its network.</li>
+  <li><b>Conversions.</b> Both credit an order to the last email click within about five days. Klaviyo adds a multi-touch model on a paid tier.</li>
+  <li><b>Inbox previews.</b> Both currently render through the same vendor, Mailgun.</li>
+</ul>
+
+<h2 id="most-powerful">Is ours the world's most powerful?</h2>
+<p><b>The question:</b> what is the world's most powerful Campaign Manager for an international, multi-language, multi-brand, affiliate influencer sales platform?</p>
+<p><b>The honest answer: no product clearly is, and ours is not the most powerful. It is the best fitted.</b></p>
+<ul class="plain">
+  <li><b>On raw power, Klaviyo wins,</b> and so would the enterprise platforms we did not study here (Braze, Salesforce Marketing Cloud, Iterable). They do more things, on more channels, for more people.</li>
+  <li><b>On "international" and "multi-language", we are behind.</b> Klaviyo translates into 60+ languages and texts in 23 countries. We send five languages by hand and text two countries. Our strength there is checking the language, not producing it.</li>
+  <li><b>On "multi-brand", we are ahead of Klaviyo.</b> One person across brands, brand-scoped unsubscribe and shared complaint handling are built in here and absent or in beta there.</li>
+  <li><b>On "affiliate influencer sales", we found nothing comparable in Klaviyo.</b> Per-subscriber creator attribution with rules, enforcement and reporting is our own, and Klaviyo's policy is cool toward the model itself.</li>
+</ul>
+<p>So the claim we can defend is narrower: <b>for a company that sells many brands through creators, Curated Campaign Manager fits better than Klaviyo does today,</b> because the two requirements Klaviyo cannot meet are the two our business cannot do without. We have checked that claim against Klaviyo only. We have not surveyed direct-selling software or the enterprise platforms, so "best in the world" is unproven.</p>
+<p>Closing four gaps would make the stronger claim reasonable: AI-assisted translation inside one campaign, branching journeys with event triggers, A/B testing, and a segment builder.</p>
+
+<h2 id="how-this-was-checked">How this was checked</h2>
+<ul class="plain">
+  <li><b>Klaviyo's side</b> comes from Klaviyo's help center, developer documentation, pricing page, policy pages and investor filings, read on Dec 10, 2026. The pages are linked under Sources. Klaviyo ships often, so re-check before relying on a detail.</li>
+  <li><b>Our side</b> comes from the other guides in this library and reflects the release live on Dec 10, 2026.</li>
+  <li><b>"We found no…"</b> means Klaviyo's documentation does not describe it. It is not a statement from Klaviyo that the feature does not exist.</li>
+</ul>
+<p><b>Not verified:</b></p>
+<ul class="plain">
+  <li>Klaviyo's price at our size. Its calculator stops at 150,000 profiles. A competitor's published table puts the email plan near $1,955 a month at that size, per account.</li>
+  <li>Whether a person in several brand accounts is billed once per account. It follows from per-account billing but Klaviyo does not say so.</li>
+  <li>Whether Klaviyo's click tracking and UTM tags apply to links built from a profile field. Its wording implies yes; a test send would settle it.</li>
+  <li>Whether Klaviyo would accept our creator-recruiting mail under its policy.</li>
+  <li>Our own running cost, which this page does not compute.</li>
+</ul>
+
+<h2 id="sources">Sources</h2>
+<p class="note">Klaviyo pages, read Dec 10, 2026.</p>
+<ul class="sources">
+  <li>Accounts per brand: <a href="https://help.klaviyo.com/hc/en-us/articles/360002165611" target="_blank" rel="noopener">multiple accounts</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/24656917054747" target="_blank" rel="noopener">Portfolio</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/24898429283739" target="_blank" rel="noopener">cloning across accounts</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/53643035750555" target="_blank" rel="noopener">Organizations (beta)</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/53601308952219" target="_blank" rel="noopener">profile linking</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115000357752" target="_blank" rel="noopener">branded sending domains</a></li>
+  <li>Unsubscribes and consent: <a href="https://help.klaviyo.com/hc/en-us/articles/115005078267" target="_blank" rel="noopener">global and list unsubscribes</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115005251848" target="_blank" rel="noopener">consent pages</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/40493034144795" target="_blank" rel="noopener">custom roles</a></li>
+  <li>Creators and affiliates: <a href="https://www.klaviyo.com/legal/acceptable-use-policy" target="_blank" rel="noopener">acceptable use policy</a> · <a href="https://www.klaviyo.com/pricing" target="_blank" rel="noopener">product list and pricing</a> · <a href="https://support.refersion.com/en/articles/1773246-how-to-integrate-with-klaviyo" target="_blank" rel="noopener">Refersion integration</a> · <a href="https://www.friendbuy.com/integrations/klaviyo" target="_blank" rel="noopener">Friendbuy integration</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115005247808" target="_blank" rel="noopener">UTM tracking</a></li>
+  <li>Pre-send checks: <a href="https://help.klaviyo.com/hc/en-us/articles/37463094051611" target="_blank" rel="noopener">inbox testing</a> · <a href="https://www.klaviyo.com/ai-prompt-library/audit-email-template-before-it-sends" target="_blank" rel="noopener">template audit prompt</a> · <a href="https://www.klaviyo.com/composer/email-accessibility-checker-guide" target="_blank" rel="noopener">accessibility guide</a></li>
+  <li>Opens, sunset and deliverability: <a href="https://help.klaviyo.com/hc/en-us/articles/4416803987739" target="_blank" rel="noopener">Apple privacy opens</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/360017518492" target="_blank" rel="noopener">suppressing unengaged profiles</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/18378819907995" target="_blank" rel="noopener">Deliverability Hub</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/360057985791" target="_blank" rel="noopener">spam complaints and Gmail</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115002779311" target="_blank" rel="noopener">Smart Sending</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/6660268668443" target="_blank" rel="noopener">automatic suppression</a></li>
+  <li>Languages and countries: <a href="https://help.klaviyo.com/hc/en-us/articles/38068161225243" target="_blank" rel="noopener">Smart Translations</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/58304873906331" target="_blank" rel="noopener">recipient language</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/4402914866843" target="_blank" rel="noopener">SMS countries</a></li>
+  <li>Flows, testing and data: <a href="https://help.klaviyo.com/hc/en-us/articles/115002779051" target="_blank" rel="noopener">flow triggers</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115005228148" target="_blank" rel="noopener">A/B testing</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/360020919731" target="_blank" rel="noopener">predictive analytics</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115005248128" target="_blank" rel="noopener">attribution</a></li>
+  <li>AI and connector: <a href="https://www.klaviyo.com/newsroom/marketing-agent" target="_blank" rel="noopener">Marketing Agent and Customer Agent</a> · <a href="https://developers.klaviyo.com/en/docs/connect_to_the_klaviyo_mcp_server" target="_blank" rel="noopener">MCP server</a></li>
+  <li>Company and billing: <a href="https://www.sec.gov/Archives/edgar/data/0001835830/000183583026000045/confidentialfiscalq32026ea.htm" target="_blank" rel="noopener">Q3 2026 results</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/33136281415451" target="_blank" rel="noopener">active-profile billing</a> · <a href="https://www.omnisend.com/blog/klaviyo-pricing/" target="_blank" rel="noopener">third-party price table (a competitor's)</a></li>
+</ul>
+</div>
+</body>
+</html>
