@@ -130,7 +130,11 @@ func TestBrandOptout_I1_EveryWriterRefuses(t *testing.T) {
 			f.upsert(email, []int{f.segment, f.step}, "confirmed", true)
 		}},
 		{"upsert-subscriber-fill", func(id int, email string) {
-			f.upsertFill(email, []int{f.segment, f.step}, "confirmed")
+			// I11 (the preset import path): the refused new segment row reports the person once; the
+			// refused flip of the existing unsubscribed step row is enforced but not reported (D6).
+			if out := f.upsertFill(email, []int{f.segment, f.step}, "confirmed"); out.Skipped != 1 {
+				t.Errorf("upsert-subscriber-fill: skipped_optout %d, want 1", out.Skipped)
+			}
 		}},
 		{"add-subscribers-to-lists no status", func(id int, email string) {
 			if _, err := f.app.core.AddSubscriptionsFlags([]int{id}, []int{f.segment, f.step}, "", core.SessionFlags{}); err != nil {

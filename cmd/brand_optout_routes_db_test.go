@@ -106,6 +106,35 @@ func TestBrandOptoutRoutes_I10_OwnActValidation(t *testing.T) {
 	}
 }
 
+// I11 (the form) -- PUT /api/subscribers/:id reports the refused list ids in skipped_optout_lists:
+// the opted-out brand's new marketing list only, never a list the person is already on, never
+// another brand's list.
+func TestBrandOptoutRoutes_I11_FormReport(t *testing.T) {
+	f := newRouteOptoutFixture(t)
+	news := f.sqlList("acme news", "brand:acme")
+	zl := f.sqlList("zeta news", "brand:zeta")
+	zold := f.sqlList("zeta old", "brand:zeta")
+	p := f.person("p@acme.test")
+	f.h.db.MustExec(`INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES ($1, $2, 'confirmed')`, p, zold)
+	f.optOut(p, "acme")
+
+	body := map[string]any{"email": "p@acme.test", "name": "Old", "status": "enabled",
+		"lists": []int{news, zl, zold}, "preconfirm_subscriptions": true}
+	var rep struct {
+		ID                 int   `json:"id"`
+		SkippedOptoutLists []int `json:"skipped_optout_lists"`
+	}
+	if err := json.Unmarshal(f.ok("form save", f.admin.json(http.MethodPut, "/api/subscribers/"+itoa(p), body)), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.ID != p || len(rep.SkippedOptoutLists) != 1 || rep.SkippedOptoutLists[0] != news {
+		t.Fatalf("response: %+v, want skipped_optout_lists [%d]", rep, news)
+	}
+	if f.rowStatus(p, news) != "" || f.rowStatus(p, zl) == "" {
+		t.Fatalf("rows: news %q zeta %q", f.rowStatus(p, news), f.rowStatus(p, zl))
+	}
+}
+
 // I4c -- a brand change or a transactional -> marketing flip is 409 (naming the count) while the list
 // holds a live row of a person opted out of the resulting brand; it succeeds once there is none.
 // Super Admin included.
@@ -232,6 +261,11 @@ func TestBrandOptoutRoutes_I13_BrandScopedImport(t *testing.T) {
 	f.optOut(out, "acme")
 	held := f.person("held@acme.test")
 	f.h.db.MustExec(`INSERT INTO subscriber_lists (subscriber_id, list_id, status, meta) VALUES ($1, $2, 'unsubscribed', '{"hold":{"reason":"never-engaged"}}')`, held, a)
+	// A blocklisted person with a record: their write is forced to unsubscribed, so it is not "not
+	// added" (D6) and must not count.
+	blk := f.person("blk@acme.test")
+	f.h.db.MustExec(`UPDATE subscribers SET status = 'blocklisted' WHERE id = $1`, blk)
+	f.optOut(blk, "acme")
 
 	// Nothing has run yet: the empty status is readable.
 	f.ok("empty status", megan.json(http.MethodGet, "/api/import/subscribers", nil))
@@ -239,7 +273,7 @@ func TestBrandOptoutRoutes_I13_BrandScopedImport(t *testing.T) {
 		t.Fatalf("no grant, status: %d", rec.Code)
 	}
 
-	csv := "email,name\nold@acme.test,New Name\nout@acme.test,Out\nheld@acme.test,Held\n"
+	csv := "email,name\nold@acme.test,New Name\nout@acme.test,Out\nheld@acme.test,Held\nblk@acme.test,Blk\n"
 	base := map[string]any{"mode": "subscribe", "subscription_status": "confirmed", "delim": ",", "lists": []int{a},
 		"overwrite": true, "overwrite_userinfo": true, "overwrite_subscription_status": true}
 	refuse := func(what string, cl *twofaClient, params map[string]any) {
@@ -267,8 +301,11 @@ func TestBrandOptoutRoutes_I13_BrandScopedImport(t *testing.T) {
 
 	f.ok("brand manager import", importForm(megan, withLists(a), csv))
 	st := f.waitImport(megan)
-	if st["imported"] != float64(3) || st["skipped_optout"] != float64(1) {
-		t.Fatalf("status %v: want imported 3, skipped_optout 1", st)
+	if st["imported"] != float64(4) || st["skipped_optout"] != float64(1) {
+		t.Fatalf("status %v: want imported 4, skipped_optout 1 (the blocklisted person not counted)", st)
+	}
+	if got := f.rowStatus(blk, a); got == "confirmed" || got == "unconfirmed" {
+		t.Fatalf("blocklisted person's row: %q", got)
 	}
 	if f.h.app.importer.GetStats().StartedBy != meganID {
 		t.Fatal("the importer did not record the starting user")
