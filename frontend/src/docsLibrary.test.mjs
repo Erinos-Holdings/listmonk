@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
   ANALYSIS_HUB, ANALYSIS_PAGES, ANALYSIS_PREFIX, DOC_PAGES, DOC_TYPE_SCALE, EXTERNAL_DOCS, analysisGroups, analysisPage, docHref,
-  docPage, docTab, guidePages, guideTarget, isDocSlug, LAST_GUIDE_PREF,
+  docPage, docTab, guidePages, guidePagesFor, guideTarget, isDocSlug, LAST_GUIDE_PREF,
 } from './docsLibrary.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
@@ -50,6 +50,20 @@ test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the
   assert.doesNotMatch(analysis, /docs-listmonk|externalDocs|doc-toc-rule/, 'no manual and no divider on Analysis');
   assert.ok(analysis.indexOf('params: { slug: analysisHub }') > 0, 'Analysis starts with the hub');
   assert.ok(analysis.indexOf('params: { slug: analysisHub }') < analysis.indexOf('v-for="g in analysisGroups"'), 'then its analyses');
+});
+
+// User 2026-12-10: a page marked `only` is listed for that username alone, hard-coded (no permission);
+// the server holds the same pair and refuses the page to everyone else.
+test('an `only` page is listed for its username alone, and the server names the same pair', () => {
+  const only = DOC_PAGES.filter((d) => d.only);
+  assert.deepEqual(only.map((d) => [d.slug, d.only]), [['klaviyo-comparison', 'rjackson']]);
+  assert.ok(guidePagesFor('rjackson').some((d) => d.slug === 'klaviyo-comparison'));
+  [undefined, '', 'someone'].forEach((u) => {
+    assert.deepEqual(guidePagesFor(u), guidePages().filter((d) => !d.only), String(u));
+  });
+  const go = read('../../cmd/docs_private.go');
+  only.forEach((d) => assert.ok(go.includes(`"${d.slug}": "${d.only}",`), d.slug));
+  assert.match(read('./views/DocPage.vue'), /return guidePagesFor\(\(this\.\$store\.state\.profile \|\| \{\}\)\.username\);/);
 });
 
 // integrations DOCS-TABS-SPEC I1: every roster page and every analysis maps to exactly one tab.

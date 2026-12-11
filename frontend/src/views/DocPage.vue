@@ -193,7 +193,7 @@
 <script>
 import Vue from 'vue';
 import {
-  ANALYSIS_HUB, EXTERNAL_DOCS, LAST_GUIDE_PREF, analysisGroups, analysisPage, docHref, docPage, docTab, guidePages,
+  ANALYSIS_HUB, EXTERNAL_DOCS, LAST_GUIDE_PREF, analysisGroups, analysisPage, docHref, docPage, docTab, guidePagesFor,
   guideTarget,
 } from '../docsLibrary.mjs'; // eslint-disable-line import/extensions
 import { readPane, writePane } from '../paneState.mjs'; // eslint-disable-line import/extensions
@@ -295,8 +295,9 @@ export default Vue.extend({
     },
 
     // The Guides tab's entries (docsLibrary.mjs): the roster minus the hub, A-Z.
+    // A page marked `only` is listed for that username alone (the server refuses it to others).
     guidePages() {
-      return guidePages();
+      return guidePagesFor((this.$store.state.profile || {}).username);
     },
 
     hubPage() {

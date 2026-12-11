@@ -23,7 +23,9 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'brand-affiliates', label: 'docs.brandAffiliates' }),
   Object.freeze({ slug: 'building-an-email', label: 'docs.buildingAnEmail' }),
   Object.freeze({ slug: 'campaign-mode', label: 'docs.campaignMode' }),
-  Object.freeze({ slug: 'klaviyo-comparison', label: 'docs.klaviyoComparison' }),
+  // `only` (user 2026-12-10): shown to that username alone, hard-coded by decision. The server
+  // refuses the page to everyone else (cmd/docs_private.go); keep the two in step.
+  Object.freeze({ slug: 'klaviyo-comparison', label: 'docs.klaviyoComparison', only: 'rjackson' }),
   Object.freeze({ slug: 'deliverability', label: 'docs.deliverability' }),
   Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'claude-team-account', label: 'docs.claudeTeam' }),
@@ -94,6 +96,9 @@ export const docTab = (slug) => {
 // The Guides tab's pages: the roster minus the hub, in roster order (alphabetical by English
 // label). The first is the Guides tab's default target and the /documentation fallback.
 export const guidePages = () => DOC_PAGES.filter((d) => d.slug !== ANALYSIS_HUB);
+
+// The guides the contents column lists for a username: guidePages() minus other people's `only` pages.
+export const guidePagesFor = (username) => guidePages().filter((d) => !d.only || d.only === username);
 
 // DOCS-TABS-SPEC D2 -- the Guides tab opens the last guide viewed in this browser session: each guide
 // shown writes its slug to sessionStorage under LAST_GUIDE_PREF (the tab itself is never stored). The /documentation redirect does not read it: it returns to the last

@@ -554,7 +554,7 @@ var reDocPage = regexp.MustCompile(`^[a-z0-9-]+$`)
 // authenticated user; see the route's comment. An unknown or ill-formed name is a 404.
 func (a *App) AdminDoc(c echo.Context) error {
 	name := c.Param("page")
-	if !reDocPage.MatchString(name) {
+	if !reDocPage.MatchString(name) || !docVisible(c, name) {
 		return echo.NewHTTPError(http.StatusNotFound, "404 page not found")
 	}
 	b, err := a.fs.Read(path.Join(uriAdmin, "/docs", name+".html"))

@@ -67,7 +67,7 @@ func (a *App) DocsAsk(c echo.Context) error {
 		a.log.Printf("docs ask: question length %d: reading the in-app corpus %s: invalid or missing (%v)", n, docsCorpusFile, err)
 		return echo.NewHTTPError(http.StatusBadGateway, a.i18n.T("docs.askUnavailable"))
 	}
-	out, err := core.RequestDocsAsk(cfg, req.Question, req.Lang, docs, json.RawMessage(app))
+	out, err := core.RequestDocsAsk(cfg, req.Question, req.Lang, visibleDocs(c, docs), json.RawMessage(app))
 	if errors.Is(err, core.ErrReviewNotConfigured) {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, a.i18n.T("docs.askNotConfigured"))
 	}
