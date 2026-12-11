@@ -77,7 +77,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">Campaigns · Setup · Start, pause and cancel</div>
   <h1>Sending a Campaign</h1>
-  <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
+  <div class="meta">Robbie Jackson · 2026-12-11 · Rules as built Dec 11, 2026.</div>
 </header>
 <p class="lede">A campaign goes out for one brand, to one list, in one language, from that brand's address. This page walks through what the campaign form asks for and why, what the name must look like, and what Pause, Cancel and the Archive tab do.</p>
 <p class="meta">Related: <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> (the checks a campaign must pass) · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> (the content) · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a> · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a> · <a href="/admin/docs/campaign-mode" target="_blank" rel="noopener">Campaign Mode</a> (a send's language campaigns as one row) · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a> (the tags added to shop links)</p>
@@ -93,7 +93,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <h2 id="steps">What are the steps to send a campaign?</h2>
 <ol class="flow">
   <li><b>Select one brand.</b><span>Use the brand selector at the top of the page. With All brands or a brand group selected, New is disabled.</span></li>
-  <li><b>Click New on the Campaigns page.</b><span>The form opens with today's date in the Name, the Language set to English+, and the brand's list already chosen when the brand has only one ordinary list.</span></li>
+  <li><b>Click New on the Campaigns page.</b><span>The form opens with today's date in the Name and the Language set to English+. The List starts empty: pick the real list, or the brand's <a href="#placeholder">Placeholder</a> while you draft.</span></li>
   <li><b>Fill in Name, Language, Subject, List and Sender display name.</b><span>Then click <b>Continue</b>. The campaign is saved as a Draft and the Content tab opens up.</span></li>
   <li><b>Build the email on the Content tab.</b><span>See <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a>.</span></li>
   <li><b>Send yourself a test.</b><span>Under <b>Send test message</b>, type an address and click <b>Send</b>. The address must belong to an existing subscriber.</span></li>
@@ -114,6 +114,29 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>An automation's list is fixed once it has started.</b> A paused broadcast's list can still be changed, and the campaign then needs a new inspection.</li>
 </ul>
 <p>To send the same email to a second list, clone the campaign and pick the other list on the copy. Next to List, the <b>Audience</b> field can narrow a broadcast to part of the list; see <a href="/admin/docs/audience" target="_blank" rel="noopener">Audience</a>.</p>
+
+<h2 id="placeholder">What is the Placeholder list, and when do I use it?</h2>
+<p>Every brand has an empty list named <b>&lt;BRAND&gt; Placeholder</b>, for example <b>YOUNIQUE Placeholder</b>. A campaign cannot be saved without a list, so pick the Placeholder while you build a draft whose real list does not exist yet.</p>
+<ul class="plain">
+  <li><b>Never park a draft on the brand's main list.</b> A draft on <b>Younique Emails</b> sends to everyone on it if someone clicks Start. A draft on the Placeholder sends to nobody.</li>
+  <li><b>Switch the List to the real list before you inspect.</b> Changing the list after a pass needs a new inspection anyway.</li>
+  <li><b>A campaign started on the Placeholder still shows Finished,</b> with 0 sent. Check the <b>Sent</b> count, not only the status.</li>
+  <li><b>Never add subscribers to a Placeholder.</b> It only works while it is empty.</li>
+</ul>
+
+<h2 id="send-to-a-sheet">How do I send an email to only the people on a spreadsheet?</h2>
+<p>Import the sheet into a new list of its own, then point each language's campaign at that list. Never send to the brand's main list and hope to narrow it down.</p>
+<ol class="flow">
+  <li><b>Prepare the sheet as a CSV.</b><span>Three columns with these exact headers: <code>email</code>, <code>name</code>, <code>attributes</code>. In <code>attributes</code>, put each person's language as <code>{"lang":"fr"}</code>; the codes are <code>en</code>, <code>es</code>, <code>fr</code>, <code>de</code> and <code>it</code>. If the sheet has a country but no language, use the country's language and English for everyone else. Fix obvious typos such as <code>gmail.con</code> first. In Excel, save as <b>CSV UTF-8</b>.</span></li>
+  <li><b>Create the list.</b><span>On the Lists page, click <b>New</b>. Name it <b>&lt;BRAND&gt; MM-DD-YY Short name</b>, for example <b>YOUNIQUE 12-11-26 Quadra Subscription</b>. Choose the brand, Type <b>Private</b> and Opt-in <b>Single</b>.</span></li>
+  <li><b>Tick Transactional only for a service notice.</b><span>A notice about an order, a shipment or a subscription the person pays for (for example, "a product in your subscription is discontinued") must reach everyone on the sheet, including people who unsubscribed from the brand's marketing. Unsubscribing from it is still brand-wide: the person leaves this list and every marketing list of the brand (see <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes</a>). Only a Super Admin sees the box. Leave it off for anything promotional.</span></li>
+  <li><b>Import the CSV.</b><span>On the Import page: Mode <b>Subscribe</b>, Subscription status <b>Confirmed</b>, <b>Overwrite user info</b> off, <b>Overwrite subscription status</b> off, <b>These subscribers are not new</b> on, and the new list under Lists. People already in listmonk keep their name and language and are only added to the list. New people are created with the name and language from the file.</span></li>
+  <li><b>Check the count.</b><span>Open the list's subscribers and confirm the number matches the sheet. The count on the Lists page can lag by up to 15 minutes.</span></li>
+  <li><b>Point every language's campaign at the list.</b><span>On each campaign, set List to the new list (replacing the Placeholder). Turn <b>Journey ±24h</b> (Smart Sending) off for anything time-sensitive, so nobody on the sheet is skipped because a journey email reached them in the last 24 hours. Check that the audience counts across the languages add up to the sheet. A language with 0 can be started anyway: it finishes and sends nothing.</span></li>
+  <li><b>Inspect, then start.</b><span>Inspect each campaign, or every language at once in <a href="/admin/docs/campaign-mode#actions" target="_blank" rel="noopener">Campaign Mode</a>, then start them. Afterwards, check each campaign's Sent count against its audience.</span></li>
+</ol>
+<div class="warn"><b>An import does not check who unsubscribed from the brand.</b><p>The import adds everyone in the file to the new list, including people who unsubscribed from the brand's other lists, and a campaign to that list will mail them. On a Transactional list that is the point. For a promotional email, remove the brand's unsubscribed people from the sheet before importing it; until the import can do this for you, ask for that check before you send.</p></div>
+<p class="note">Creating a list and importing need an account that can manage all lists and import subscribers. Starting a campaign needs an account that can send. If a button is missing, your role does not include it; see <a href="/admin/docs/brand-access" target="_blank" rel="noopener">Brand Access and Roles</a>.</p>
 
 <h2 id="from">Where does the From address come from, and what is a sender display name?</h2>
 <p>You never type a From address. Once a list is chosen, the campaign's From is set from that list's brand, and the note under the field says so: to change the address, the list's brand has to change, not the campaign.</p>
@@ -195,6 +218,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><span class="pill">Internal</span> The campaign form and the Campaigns page as built on Dec 6, 2026: the New button rule, the single List choice, the Sender display name picker, the Language field, the live name checks, the inspection gate, the status changes and the Archive tab.</li>
   <li><span class="pill">Internal</span> The server rules behind the form: one list per campaign, the accepted From values, the language rule for broadcasts and automations, and which status changes are allowed.</li>
   <li><span class="pill">Internal</span> The naming standard for campaign, list and template names.</li>
+  <li><span class="pill">Internal</span> The per-brand Placeholder lists (created Dec 11, 2026), the Lists form's Transactional box, the Import page's options as built on Dec 11, 2026, and the Quadra subscription notice of Dec 11, 2026, the first send built this way.</li>
 </ul>
 </div>
 </body>
