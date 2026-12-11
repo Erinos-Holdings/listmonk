@@ -453,6 +453,14 @@ func (c *Core) UpdateSubscriber(id int, sub models.Subscriber) (models.Subscribe
 // If deleteLists is set to true, all existing subscriptions are deleted and only
 // the ones provided are added or retained.
 func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs []int, listUUIDs []string, preconfirm, deleteLists, assertOptin bool, permittedListIDs []int, allowResubscribe bool) (models.Subscriber, bool, error) {
+	out, hasOptin, _, err := c.UpdateSubscriberWithListsReport(id, sub, listIDs, listUUIDs, preconfirm, deleteLists, assertOptin, permittedListIDs, allowResubscribe)
+	return out, hasOptin, err
+}
+
+// UpdateSubscriberWithListsReport is UpdateSubscriberWithLists that also returns the list ids the
+// brand opt-out guard refused as NEW rows (fork, integrations BRAND-OPTOUT-GUARD-SPEC D6 --
+// skipped_optout_lists on the subscriber form's response).
+func (c *Core) UpdateSubscriberWithListsReport(id int, sub models.Subscriber, listIDs []int, listUUIDs []string, preconfirm, deleteLists, assertOptin bool, permittedListIDs []int, allowResubscribe bool) (models.Subscriber, bool, []int, error) {
 	subStatus := models.SubscriptionStatusUnconfirmed
 	if preconfirm {
 		subStatus = models.SubscriptionStatusConfirmed
@@ -462,7 +470,7 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 	attribs := []byte("{}")
 	if len(sub.Attribs) > 0 {
 		if b, err := json.Marshal(sub.Attribs); err != nil {
-			return models.Subscriber{}, false, echo.NewHTTPError(http.StatusInternalServerError,
+			return models.Subscriber{}, false, nil, echo.NewHTTPError(http.StatusInternalServerError,
 				c.i18n.Ts("globals.messages.errorUpdating",
 					"name", "{globals.terms.subscriber}", "error", err.Error()))
 		} else {
@@ -470,7 +478,8 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 		}
 	}
 
-	_, err := c.q.UpdateSubscriberWithLists.Exec(id,
+	var skipped pq.Int64Array
+	err := c.q.UpdateSubscriberWithLists.Get(&skipped, id,
 		sub.Email,
 		strings.TrimSpace(sub.Name),
 		sub.Status,
@@ -483,13 +492,17 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 		allowResubscribe)
 	if err != nil {
 		c.log.Printf("error updating subscriber: %v", err)
-		return models.Subscriber{}, false, echo.NewHTTPError(http.StatusInternalServerError,
+		return models.Subscriber{}, false, nil, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscriber}", "error", pqErrMsg(err)))
+	}
+	skippedIDs := make([]int, 0, len(skipped))
+	for _, v := range skipped {
+		skippedIDs = append(skippedIDs, int(v))
 	}
 
 	out, err := c.GetSubscriber(sub.ID, "", sub.Email)
 	if err != nil {
-		return models.Subscriber{}, false, err
+		return models.Subscriber{}, false, nil, err
 	}
 
 	hasOptin := false
@@ -497,12 +510,12 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 		// Send a confirmation e-mail (if there are any double opt-in lists).
 		num, err := c.h.SendOptinConfirmation(out, listIDs)
 		if assertOptin && err != nil {
-			return out, hasOptin, err
+			return out, hasOptin, skippedIDs, err
 		}
 		hasOptin = num > 0
 	}
 
-	return out, hasOptin, nil
+	return out, hasOptin, skippedIDs, nil
 }
 
 // BlocklistSubscribers blocklists the given list of subscribers.

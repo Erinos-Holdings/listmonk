@@ -93,6 +93,41 @@ export function canManageBrandPersonas(profile) {
   return !!profile && has(profile, 'lists:manage_all');
 }
 
+// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D9/D10). The brands the user's
+// list role grants at the manage level -- the Go User.ManageBrands mirror: the All-brands grant
+// (brand null) is analytics-only and never counts, nor does an analytics grant on a brand.
+export function manageBrands(profile) {
+  const grants = profile && profile.listRole && Array.isArray(profile.listRole.brands) ? profile.listRole.brands : [];
+  const out = [];
+  grants.forEach((g) => {
+    if (g && typeof g.brand === 'string' && g.brand !== '' && g.level === 'manage' && !out.includes(g.brand)) {
+      out.push(g.brand);
+    }
+  });
+  return out;
+}
+
+// D9: may create a list. lists:manage_all as before (any type, any brand), or a brand manager
+// (Private lists of their brands only -- isBrandScopedListCreator).
+export function canCreateList(profile) {
+  return !!profile && (has(profile, 'lists:manage_all') || manageBrands(profile).length > 0);
+}
+
+// D9: the list form's limits apply (type Private, brand among manageBrands, no Transactional).
+export function isBrandScopedListCreator(profile) {
+  return !!profile && !has(profile, 'lists:manage_all') && manageBrands(profile).length > 0;
+}
+
+// D10: may open the Import page. subscribers:import as before, or a brand manager.
+export function canImport(profile) {
+  return !!profile && (has(profile, 'subscribers:import') || manageBrands(profile).length > 0);
+}
+
+// D10: the Import page's limits apply (subscribe mode only, every overwrite off, own import only).
+export function isBrandScopedImporter(profile) {
+  return !!profile && !has(profile, 'subscribers:import') && manageBrands(profile).length > 0;
+}
+
 // D9: the brand pages (and the health chip's link / default-sender chip) need brands:get.
 export function canViewBrand(profile) {
   return !!profile && has(profile, 'brands:get');

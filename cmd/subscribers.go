@@ -44,6 +44,12 @@ type subQueryReq struct {
 	// write may release a FINAL hold (core.SessionFlags.ReleaseFinal). Sent only by the person's
 	// own authenticated actions; ignored by every other action and endpoint.
 	ReleaseFinal bool `json:"release_final"`
+	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D5) -- action "add" on
+	// ManageSubscriberLists only: the write is the person's own re-subscribe, so it passes the brand
+	// opt-out guard and clears their record (core.SessionFlags.OwnAct). Honored only from an API user
+	// (a session user's request carrying it is 403; the admin UI never sends it) and only with an
+	// explicit non-unsubscribed status (else 400). Independent of release_final.
+	OwnAct bool `json:"own_act"`
 
 	// Fork (holds) -- action "hold" on ManageSubscriberLists only. See holdSubscriberLists.
 	// Fork (list grid, LIST-GRID-SPEC D6) -- the server-authored segment/lang filter. Own
@@ -55,6 +61,20 @@ type subQueryReq struct {
 	Hold            map[string]any `json:"hold"`
 	IfUpdatedBefore string         `json:"if_updated_before"`
 	Relabel         bool           `json:"relabel"`
+}
+
+// addListsResp (fork, brand opt-out guard -- integrations BRAND-OPTOUT-GUARD-SPEC D6) is the data of
+// a bulk "add" (by ids and by query): skipped_optout is the number of people the guard refused at
+// least one NEW row for because they unsubscribed from the list's brand.
+type addListsResp struct {
+	SkippedOptout int `json:"skipped_optout"`
+}
+
+// subscriberResp (fork, brand opt-out guard, D6) is a subscriber update's data: the subscriber plus
+// skipped_optout_lists, the list ids the guard refused as new rows.
+type subscriberResp struct {
+	models.Subscriber
+	SkippedOptoutLists []int `json:"skipped_optout_lists"`
 }
 
 func (r subQueryReq) filter() models.SubscriberFilter {
@@ -389,14 +409,15 @@ func (a *App) UpdateSubscriber(c echo.Context) error {
 		return err
 	}
 
-	out, _, err := a.core.UpdateSubscriberWithLists(id, req.Subscriber, listIDs, nil, req.PreconfirmSubs, true, false, permittedLists, false)
+	out, _, skipped, err := a.core.UpdateSubscriberWithListsReport(id, req.Subscriber, listIDs, nil, req.PreconfirmSubs, true, false, permittedLists, false)
 	if err != nil {
 		return err
 	}
 
 	maskRestrictedSubLists(user, &out)
 
-	return c.JSON(http.StatusOK, okResp{out})
+	// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D6) -- the lists not added.
+	return c.JSON(http.StatusOK, okResp{subscriberResp{Subscriber: out, SkippedOptoutLists: skipped}})
 }
 
 // PatchSubscriber handles partially modifying a subscriber.
@@ -481,14 +502,15 @@ func (a *App) PatchSubscriber(c echo.Context) error {
 		}
 	}
 
-	out, _, err := a.core.UpdateSubscriberWithLists(id, req.Subscriber, listIDs, nil, req.PreconfirmSubs, overwriteSubs, false, permittedLists, false)
+	out, _, skipped, err := a.core.UpdateSubscriberWithListsReport(id, req.Subscriber, listIDs, nil, req.PreconfirmSubs, overwriteSubs, false, permittedLists, false)
 	if err != nil {
 		return err
 	}
 
 	maskRestrictedSubLists(user, &out)
 
-	return c.JSON(http.StatusOK, okResp{out})
+	// Fork (brand opt-out guard, D6).
+	return c.JSON(http.StatusOK, okResp{subscriberResp{Subscriber: out, SkippedOptoutLists: skipped}})
 }
 
 // SubscriberSendOptin sends an optin confirmation e-mail to a subscriber.
@@ -592,6 +614,18 @@ func (a *App) ManageSubscriberLists(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("subscribers.errorNoListsGiven"))
 	}
 
+	// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D5) -- own_act is a claim that the write is
+	// the person's own act: a staff session can never make it, and a flagged add must name the
+	// non-unsubscribed status it writes (a flagged add that changes nothing must not clear anything).
+	if req.OwnAct {
+		if user.Type != auth.UserTypeAPI {
+			return echo.NewHTTPError(http.StatusForbidden, a.i18n.Ts("globals.messages.permissionDenied", "name", "own_act"))
+		}
+		if req.Action == "add" && (req.Status == "" || req.Status == models.SubscriptionStatusUnsubscribed) {
+			return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "own_act"))
+		}
+	}
+
 	if err := a.hasSubPerm(user, subIDs); err != nil {
 		return err
 	}
@@ -625,7 +659,14 @@ func (a *App) ManageSubscriberLists(c echo.Context) error {
 		if err := a.refuseStepListAdd(user, subIDs, listIDs); err != nil {
 			return err
 		}
-		err = a.core.AddSubscriptionsFlags(subIDs, listIDs, req.Status, core.SessionFlags{Backfill: req.Backfill, ReleaseFinal: req.ReleaseFinal})
+		skipped, err := a.core.AddSubscriptionsFlags(subIDs, listIDs, req.Status,
+			core.SessionFlags{Backfill: req.Backfill, ReleaseFinal: req.ReleaseFinal, OwnAct: req.OwnAct})
+		if err != nil {
+			return err
+		}
+		// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D6) -- the people not added because
+		// they unsubscribed from the brand.
+		return c.JSON(http.StatusOK, okResp{addListsResp{SkippedOptout: skipped}})
 	case "remove":
 		err = a.core.DeleteSubscriptions(subIDs, listIDs)
 	case "unsubscribe":
@@ -919,7 +960,12 @@ func (a *App) ManageSubscriberListsByQuery(c echo.Context) error {
 		if err := a.refuseStepListAdd(user, nil, targetListIDs); err != nil {
 			return err
 		}
-		err = a.core.AddSubscriptionsByQuery(req.Search, req.Query, sourceListIDs, targetListIDs, req.Status, req.SubscriptionStatus, req.filter(), req.Backfill)
+		skipped, err := a.core.AddSubscriptionsByQuery(req.Search, req.Query, sourceListIDs, targetListIDs, req.Status, req.SubscriptionStatus, req.filter(), req.Backfill)
+		if err != nil {
+			return err
+		}
+		// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D6).
+		return c.JSON(http.StatusOK, okResp{addListsResp{SkippedOptout: skipped}})
 	case "remove":
 		err = a.core.DeleteSubscriptionsByQuery(req.Search, req.Query, sourceListIDs, targetListIDs, req.SubscriptionStatus, req.filter())
 	case "unsubscribe":

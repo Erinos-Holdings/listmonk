@@ -98,16 +98,24 @@ func (c *Core) backfillStmt(stmt *sqlx.Stmt, backfill bool) (stmtRunner, func(er
 // by a status change. Sent only by the person's own authenticated actions (the mirror's storefront
 // join, the manage-preferences page, the sunset Lambda's click release); every other writer leaves
 // a final hold in place.
+//
+// OwnAct (fork, brand opt-out guard -- integrations BRAND-OPTOUT-GUARD-SPEC D5):
+// listmonk.own_act, the only way past the subscriber_lists brand opt-out guard, and the write that
+// clears the person's brand_optouts record. Independent of ReleaseFinal (neither implies the other).
+// Set only for an API user's add that names a non-unsubscribed status (cmd ManageSubscriberLists),
+// and sent only on the person's own re-subscribe (the storefront / checkout opt-in and Manage
+// Preferences subscribe).
 type SessionFlags struct {
 	Backfill     bool
 	ReleaseFinal bool
+	OwnAct       bool
 }
 
 // flagsStmt is backfillStmt for a set of session flags. With no flag set it is the plain prepared
 // statement; with any flag set the statement is bound to a transaction that SET LOCALs each one
 // (a SET LOCAL outside a transaction is a no-op, so a flagged write ALWAYS runs in one).
 func (c *Core) flagsStmt(stmt *sqlx.Stmt, f SessionFlags) (stmtRunner, func(error) error, error) {
-	if !f.Backfill && !f.ReleaseFinal {
+	if !f.Backfill && !f.ReleaseFinal && !f.OwnAct {
 		return stmt, func(err error) error { return err }, nil
 	}
 
@@ -121,6 +129,7 @@ func (c *Core) flagsStmt(stmt *sqlx.Stmt, f SessionFlags) (stmtRunner, func(erro
 	}{
 		{f.Backfill, "SET LOCAL listmonk.backfill = 'true'"},
 		{f.ReleaseFinal, "SET LOCAL listmonk.release_final = 'true'"},
+		{f.OwnAct, "SET LOCAL listmonk.own_act = 'true'"},
 	} {
 		if !set.on {
 			continue

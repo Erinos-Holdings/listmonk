@@ -147,6 +147,18 @@ func (a *App) CreateList(c echo.Context) error {
 	}
 	l := r.List
 
+	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D9) -- the route no longer
+	// requires lists:manage_all: a brand manager may create a private, non-transactional list for a
+	// brand they manage. Everyone else needs lists:manage_all, as before.
+	if user := auth.GetUser(c); !routePerm(user, auth.PermListManageAll) {
+		if len(user.ManageBrands()) == 0 {
+			return echo.NewHTTPError(http.StatusForbidden, "permission denied: "+auth.PermListManageAll)
+		}
+		if err := a.checkBrandScopedCreate(user, r); err != nil {
+			return err
+		}
+	}
+
 	// Validate.
 	if !strHasLen(l.Name, 1, stdInputMaxLen) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("lists.invalidName"))
@@ -174,8 +186,8 @@ func (a *App) CreateList(c echo.Context) error {
 			}
 		}
 	}
-	// Fork (BRAND-PICKER-SPEC D4) -- a second list of a locked name is refused (the route's
-	// lists:manage_all check has already run).
+	// Fork (BRAND-PICKER-SPEC D4) -- a second list of a locked name is refused (the
+	// lists:manage_all / brand-scope check above has already run).
 	if err := a.refuseSecondLocked(l.Name); err != nil {
 		return err
 	}
@@ -225,6 +237,13 @@ func (a *App) UpdateList(c echo.Context) error {
 		if r.JoinTrigger != nil && !isJSONNull(r.JoinTrigger) && isStandardTriggerKind(joinTriggerKind(r.JoinTrigger)) {
 			return a.journeyLockedErr(cur.Name)
 		}
+	}
+
+	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D9/R2) -- a caller without
+	// lists:manage_all may not make the list public or move (or clear) its brand to one they do not
+	// manage. Before anything is applied.
+	if err := a.checkBrandScopedUpdate(user, r, cur); err != nil {
+		return err
 	}
 
 	// Fork (list join triggers, LIST-JOIN-TRIGGER-SPEC D5) -- the transactional permission check
@@ -303,6 +322,17 @@ func (a *App) UpdateList(c echo.Context) error {
 	brandChanged := r.Brand != nil && strings.TrimSpace(*r.Brand) != cur.Brand
 	if brandChanged {
 		tp.write = true
+	}
+
+	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D4) -- the list side of the
+	// guard: a brand change or a transactional -> marketing flip is refused 409 while the list holds
+	// people opted out of the resulting brand. Before anything is applied; every caller.
+	nextTransactional := cur.Transactional
+	if needCur {
+		nextTransactional = tp.transactional
+	}
+	if err := a.checkListOptoutConflicts(id, cur, listReqBrand(r, cur.Brand), nextTransactional); err != nil {
+		return err
 	}
 
 	// Update the list in the DB.

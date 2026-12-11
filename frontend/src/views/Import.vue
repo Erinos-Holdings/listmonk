@@ -11,7 +11,7 @@
     <!-- Fork (import presets) -- disposable at v7 (SPA rewrite). One button per preset from
          /api/config; a panel with only a file drop and Preview; the preview summary and a
          Confirm. Everything else about the import is fixed server-side by the preset. -->
-    <section v-if="isFree() && serverConfig.import_presets && serverConfig.import_presets.length" class="wrap">
+    <section v-if="isFree() && !brandScoped && serverConfig.import_presets && serverConfig.import_presets.length" class="wrap">
       <div class="box import-preset" data-cy="import-presets">
         <template v-if="!preset.active">
           <div class="buttons">
@@ -186,10 +186,13 @@
                   <b-radio v-model="form.mode" name="mode" native-value="subscribe" data-cy="check-subscribe">
                     {{ $t('import.subscribe') }}
                   </b-radio>
-                  <br />
-                  <b-radio v-model="form.mode" name="mode" native-value="blocklist" data-cy="check-blocklist">
-                    {{ $t('import.blocklist') }}
-                  </b-radio>
+                  <!-- Fork (brand opt-out guard, D10) -- a brand manager imports in subscribe mode only. -->
+                  <template v-if="!brandScoped">
+                    <br />
+                    <b-radio v-model="form.mode" name="mode" native-value="blocklist" data-cy="check-blocklist">
+                      {{ $t('import.blocklist') }}
+                    </b-radio>
+                  </template>
                 </div>
               </b-field>
             </div>
@@ -219,7 +222,12 @@
             </div>
           </div>
 
-          <div class="columns">
+          <!-- Fork (brand opt-out guard, D10) -- a brand manager's import never overwrites: the
+               server forces all three overwrite fields off, so the switches are not shown. -->
+          <b-message v-if="brandScoped" type="is-info" class="mb-4" data-cy="brand-scope-help">
+            {{ $t('import.brandScopeHelp') }}
+          </b-message>
+          <div v-else class="columns">
             <div class="column is-4">
               <b-field v-if="form.mode === 'subscribe'" :label="$t('import.overwriteUserInfo')"
                 :message="$t('import.overwriteUserInfoHelp')">
@@ -310,6 +318,14 @@
       </p>
 
       <p>{{ $t('import.recordsCount', { num: status.imported, total: status.total }) }}</p>
+      <!-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- a subset of the
+           imported count: people who unsubscribed from the brand are not added to its lists. -->
+      <p v-if="status.skippedOptout > 0" class="has-text-weight-semibold" data-cy="skipped-optout">
+        {{ $t('import.skippedOptout', { num: status.skippedOptout }) }}
+      </p>
+      <p v-if="status.skippedOptout > 0" class="is-size-7 has-text-grey">
+        {{ $t('import.skippedOptoutHelp') }}
+      </p>
       <!-- Fork (LIST-GRID-SPEC D13) -- rows imported with their unrecognised language dropped. -->
       <b-message v-if="status.langDropped > 0" type="is-warning" class="has-text-left mt-3" data-cy="lang-dropped">
         {{ $t('import.langDropped', { num: status.langDropped }) }}
@@ -339,6 +355,7 @@ import BrandContextNotice from '../components/BrandContextNotice.vue';
 import brandScopeMixin from '../brandScopeMixin';
 import { filterByIds, presetNoticeBrand, scopeUnion } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import { addableLists } from '../campaignListUx.mjs'; // eslint-disable-line import/extensions
+import { isBrandScopedImporter } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
 
 export default Vue.extend({
   components: {
@@ -563,8 +580,9 @@ export default Vue.extend({
         subscription_status: this.form.subStatus,
         delim: this.form.delim,
         lists: this.form.lists.map((l) => l.id),
-        overwrite_userinfo: this.form.overwriteUserInfo,
-        overwrite_subscription_status: this.form.overwriteSubStatus,
+        // Fork (brand opt-out guard, D10) -- off for a brand manager (the server forces it too).
+        overwrite_userinfo: !this.brandScoped && this.form.overwriteUserInfo,
+        overwrite_subscription_status: !this.brandScoped && this.form.overwriteSubStatus,
         backfill: this.form.backfill,
       }));
       params.set('file', this.form.file);
@@ -584,7 +602,13 @@ export default Vue.extend({
   },
 
   computed: {
-    ...mapState(['lists', 'serverConfig']),
+    ...mapState(['lists', 'serverConfig', 'profile']),
+
+    // Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D10) -- a brand manager
+    // without subscribers:import: subscribe mode only, no overwrites, no presets.
+    brandScoped() {
+      return isBrandScopedImporter(this.profile);
+    },
 
     // Fork (global brand, D3) -- the free-form target picker offers scope ∪ the lists already
     // chosen (Phase 1 D10's union rule): a ?list_id= prefill outside the scope stays selected,

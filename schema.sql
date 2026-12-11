@@ -1927,3 +1927,83 @@ CREATE TABLE IF NOT EXISTS campaign_utm (
     source       TEXT NOT NULL CHECK (source IN ('send', 'set')),
     frozen_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
+
+-- Fork (brand opt-out guard, integrations listmonk/BRAND-OPTOUT-GUARD-SPEC D1-D5). Mirrored in
+-- internal/migrations/v6.2.56.go (keep the two identical; v6_2_56_db_test.go asserts it verbatim;
+-- the migration's seed is not mirrored -- a fresh install has no rows). brand_optouts is the durable
+-- "unsubscribed from the brand" record: written only by the person's own unsubscribe
+-- (unsubscribe-by-campaign 'campaign', unsubscribe-brand 'preferences') and the seed, deleted only by
+-- their own re-subscribe (the clear trigger, under listmonk.own_act) or with the subscriber. The
+-- guard trigger skips (never raises) a write that would put an opted-out person's row on a marketing
+-- list of the brand into a non-unsubscribed status. Its rollback is one statement:
+-- DROP TRIGGER subscriber_lists_brand_optout ON subscriber_lists;
+-- join_refusal replaces the v6.2.37 function declared above (which stays byte-equal to its
+-- migration): a record with no rows still refuses.
+DROP TABLE IF EXISTS brand_optouts CASCADE;
+CREATE TABLE IF NOT EXISTS brand_optouts (
+    subscriber_id INTEGER NOT NULL REFERENCES subscribers(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    brand         TEXT NOT NULL,
+    source        TEXT NOT NULL CHECK (source IN ('campaign', 'preferences', 'seed')),
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (subscriber_id, brand)
+);
+
+CREATE OR REPLACE FUNCTION brand_optout_refuses(p_sub INT, p_list INT) RETURNS BOOLEAN AS $$
+    SELECT EXISTS (SELECT 1 FROM brand_optouts o
+        WHERE o.subscriber_id = p_sub AND p_list = ANY(brand_marketing_list_ids(o.brand)));
+$$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION brand_optout_skips(p_subs INT[], p_lists INT[]) RETURNS TABLE (subscriber_id INT, list_id INT) AS $$
+    SELECT s.id, l.id FROM subscribers s, lists l
+        WHERE s.id = ANY(p_subs) AND l.id = ANY(p_lists)
+            AND current_setting('listmonk.own_act', true) IS DISTINCT FROM 'true'
+            AND NOT EXISTS (SELECT 1 FROM subscriber_lists sl WHERE sl.subscriber_id = s.id AND sl.list_id = l.id)
+            AND brand_optout_refuses(s.id, l.id);
+$$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION subscriber_lists_brand_optout_guard() RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.status <> 'unsubscribed'
+        AND (TG_OP = 'INSERT' OR OLD.status = 'unsubscribed')
+        AND current_setting('listmonk.own_act', true) IS DISTINCT FROM 'true'
+        AND brand_optout_refuses(NEW.subscriber_id, NEW.list_id) THEN
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS subscriber_lists_brand_optout ON subscriber_lists;
+CREATE TRIGGER subscriber_lists_brand_optout
+    BEFORE INSERT OR UPDATE OF status ON subscriber_lists
+    FOR EACH ROW EXECUTE FUNCTION subscriber_lists_brand_optout_guard();
+
+CREATE OR REPLACE FUNCTION subscriber_lists_brand_optout_clear() RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.status <> 'unsubscribed' AND current_setting('listmonk.own_act', true) = 'true' THEN
+        DELETE FROM brand_optouts o WHERE o.subscriber_id = NEW.subscriber_id
+            AND NEW.list_id = ANY(brand_marketing_list_ids(o.brand));
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS subscriber_lists_brand_optout_clear ON subscriber_lists;
+CREATE TRIGGER subscriber_lists_brand_optout_clear
+    AFTER INSERT OR UPDATE OF status ON subscriber_lists
+    FOR EACH ROW EXECUTE FUNCTION subscriber_lists_brand_optout_clear();
+
+CREATE OR REPLACE FUNCTION join_refusal(p_sub_id INT, p_brand TEXT) RETURNS TEXT AS $$
+    SELECT CASE
+        WHEN s.id IS NULL THEN 'no_subscriber'
+        WHEN s.status IN ('blocklisted', 'disabled') THEN s.status::TEXT
+        WHEN EXISTS (SELECT 1 FROM bounces b WHERE b.subscriber_id = s.id AND b.type = 'complaint') THEN 'complaint'
+        WHEN EXISTS (SELECT 1 FROM subscriber_lists sl WHERE sl.subscriber_id = s.id AND sl.status = 'unsubscribed'
+            AND sl.meta ? 'hold' AND sl.meta->'hold'->>'reason' IS DISTINCT FROM 'never-engaged') THEN 'hold'
+        WHEN EXISTS (SELECT 1 FROM subscriber_lists sl WHERE sl.subscriber_id = s.id AND sl.status = 'unsubscribed'
+            AND sl.meta->'hold_released'->>'to' = 'unsubscribed'
+            AND sl.meta->'hold_released'->'hold'->>'reason' IS DISTINCT FROM 'never-engaged') THEN 'hold_released'
+        WHEN EXISTS (SELECT 1 FROM brand_optouts o WHERE o.subscriber_id = s.id AND o.brand = p_brand) THEN 'brand_optout'
+        WHEN EXISTS (SELECT 1 FROM subscriber_lists sl WHERE sl.subscriber_id = s.id AND sl.status = 'unsubscribed'
+            AND sl.list_id = ANY(brand_marketing_list_ids(p_brand))) THEN 'brand_optout'
+        ELSE NULL END
+    FROM (SELECT 1) AS one LEFT JOIN subscribers s ON (s.id = p_sub_id);
+$$ LANGUAGE sql STABLE;

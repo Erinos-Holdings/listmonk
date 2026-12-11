@@ -242,6 +242,15 @@ SELECT EXISTS (
     WHERE cl.list_id = $1 AND c.evergreen = true AND c.status = 'running'
 );
 
+-- name: count-list-optout-conflicts
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D4) -- the list side of the guard:
+-- list $1's non-unsubscribed rows whose subscriber holds a brand opt-out record for brand $2 (the
+-- brand the list will carry). A brand change, or a transactional -> marketing flip, is refused while
+-- this is above zero: the list would join brand_marketing_list_ids with opted-out people on it.
+SELECT COUNT(*) FROM subscriber_lists sl
+    WHERE sl.list_id = $1 AND sl.status <> 'unsubscribed'
+        AND EXISTS (SELECT 1 FROM brand_optouts o WHERE o.subscriber_id = sl.subscriber_id AND o.brand = $2::TEXT);
+
 -- name: update-list-trigger-sync
 -- Fork (list join triggers, LIST-JOIN-TRIGGER-SPEC D6) -- stores the reconciler's write-back $2
 -- verbatim. updated_at is left alone, as for update-list-sunset (not an edit of the list).

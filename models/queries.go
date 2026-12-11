@@ -101,6 +101,8 @@ type Queries struct {
 	// reconciler's write-back.
 	UpdateListTrigger     *sqlx.Stmt `query:"update-list-trigger"`
 	UpdateListTriggerSync *sqlx.Stmt `query:"update-list-trigger-sync"`
+	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D4) -- the list-side guard's count.
+	CountListOptoutConflicts *sqlx.Stmt `query:"count-list-optout-conflicts"`
 	// Fork (journey lists, integrations JOURNEY-LISTS-SPEC D2) -- the Active switch and its one
 	// running-automation definition.
 	UpdateListActive        *sqlx.Stmt `query:"update-list-active"`
@@ -442,4 +444,20 @@ func (q *Queries) ExecSubQueryTplWith(searchStr, queryExp, baseQueryTpl string, 
 		return err
 	}
 	return nil
+}
+
+// GetSubQueryTplWith is ExecSubQueryTplWith for a template whose final statement returns one row
+// (fork, brand opt-out guard -- add-subscribers-to-lists-by-query returns skipped_optout), scanned
+// into dest.
+func (q *Queries) GetSubQueryTplWith(dest any, searchStr, queryExp, baseQueryTpl string, listIDs []int, db *sqlx.DB, run sqlx.Queryer, subStatus string, args ...any) error {
+	filterExp, err := q.compileSubscriberQueryTpl(searchStr, queryExp, db, subStatus)
+	if err != nil {
+		return err
+	}
+	if len(listIDs) == 0 {
+		listIDs = []int{}
+	}
+	stmt := strings.ReplaceAll(baseQueryTpl, "%query%", filterExp)
+	a := append([]any{false, pq.Array(listIDs), subStatus, searchStr}, args...)
+	return sqlx.Get(run, dest, stmt, a...)
 }

@@ -200,6 +200,13 @@ func joinCases() []joinCase {
 		{"refused: disabled", func(f *joinFixture) (string, string) {
 			return onWinback(f, "dis@x", func(id int) { f.db.MustExec(`UPDATE subscribers SET status = 'disabled' WHERE id = $1`, id) })
 		}, models.JoinOutcomeRefused},
+		// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC I9) -- a brand_optouts record
+		// refuses with no unsubscribed row on any list of the brand (its list was deleted).
+		{"refused: brand opt-out record, no unsubscribed row", func(f *joinFixture) (string, string) {
+			return onWinback(f, "rec@x", func(id int) {
+				f.db.MustExec(`INSERT INTO brand_optouts (subscriber_id, brand, source) VALUES ($1, 'acme', 'campaign')`, id)
+			})
+		}, models.JoinOutcomeRefused},
 		{"refused: complaint", func(f *joinFixture) (string, string) {
 			return onWinback(f, "cpl@x", func(id int) {
 				f.db.MustExec(`INSERT INTO bounces (subscriber_id, type, source) VALUES ($1, 'complaint', 'ses')`, id)

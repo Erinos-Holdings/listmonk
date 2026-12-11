@@ -106,6 +106,9 @@ type SessionOpt struct {
 	// Fork (import presets) -- "" is the stock overwrite-or-nothing upsert; MergeFill is the
 	// fill-merge upsert. Never client-settable (json "-"), only a Preset sets it.
 	Merge string `json:"-"`
+	// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D10) -- the starting user's id, set by the
+	// handler, never by the client.
+	UserID int `json:"-"`
 }
 
 // Status represents statistics from an ongoing import session.
@@ -118,7 +121,14 @@ type Status struct {
 	// subscriber is kept (losing someone over a bad locale is worse than mailing them EN); the
 	// Import page warns with this count and the log names the first maxLangOffendersLogged.
 	LangDropped int `json:"lang_dropped"`
-	logBuf      *bytes.Buffer
+	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- imported people the
+	// guard refused at least one NEW list row for (they unsubscribed from the list's brand). A
+	// subset of Imported: their name and attributes may still have been written.
+	SkippedOptout int `json:"skipped_optout"`
+	// Fork (D10) -- the user who started this import (0 = none). Never serialized; the import
+	// handlers let a brand-scoped user read or stop only their own import.
+	StartedBy int `json:"-"`
+	logBuf    *bytes.Buffer
 }
 
 // SubReq is a wrapper over the Subscriber model.
@@ -199,8 +209,9 @@ func (im *Importer) NewSession(opt SessionOpt) (*Session, error) {
 
 	im.Lock()
 	im.status = Status{Status: StatusImporting,
-		Name:   opt.Filename,
-		logBuf: bytes.NewBuffer(nil)}
+		Name:      opt.Filename,
+		StartedBy: opt.UserID,
+		logBuf:    bytes.NewBuffer(nil)}
 	im.Unlock()
 
 	s := &Session{
@@ -227,6 +238,9 @@ func (im *Importer) GetStats() Status {
 		// Fork (LIST-GRID-SPEC D13) -- this is a field-by-field copy. A counter left out here
 		// never reaches the API or the Import page.
 		LangDropped: im.status.LangDropped,
+		// Fork (brand opt-out guard, D6/D10).
+		SkippedOptout: im.status.SkippedOptout,
+		StartedBy:     im.status.StartedBy,
 	}
 }
 
@@ -295,11 +309,21 @@ func (s *Session) dropInvalidLang(sub *SubReq) {
 	}
 }
 
-// incrementImportCount sets the Importer's "imported" counter.
-func (im *Importer) incrementImportCount(n int) {
+// incrementImportCount sets the Importer's "imported" counter, and (fork, brand opt-out guard D6)
+// the committed batch's "not added" count.
+func (im *Importer) incrementImportCount(n, skippedOptout int) {
 	im.Lock()
 	im.status.Imported += n
+	im.status.SkippedOptout += skippedOptout
 	im.Unlock()
+}
+
+// logOptoutSummary (fork, brand opt-out guard D6) writes the one summary line. Never per person:
+// addresses do not belong in the shared import log.
+func (s *Session) logOptoutSummary() {
+	if n := s.im.GetStats().SkippedOptout; n > 0 {
+		s.log.Printf("%d not added: unsubscribed from the brand", n)
+	}
 }
 
 // sendNotif sends admin notifications for import completions.
@@ -327,6 +351,8 @@ func (s *Session) Start() {
 		err   error
 		total = 0
 		cur   = 0
+		// Fork (brand opt-out guard, D6) -- people in the open batch with a refused list.
+		curSkipped = 0
 	)
 
 	listIDs := make([]int, len(s.opt.ListIDs))
@@ -372,12 +398,19 @@ func (s *Session) Start() {
 		// Fork (LIST-GRID-SPEC D13).
 		s.dropInvalidLang(&sub)
 
+		// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D6) -- both subscribe statements return
+		// (uuid, id, skipped_optout): how many of this person's lists the guard refused as new rows.
+		var (
+			rUUID   string
+			rID     int
+			skipped int
+		)
 		if s.opt.Mode == ModeSubscribe && s.opt.Merge == MergeFill {
 			// Fork (import presets) -- $7 is the placeholder name for this email, so the
 			// statement can tell "no information" from a real stored name.
-			_, err = stmt.Exec(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, PlaceholderName(sub.Email))
+			err = stmt.QueryRow(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, PlaceholderName(sub.Email)).Scan(&rUUID, &rID, &skipped)
 		} else if s.opt.Mode == ModeSubscribe {
-			_, err = stmt.Exec(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, s.opt.OverwriteUserInfo, s.opt.OverwriteSubStatus)
+			err = stmt.QueryRow(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, s.opt.OverwriteUserInfo, s.opt.OverwriteSubStatus).Scan(&rUUID, &rID, &skipped)
 		} else if s.opt.Mode == ModeBlocklist {
 			_, err = stmt.Exec(uu, sub.Email, sub.Name, sub.Attribs)
 		}
@@ -388,6 +421,9 @@ func (s *Session) Start() {
 		}
 		cur++
 		total++
+		if skipped > 0 {
+			curSkipped++
+		}
 
 		// Batch size is met. Commit.
 		if cur%commitBatchSize == 0 {
@@ -395,17 +431,19 @@ func (s *Session) Start() {
 				tx.Rollback()
 				s.log.Printf("error committing to DB: %v", err)
 			} else {
-				s.im.incrementImportCount(cur)
+				s.im.incrementImportCount(cur, curSkipped)
 				s.log.Printf("imported %d", total)
 			}
 
 			cur = 0
+			curSkipped = 0
 		}
 	}
 
 	// Queue's closed and there's nothing left to commit.
 	if cur == 0 {
 		s.im.setStatus(StatusFinished)
+		s.logOptoutSummary()
 		s.log.Printf("imported finished")
 		if _, err := s.im.opt.UpdateListDateStmt.Exec(pq.Array(listIDs)); err != nil {
 			s.log.Printf("error updating lists date: %v", err)
@@ -423,8 +461,9 @@ func (s *Session) Start() {
 		return
 	}
 
-	s.im.incrementImportCount(cur)
+	s.im.incrementImportCount(cur, curSkipped)
 	s.im.setStatus(StatusFinished)
+	s.logOptoutSummary()
 	s.log.Printf("imported finished")
 	if _, err := s.im.opt.UpdateListDateStmt.Exec(pq.Array(listIDs)); err != nil {
 		s.log.Printf("error updating lists date: %v", err)

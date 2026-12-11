@@ -309,9 +309,13 @@ func TestBrandsReadableWithoutListsGetAll(t *testing.T) {
 		}
 	}
 
-	// The per-list manager saves their list's form with a brand.
-	f.ok("manager saves", manager.json(http.MethodPut, "/api/lists/"+itoa(mine), map[string]any{"name": "Mine", "brand": "acme", "tags": []string{"x"}}))
-	if got := f.tags(mine); got != "brand:acme|from:Acme <hello@acme.test>|x" {
+	// The per-list manager saves their list's form with a brand. Fork (brand opt-out guard,
+	// BRAND-OPTOUT-GUARD-SPEC D9) -- only a brand they manage: moving it to acme is refused.
+	if rec := manager.json(http.MethodPut, "/api/lists/"+itoa(mine), map[string]any{"name": "Mine", "brand": "acme", "tags": []string{"x"}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("manager moves to an unmanaged brand: %d", rec.Code)
+	}
+	f.ok("manager saves", manager.json(http.MethodPut, "/api/lists/"+itoa(mine), map[string]any{"name": "Mine", "brand": "beta", "tags": []string{"x"}}))
+	if got := f.tags(mine); got != "brand:beta|from:hello@beta.test|x" {
 		t.Fatalf("manager's save: %q", got)
 	}
 

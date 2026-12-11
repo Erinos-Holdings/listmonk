@@ -26,31 +26,37 @@ func (c *Core) GetSubscriptions(subID int, subUUID string, allLists bool) ([]mod
 // AddSubscriptions adds list subscriptions to subscribers.
 // backfill (fork, evergreen) marks the subscribers as not new -- see backfillStmt.
 func (c *Core) AddSubscriptions(subIDs, listIDs []int, status string, backfill bool) error {
-	return c.AddSubscriptionsFlags(subIDs, listIDs, status, SessionFlags{Backfill: backfill})
+	_, err := c.AddSubscriptionsFlags(subIDs, listIDs, status, SessionFlags{Backfill: backfill})
+	return err
 }
 
 // AddSubscriptionsFlags is AddSubscriptions with the full set of session flags (fork, sunset v2):
-// ReleaseFinal lets the write release a FINAL hold -- see SessionFlags.
-func (c *Core) AddSubscriptionsFlags(subIDs, listIDs []int, status string, f SessionFlags) error {
+// ReleaseFinal lets the write release a FINAL hold -- see SessionFlags. It returns skipped_optout
+// (fork, brand opt-out guard -- BRAND-OPTOUT-GUARD-SPEC D6): the people the guard refused at least
+// one NEW row for.
+func (c *Core) AddSubscriptionsFlags(subIDs, listIDs []int, status string, f SessionFlags) (int, error) {
 	stmt, done, err := c.flagsStmt(c.q.AddSubscribersToLists, f)
 	if err != nil {
 		c.log.Printf("error preparing subscriptions write: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", err.Error()))
 	}
-	if _, err := stmt.Exec(pq.Array(subIDs), pq.Array(listIDs), status); done(err) != nil {
+	var skipped int
+	if err := done(stmt.Get(&skipped, pq.Array(subIDs), pq.Array(listIDs), status)); err != nil {
 		c.log.Printf("error adding subscriptions: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", err.Error()))
 	}
 
-	return nil
+	return skipped, nil
 }
 
 // AddSubscriptionsByQuery adds list subscriptions to subscribers by a given arbitrary query expression.
 // sourceListIDs is the list of list IDs to filter the subscriber query with.
 // backfill (fork, evergreen) marks the subscribers as not new -- see backfillStmt.
-func (c *Core) AddSubscriptionsByQuery(searchStr, queryExp string, sourceListIDs, targetListIDs []int, status string, subStatus string, filter models.SubscriberFilter, backfill bool) error {
+// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D6) -- returns skipped_optout, as
+// AddSubscriptionsFlags.
+func (c *Core) AddSubscriptionsByQuery(searchStr, queryExp string, sourceListIDs, targetListIDs []int, status string, subStatus string, filter models.SubscriberFilter, backfill bool) (int, error) {
 	if sourceListIDs == nil {
 		sourceListIDs = []int{}
 	}
@@ -58,8 +64,9 @@ func (c *Core) AddSubscriptionsByQuery(searchStr, queryExp string, sourceListIDs
 	// Fork (list grid) -- the segment/lang filter, scoped to the SOURCE lists.
 	queryExp, err := c.subscriberFilterExp(queryExp, sourceListIDs, filter)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	var skipped int
 	if backfill {
 		tx, txErr := c.db.Beginx()
 		if txErr != nil {
@@ -67,21 +74,21 @@ func (c *Core) AddSubscriptionsByQuery(searchStr, queryExp string, sourceListIDs
 		} else if _, txErr := tx.Exec("SET LOCAL listmonk.backfill = 'true'"); txErr != nil {
 			tx.Rollback()
 			err = txErr
-		} else if err = c.q.ExecSubQueryTplWith(searchStr, queryExp, c.q.AddSubscribersToListsByQuery, sourceListIDs, c.db, tx, subStatus, pq.Array(targetListIDs), status); err != nil {
+		} else if err = c.q.GetSubQueryTplWith(&skipped, searchStr, queryExp, c.q.AddSubscribersToListsByQuery, sourceListIDs, c.db, tx, subStatus, pq.Array(targetListIDs), status); err != nil {
 			tx.Rollback()
 		} else {
 			err = tx.Commit()
 		}
 	} else {
-		err = c.q.ExecSubQueryTpl(searchStr, queryExp, c.q.AddSubscribersToListsByQuery, sourceListIDs, c.db, subStatus, pq.Array(targetListIDs), status)
+		err = c.q.GetSubQueryTplWith(&skipped, searchStr, queryExp, c.q.AddSubscribersToListsByQuery, sourceListIDs, c.db, c.db, subStatus, pq.Array(targetListIDs), status)
 	}
 	if err != nil {
 		c.log.Printf("error adding subscriptions by query: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
 	}
 
-	return nil
+	return skipped, nil
 }
 
 // DeleteSubscriptions delete list subscriptions from subscribers.

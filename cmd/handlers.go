@@ -182,10 +182,12 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/subscribers/export",
 			pm(middleware.GzipWithConfig(middleware.GzipConfig{Level: 9})(a.ExportSubscribers), "subscribers:get_all", "subscribers:get"))
 
-		g.GET("/api/import/subscribers", pm(a.GetImportSubscribers, "subscribers:import"))
-		g.GET("/api/import/subscribers/logs", pm(a.GetImportSubscriberStats, "subscribers:import"))
-		g.POST("/api/import/subscribers", pm(a.ImportSubscribers, "subscribers:import"))
-		g.DELETE("/api/import/subscribers", pm(a.StopImportSubscribers, "subscribers:import"))
+		// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D10) -- checked in the
+		// handlers (importAccess): subscribers:import, or a brand manage grant within limits.
+		g.GET("/api/import/subscribers", a.GetImportSubscribers)
+		g.GET("/api/import/subscribers/logs", a.GetImportSubscriberStats)
+		g.POST("/api/import/subscribers", a.ImportSubscribers)
+		g.DELETE("/api/import/subscribers", a.StopImportSubscribers)
 		// Fork (import presets). The confirm additionally requires lists:manage_all (checked
 		// in the handler) because the target list may not exist yet.
 		g.POST("/api/import/subscribers/preset/:key/preview", pm(a.ImportPresetPreview, "subscribers:import"))
@@ -194,7 +196,9 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Individual list permissions are applied directly within handleGetLists.
 		g.GET("/api/lists", a.GetLists)
 		g.GET("/api/lists/:id", hasID(a.GetList))
-		g.POST("/api/lists", pm(a.CreateList, "lists:manage_all"))
+		// Fork (brand opt-out guard, BRAND-OPTOUT-GUARD-SPEC D9) -- lists:manage_all, or a brand
+		// manager creating a private list of their brand: checked in the handler.
+		g.POST("/api/lists", a.CreateList)
 		// Fork (SKU journey live count, integrations SKU-LIVE-COUNT-SPEC D5) -- the role boundary is
 		// in the handler: manage on the list (list_id > 0, the list's brand), else lists:manage_all.
 		g.POST("/api/lists/sku-count", a.PostListSkuCount)

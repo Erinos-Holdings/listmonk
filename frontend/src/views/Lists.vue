@@ -19,7 +19,9 @@
       </div>
       <!-- Fork (name guardrails, integrations NAME-GUARDRAILS-SPEC D7) -- New needs one brand in
            the navbar selector, exactly as Campaigns' New (the one predicate, canCreateCampaign). -->
-      <template v-if="$can('lists:manage_all')">
+      <!-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D9) -- lists:manage_all, or a
+           brand manager under one of their brands (accessPolicy.mjs::canCreateList). -->
+      <template v-if="mayCreateList">
         <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark">
           <b-button v-if="canNew" icon-left="plus" class="btn-new page-action" @click="showNewForm" data-cy="btn-new">
             {{ $t('globals.buttons.new') }}
@@ -274,7 +276,8 @@
             </b-tooltip>
           </a>
 
-          <router-link v-if="$can('subscribers:import')" :to="{ name: 'import', query: { list_id: props.row.id } }"
+          <router-link v-if="$can('subscribers:import') || (mayImport && canManageList(props.row.id))"
+            :to="{ name: 'import', query: { list_id: props.row.id } }"
             data-cy="btn-import">
             <b-tooltip :label="$t('import.title')" type="is-dark">
               <b-icon icon="file-upload-outline" size="is-small" />
@@ -317,7 +320,9 @@ import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import ListForm from './ListForm.vue';
 import HealthChip from '../components/HealthChip.vue';
 import { isSendPlus, sendLangCode } from '../langs';
-import { canManageList, canViewBrand } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
+import {
+  canManageList, canViewBrand, canCreateList, canImport, isBrandScopedListCreator, manageBrands,
+} from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
 import { isLockedList } from '../listBrand.mjs'; // eslint-disable-line import/extensions
 import { brandLabelOf, canCreateCampaign, listsScopeParams } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import { formerNameOf, listDisplayName } from '../naming.mjs'; // eslint-disable-line import/extensions
@@ -746,7 +751,20 @@ export default Vue.extend({
     // Fork (name guardrails, NAME-GUARDRAILS-SPEC D7) -- the one predicate, shared with
     // Campaigns.vue and Navigation.vue: New needs one brand selected.
     canNew() {
-      return canCreateCampaign(this.brandSelection);
+      if (!canCreateCampaign(this.brandSelection)) {
+        return false;
+      }
+      // Fork (brand opt-out guard, D9) -- a brand manager creates lists for their own brands only.
+      return !isBrandScopedListCreator(this.profile) || manageBrands(this.profile).includes(this.brandSelection.slug);
+    },
+
+    // Fork (brand opt-out guard, D9/D10) -- accessPolicy.mjs.
+    mayCreateList() {
+      return canCreateList(this.profile);
+    },
+
+    mayImport() {
+      return canImport(this.profile);
     },
 
     // Fork (brand analytics, BRAND-ANALYTICS-SPEC D9) -- accessPolicy.mjs.

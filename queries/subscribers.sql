@@ -146,7 +146,13 @@ subs AS (
     SET updated_at = NOW(),
         status = CASE WHEN $8 THEN EXCLUDED.status ELSE subscriber_lists.status END
 )
-SELECT uuid, id from sub;
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- skipped_optout: how many of
+-- the requested lists the guard trigger refused as a NEW row for this person (brand_optout_skips,
+-- read in this statement's snapshot, i.e. before the write). A blocklisted person's forced
+-- 'unsubscribed' row and an 'unsubscribed' import are never refused, so never counted.
+SELECT uuid, id, (SELECT COUNT(*) FROM brand_optout_skips(ARRAY[sub.id], $5::INT[])
+    WHERE sub.status <> 'blocklisted' AND $6::subscription_status <> 'unsubscribed') AS skipped_optout
+FROM sub;
 
 -- name: upsert-subscriber-fill
 -- Fork (import preset). Like upsert-subscriber but with FILL semantics for an existing
@@ -181,7 +187,10 @@ subs AS (
     ON CONFLICT (subscriber_id, list_id) DO UPDATE
     SET updated_at = NOW()
 )
-SELECT uuid, id from sub;
+-- Fork (brand opt-out guard, D6) -- skipped_optout as upsert-subscriber.
+SELECT uuid, id, (SELECT COUNT(*) FROM brand_optout_skips(ARRAY[sub.id], $5::INT[])
+    WHERE sub.status <> 'blocklisted' AND $6::subscription_status <> 'unsubscribed') AS skipped_optout
+FROM sub;
 
 -- name: upsert-blocklist-subscriber
 -- Upserts a subscriber where the update will only set the status to blocklisted
@@ -227,7 +236,8 @@ d AS (
     DELETE FROM subscriber_lists WHERE $9 = TRUE AND subscriber_id = $1
         AND list_id != ALL(SELECT id FROM listIDs)
         AND (CARDINALITY($10::INT[]) = 0 OR list_id = ANY($10::INT[]))
-)
+),
+ins AS (
 INSERT INTO subscriber_lists (subscriber_id, list_id, status)
     -- Fork (evergreen). A NEW membership on a single opt-in list is stored confirmed (see
     -- insert-subscriber). A blocklisted subscriber never gets a confirmed row. An EXISTING row
@@ -250,7 +260,15 @@ INSERT INTO subscriber_lists (subscriber_id, list_id, status)
             WHEN subscriber_lists.status = 'unsubscribed' THEN 'unsubscribed'::subscription_status
             ELSE $8::subscription_status
         END
-    );
+    )
+)
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- the list ids the guard
+-- trigger refused as NEW rows (brand_optout_skips, this statement's snapshot = before the write). A
+-- list the person is already on (the form re-sends every current list) is never in it, nor is a
+-- blocklisted person's (forced 'unsubscribed') row.
+SELECT COALESCE(ARRAY_AGG(k.list_id ORDER BY k.list_id), '{}'::INT[])
+    FROM brand_optout_skips(ARRAY[$1::INT], ARRAY(SELECT id FROM listIDs)) k
+    WHERE $4 != 'blocklisted' AND (SELECT status FROM s) <> 'blocklisted';
 
 -- name: delete-subscribers
 -- Delete one or more subscribers by ID or UUID.
@@ -260,8 +278,12 @@ DELETE FROM subscribers WHERE CASE WHEN ARRAY_LENGTH($1::INT[], 1) > 0 THEN id =
 DELETE FROM subscribers WHERE status = 'blocklisted';
 
 -- name: delete-orphan-subscribers
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D1) -- a row-less subscriber who
+-- holds a brand opt-out record is not an orphan: their list was deleted, and the record is the only
+-- thing that keeps a later import from adding them back.
 DELETE FROM subscribers a WHERE NOT EXISTS
-    (SELECT 1 FROM subscriber_lists b WHERE b.subscriber_id = a.id);
+    (SELECT 1 FROM subscriber_lists b WHERE b.subscriber_id = a.id)
+    AND NOT EXISTS (SELECT 1 FROM brand_optouts o WHERE o.subscriber_id = a.id);
 
 -- name: blocklist-subscribers
 WITH b AS (
@@ -276,6 +298,11 @@ UPDATE subscriber_lists SET status='unsubscribed', updated_at=NOW()
 -- stored confirmed (see insert-subscriber) unless the subscriber is blocklisted. An existing
 -- row keeps its status unless a status is given (upstream rule). The LEFT JOIN keeps an
 -- unknown list id failing on the foreign key exactly as before.
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- returns skipped_optout: the
+-- people with at least one list the guard trigger refused as a NEW row (brand_optout_skips, this
+-- statement's snapshot = before the write). An explicit 'unsubscribed' add and a blocklisted
+-- person's row are never refused, so never counted; under listmonk.own_act nothing is.
+WITH ins AS (
 INSERT INTO subscriber_lists (subscriber_id, list_id, status)
     (SELECT a, b,
         (CASE WHEN $3 != '' THEN $3::subscription_status
@@ -285,7 +312,11 @@ INSERT INTO subscriber_lists (subscriber_id, list_id, status)
      FROM UNNEST($1::INT[]) a CROSS JOIN UNNEST($2::INT[]) b
      LEFT JOIN lists l ON l.id = b
      LEFT JOIN subscribers sub ON sub.id = a)
-    ON CONFLICT (subscriber_id, list_id) DO UPDATE SET status=(CASE WHEN $3 != '' THEN $3::subscription_status ELSE subscriber_lists.status END);
+    ON CONFLICT (subscriber_id, list_id) DO UPDATE SET status=(CASE WHEN $3 != '' THEN $3::subscription_status ELSE subscriber_lists.status END)
+)
+SELECT COUNT(DISTINCT k.subscriber_id) AS skipped_optout
+    FROM brand_optout_skips($1::INT[], $2::INT[]) k JOIN subscribers sub ON (sub.id = k.subscriber_id)
+    WHERE ($3 = '' OR $3 <> 'unsubscribed') AND sub.status <> 'blocklisted';
 
 -- name: delete-subscriptions
 DELETE FROM subscriber_lists
@@ -359,6 +390,17 @@ targets AS (
 sub AS (
     UPDATE subscribers SET status = (CASE WHEN $3 IS TRUE THEN 'blocklisted' ELSE status END)
     WHERE uuid = $2 RETURNING id
+),
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D2) -- the person's own click
+-- records the brand opt-out (source 'campaign'), whether or not a row changed, when the campaign
+-- resolves to one brand (a campaign sent from a transactional list of the brand included). The
+-- blocklist branch, an untagged or two-brand campaign and an unknown subscriber record nothing.
+-- The first record stands.
+rec AS (
+    INSERT INTO brand_optouts (subscriber_id, brand, source)
+    SELECT sub.id, campaign_brand($1::UUID), 'campaign' FROM sub
+    WHERE $3 IS FALSE AND campaign_brand($1::UUID) IS NOT NULL
+    ON CONFLICT (subscriber_id, brand) DO NOTHING
 )
 UPDATE subscriber_lists SET status = 'unsubscribed', updated_at=NOW(),
     meta=(CASE WHEN $3 IS FALSE AND status = 'unsubscribed'
@@ -381,6 +423,14 @@ UPDATE subscriber_lists SET status = 'unsubscribed', updated_at=NOW(),
 -- Fork (campaign unsubscribes, integrations MATRIX-EXPORT-UNSUB-SPEC D2): RETURNING subscriber_id --
 -- one row per changed subscriber_lists row, so the caller (DISTINCT in Go) knows whose rows changed
 -- and records the Preferences route for those only. Nothing else in the statement changed.
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D2) -- every EXISTING subscriber
+-- passed records the brand opt-out (source 'preferences') whether or not a row changed (the
+-- person's act is the fact); an unknown id is a silent no-op. The first record stands.
+WITH rec AS (
+    INSERT INTO brand_optouts (subscriber_id, brand, source)
+    SELECT id, $2::TEXT, 'preferences' FROM subscribers WHERE id = ANY($1::INT[])
+    ON CONFLICT (subscriber_id, brand) DO NOTHING
+)
 UPDATE subscriber_lists SET status = 'unsubscribed', updated_at=NOW(),
     meta=(CASE WHEN status = 'unsubscribed' THEN subscriber_lists_release_hold(meta, 'unsubscribed') ELSE meta END)
     WHERE subscriber_id = ANY($1::INT[])
@@ -652,7 +702,10 @@ UPDATE subscriber_lists SET status='unsubscribed', updated_at=NOW()
 
 -- name: add-subscribers-to-lists-by-query
 -- raw: true
-WITH subs AS (%query%)
+-- Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- returns skipped_optout, as
+-- add-subscribers-to-lists.
+WITH subs AS (%query%),
+ins AS (
 INSERT INTO subscriber_lists (subscriber_id, list_id, status)
     -- Fork (evergreen). Same default as add-subscribers-to-lists.
     (SELECT a, b,
@@ -663,7 +716,11 @@ INSERT INTO subscriber_lists (subscriber_id, list_id, status)
      FROM UNNEST(ARRAY(SELECT id FROM subs)) a CROSS JOIN UNNEST($5::INT[]) b
      LEFT JOIN lists l ON l.id = b
      LEFT JOIN subscribers sub ON sub.id = a)
-    ON CONFLICT (subscriber_id, list_id) DO NOTHING;
+    ON CONFLICT (subscriber_id, list_id) DO NOTHING
+)
+SELECT COUNT(DISTINCT k.subscriber_id) AS skipped_optout
+    FROM brand_optout_skips(ARRAY(SELECT id FROM subs), $5::INT[]) k JOIN subscribers sub ON (sub.id = k.subscriber_id)
+    WHERE ($6 = '' OR $6 <> 'unsubscribed') AND sub.status <> 'blocklisted';
 
 -- name: delete-subscriptions-by-query
 -- raw: true

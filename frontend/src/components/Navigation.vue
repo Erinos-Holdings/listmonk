@@ -19,13 +19,13 @@
         icon="newspaper-variant-outline" :label="$t('menu.forms')" />
     </b-menu-item><!-- lists -->
 
-    <b-menu-item v-if="$can('subscribers:*')" :expanded="activeGroup.subscribers" :active="activeGroup.subscribers"
+    <b-menu-item v-if="$can('subscribers:*') || mayImport" :expanded="activeGroup.subscribers" :active="activeGroup.subscribers"
       data-cy="subscribers" @update:active="(state) => toggleGroup('subscribers', state)" icon="account-multiple"
       :label="$t('globals.terms.subscribers')">
       <b-menu-item v-if="$can('subscribers:get_all', 'subscribers:get')" :to="{ name: 'subscribers' }" tag="router-link"
         :active="activeItem.subscribers" data-cy="all-subscribers" icon="account-multiple"
         :label="$t('menu.allSubscribers')" />
-      <b-menu-item v-if="$can('subscribers:import')" :to="{ name: 'import' }" tag="router-link"
+      <b-menu-item v-if="mayImport" :to="{ name: 'import' }" tag="router-link"
         :active="activeItem.import" data-cy="import" icon="file-upload-outline" :label="$t('menu.import')" />
       <b-menu-item v-if="$can('bounces:get')" :to="{ name: 'bounces' }" tag="router-link" :active="activeItem.bounces"
         data-cy="bounces" icon="email-bounce" :label="$t('globals.terms.bounces')" />
@@ -103,7 +103,7 @@
 
 <script>
 import { mapGetters, mapState } from 'vuex';
-import { isAnalyticsOnly } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
+import { isAnalyticsOnly, canImport } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
 import { canCreateCampaign } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 
 export default {
@@ -164,6 +164,12 @@ export default {
     // Fork (brand analytics, D8) -- derived from grants (accessPolicy.mjs), never a role id.
     analyticsOnly() {
       return isAnalyticsOnly(this.profile);
+    },
+
+    // Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D10) -- subscribers:import, or
+    // a brand manager (who imports into their brands' lists).
+    mayImport() {
+      return canImport(this.profile);
     },
   },
 

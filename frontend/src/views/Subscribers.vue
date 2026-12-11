@@ -811,9 +811,15 @@ export default Vue.extend({
         }
       }
 
-      fn(data).then(() => {
+      fn(data).then((res) => {
         this.querySubscribers();
         this.$utils.toast(this.$t('subscribers.listChangeApplied'));
+        // Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- an add reports the
+        // people not added because they unsubscribed from the brand.
+        const skipped = res && typeof res === 'object' ? Number(res.skippedOptout) || 0 : 0;
+        if (skipped > 0) {
+          this.$utils.toast(this.$t('subscribers.skippedOptout', { num: skipped }), 'is-warning');
+        }
       });
     },
   },

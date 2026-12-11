@@ -230,6 +230,40 @@ type ListRole struct {
 	Brands    []BrandGrant    `db:"-" json:"brands"`
 }
 
+// ManageBrands (fork, brand opt-out guard -- integrations BRAND-OPTOUT-GUARD-SPEC D9/D10) returns
+// the brand slugs the user's list role grants at the manage level, from the grants setupUserFields
+// parsed once (ListRole.Brands). The All-brands grant is analytics-only and never counts
+// (BRAND-ROLES D1), nor does an analytics grant on a brand. The one reader of "which brands may
+// this user create lists for and import into".
+func (u *User) ManageBrands() []string {
+	if u.ListRole == nil {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, g := range u.ListRole.Brands {
+		if g.Brand == nil || *g.Brand == "" || g.Level != BrandLevelManage || seen[*g.Brand] {
+			continue
+		}
+		seen[*g.Brand] = true
+		out = append(out, *g.Brand)
+	}
+	return out
+}
+
+// ManagesBrand reports whether brand is one of ManageBrands.
+func (u *User) ManagesBrand(brand string) bool {
+	if brand == "" {
+		return false
+	}
+	for _, b := range u.ManageBrands() {
+		if b == brand {
+			return true
+		}
+	}
+	return false
+}
+
 // HasPerm checks if the user has a specific permission.
 func (u *User) HasPerm(perm string) bool {
 	// Short-circuit if the user is the primordial super admin.

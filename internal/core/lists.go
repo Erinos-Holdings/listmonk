@@ -284,6 +284,19 @@ func (c *Core) ListHasRunningEvergreen(id int) (bool, error) {
 	return ok, nil
 }
 
+// CountListOptoutConflicts (fork, brand opt-out guard -- integrations BRAND-OPTOUT-GUARD-SPEC D4) is
+// the list side of the guard: list id's non-unsubscribed rows whose subscriber holds a brand opt-out
+// record for brand.
+func (c *Core) CountListOptoutConflicts(id int, brand string) (int, error) {
+	var n int
+	if err := c.q.CountListOptoutConflicts.Get(&n, id, brand); err != nil {
+		c.log.Printf("error counting list opt-out conflicts: %v", err)
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorFetching", "name", "{globals.terms.list}", "error", pqErrMsg(err)))
+	}
+	return n, nil
+}
+
 // UpdateListTriggerSync stores the reconciler's write-back verbatim (fork, list join triggers --
 // LIST-JOIN-TRIGGER-SPEC D6; the caller has validated its shape). A missing list is a 404.
 func (c *Core) UpdateListTriggerSync(id int, doc []byte) error {

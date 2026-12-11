@@ -51,6 +51,11 @@ func TestJoinLinkMigration_V6_2_37(t *testing.T) {
 			t.Fatalf("V6_2_37 run %d: %v", i+1, err)
 		}
 	}
+	// Fork (brand opt-out guard) -- v6.2.56 replaces join_refusal (it also reads brand_optouts), so
+	// schema.sql's join_refusal is v6.2.56's: the chain from v6.2.37 on reaches it.
+	if err := V6_2_56(h.db, nil, nil, lo); err != nil {
+		t.Fatalf("V6_2_56: %v", err)
+	}
 	if got := h.joinLinkShape(); got != fresh {
 		t.Fatalf("migration shape differs from schema.sql\n migration %s\n schema    %s", got, fresh)
 	}

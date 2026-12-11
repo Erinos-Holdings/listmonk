@@ -68,7 +68,7 @@
           :class="{ 'mb-0': !!chosenBrand }">
           <b-select v-model="brand" name="brand" :placeholder="$t('lists.brand')" :required="!locked" expanded
             :disabled="readOnly || brandLocked" data-cy="list-brand">
-            <option v-for="b in brands" :key="b.slug" :value="b.slug">
+            <option v-for="b in brandOptions" :key="b.slug" :value="b.slug">
               {{ brandLabel(b) }}
             </option>
           </b-select>
@@ -280,7 +280,9 @@
                 <option value="private">
                   {{ $t('lists.types.private') }}
                 </option>
-                <option value="public">
+                <!-- Fork (brand opt-out guard, D9) -- a brand manager's lists are Private; an
+                     already-public list still shows its type. -->
+                <option v-if="!brandScoped || data.type === 'public'" value="public">
                   {{ $t('lists.types.public') }}
                 </option>
               </b-select>
@@ -313,7 +315,8 @@
         <b-button @click="$parent.close()">
           {{ $t('globals.buttons.close') }}
         </b-button>
-        <b-button v-if="!readOnly && ($can('lists:manage_all') || $canList(data.id, 'list:manage'))" native-type="submit"
+        <b-button v-if="!readOnly && ($can('lists:manage_all') || $canList(data.id, 'list:manage') || (!isEditing && brandScoped))"
+          native-type="submit"
           type="is-primary" :loading="loading.lists" :disabled="saveBlocked" data-cy="btn-save">
           {{ $t('globals.buttons.save') }}
         </b-button>
@@ -340,6 +343,7 @@ import {
   confirmOf, countLines, countTable, createSkuCounter, replaceSku, skuCountRequest, storedCountRequest,
 } from '../skuCount.mjs'; // eslint-disable-line import/extensions
 import { formBrandDefault } from '../brandScope.mjs'; // eslint-disable-line import/extensions
+import { isBrandScopedListCreator, manageBrands } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
 import {
   isNameBlocked, joinListName, listPrefixAddon, nameCounter, nameMessageTypeOf, namePlaceholder, nameWarnings,
   splitListName,
@@ -637,6 +641,22 @@ export default Vue.extend({
     // lists:transactional.
     canTransactional() {
       return this.$can('lists:transactional');
+    },
+
+    // Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D9) -- a brand manager without
+    // lists:manage_all: Private lists of their brands only (the server refuses the rest).
+    brandScoped() {
+      return isBrandScopedListCreator(this.profile);
+    },
+
+    // The brand dropdown's rows: every brand, or for a brand manager their brands plus the list's
+    // current one (so an existing list still shows its brand).
+    brandOptions() {
+      if (!this.brandScoped) {
+        return this.brands;
+      }
+      const mine = manageBrands(this.profile);
+      return this.brands.filter((b) => mine.includes(b.slug) || b.slug === (this.data.brand || ''));
     },
 
     // NO-PURCHASE-STEPS-SPEC D7: the days field's inline state (the server is the control).

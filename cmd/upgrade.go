@@ -155,6 +155,8 @@ var migList = []migFunc{
 	{"v6.2.54", migrations.V6_2_54},
 	// Fork migration (erinos): utm_campaign frozen at first send -- campaign_utm (one row per sent campaign: the utm_campaign its clicks carry, source send = frozen at the first claim or set = the admin endpoint; written only by the server, no row = computed live) (integrations listmonk/CAMPAIGN-GROUP-RENAME-SPEC D8) — see internal/migrations/v6.2.55.go.
 	{"v6.2.55", migrations.V6_2_55},
+	// Fork migration (erinos): the brand opt-out guard -- brand_optouts (the durable "unsubscribed from the brand" record, written only by the person's own unsubscribe and seeded from today's fully-unsubscribed, non-held, non-blocklisted rows), the subscriber_lists guard trigger that skips any other writer re-adding them to the brand's marketing lists, the own_act clear trigger and join_refusal reading the record (integrations listmonk/BRAND-OPTOUT-GUARD-SPEC D1-D5); rollback is DROP TRIGGER subscriber_lists_brand_optout ON subscriber_lists — see internal/migrations/v6.2.56.go.
+	{"v6.2.56", migrations.V6_2_56},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

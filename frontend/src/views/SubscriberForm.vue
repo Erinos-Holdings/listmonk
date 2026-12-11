@@ -298,10 +298,21 @@ export default Vue.extend({
         lists: this.form.lists.map((l) => l.id),
       };
 
+      const chosen = this.form.lists;
       this.$api.updateSubscriber(data).then((d) => {
         this.$emit('finished');
         this.$parent.close();
         this.$utils.toast(this.$t('globals.messages.updated', { name: d.name }));
+        // Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D6) -- the lists the
+        // person was not added to because they unsubscribed from the brand.
+        const skipped = Array.isArray(d.skippedOptoutLists) ? d.skippedOptoutLists : [];
+        if (skipped.length > 0) {
+          const names = skipped.map((id) => {
+            const l = chosen.find((x) => x.id === id);
+            return l ? l.name : `#${id}`;
+          });
+          this.$utils.toast(this.$t('subscribers.skippedOptoutLists', { lists: names.join(', ') }), 'is-warning');
+        }
       });
     },
 
