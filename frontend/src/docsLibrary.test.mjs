@@ -21,10 +21,11 @@ const analysisListOf = (toc) => toc.slice(toc.indexOf('<ul v-else>'));
 test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the hub then its analyses; one roster', () => {
   const labels = guidePages().map((d) => en[d.label]);
   assert.deepEqual(labels, [
-    'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Brand Access and Roles', 'Brand Affiliates',
+    'AI-generated Journey Campaigns', 'AI-Inspect', 'Audience', 'Bounces, Suppression and Re-sends',
+    'Brand Access and Roles', 'Brand Affiliates',
     'Building an Email', 'Campaign Mode', 'Curated Campaign Manager vs. Klaviyo',
-    'Deliverability and Brand Health', 'How Automations Run',
-    'How do I connect my Claude Team account?', 'Journey Evidence Brief',
+    'Deliverability and Brand Health',
+    'How do I connect my Claude Team account?', 'How Journeys and Automations Run', 'Journey Evidence Brief',
     'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
     'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
     'UTM Tracking', 'Views, Opens and Engagement',

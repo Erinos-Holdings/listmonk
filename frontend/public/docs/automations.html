@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<!-- How Automations Run: what an automation is, who it sends to, entry triggers, the Active switch, purchase joins, SKU journeys, the welcome hold and skip, imports, standard journey lists and the journey preview. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
-<title>How Automations Run</title>
+<!-- How Journeys and Automations Run: what an automation is, who it sends to, entry triggers, the Active switch, purchase joins, SKU journeys, the welcome hold and skip, imports, standard journey lists and the journey preview. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>How Journeys and Automations Run</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
 html,body{margin:0}
@@ -76,10 +76,10 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <div class="wrap">
 <header>
   <div class="eyebrow">Journeys · Lists · How it works</div>
-  <h1>How Automations Run</h1>
+  <h1>How Journeys and Automations Run</h1>
   <div class="meta">Robbie Jackson · 2026-12-06 · Rules as built Dec 6, 2026.</div>
 </header>
-<p class="lede">An automation is a campaign that never finishes. It is attached to one list and sends to each person as they join that list. This page says who an automation sends to, how lists fill themselves from orders, what the list's Active switch does, and why a welcome or a purchase email sometimes does not go out.</p>
+<p class="lede">An automation is a campaign that never finishes. It is attached to one list and sends to each person as they join that list. A journey is a series of automations, one for each step, and a single automation such as a welcome is a journey of one step. This page says who an automation sends to, how lists fill themselves from orders, what the list's Active switch does, and why a welcome or a purchase email sometimes does not go out.</p>
 <p class="meta">Related: <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (what each journey email says) · <a href="/admin/docs/lifecycle-sources" target="_blank" rel="noopener">Journey Evidence Brief</a> (the case for the intervals) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> (broadcasts, language, naming).</p>
 
 <h2 id="summary">Summary</h2>

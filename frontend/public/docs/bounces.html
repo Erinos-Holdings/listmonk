@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Bounces, Suppression and Re-sends: what a bounce is, what the mail service retries before reporting one, the three kinds and their classes, what each does to the person (blocklist, hold, nothing), the address check at sign-up, the full-mailbox re-send for transactional notices, the ways back, where bounces show in the app, what is monitored, and how all of it compares with Klaviyo. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Bounces, Suppression and Re-sends</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+/* A change to a rule recorded on this page, in red so a reader finds it. */
+.pushback{color:var(--push);font-weight:600}
+.pushback .lead{text-transform:uppercase;font-size:.74rem;letter-spacing:.08em;margin-right:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.rank{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:3px;padding:0 5px}
+.kind{font-weight:700}
+.pill{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.sources{font-size:.9rem;padding-left:18px}
+.sources li{margin:6px 0}
+input[type=checkbox]{vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Deliverability · Subscribers · How it works</div>
+  <h1>Bounces, Suppression and Re-sends</h1>
+  <div class="meta">Robbie Jackson · 2026-12-11 · Rules as built Dec 11, 2026. Klaviyo's side was checked against Klaviyo's own pages on Dec 11, 2026.</div>
+</header>
+<p class="lede">A bounce is a receiving mail server telling us it did not deliver an email. This page follows an email from the moment it leaves us: what is retried before a bounce is reported, the kinds of bounce and what each one does to the person, how a bad address is stopped at sign-up, when an email is sent a second time, how a person comes back, and where all of it shows in the app. The last section compares our rules with Klaviyo's.</p>
+<p class="meta">Related: <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a> (the checks for one person) · <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a> (the rates a brand is judged on) · <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a> (complaints, and the person's own way back) · <a href="/admin/docs/sunset-policy" target="_blank" rel="noopener">Sunset Policy</a> (holds for inactivity).</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>Hard bounce or complaint</h3><p>The person is <b>Blocklisted</b> on the first one. A blocklisted person gets no email from any brand, on any list.</p></div>
+  <div class="card"><h3>Soft bounce</h3><p>Recorded, and nothing else happens today. The person stays subscribed and gets the next campaign.</p></div>
+  <div class="card"><h3>Bad addresses stop at sign-up</h3><p>Every brand-new address is verified before its welcome email. An undeliverable one is created already Blocklisted.</p></div>
+  <div class="card"><h3>Re-sends are rare by design</h3><p>A marketing email is never sent twice. A transactional notice gets one second try after a full mailbox, once that is switched on.</p></div>
+</div>
+<div class="tablewrap"><table>
+  <tr><th>Rule</th><th>State on Dec 11, 2026</th></tr>
+  <tr><td>Blocklist on the first hard bounce</td><td>On</td></tr>
+  <tr><td>Blocklist on the first spam complaint</td><td>On</td></tr>
+  <tr><td>Address check at sign-up</td><td>On</td></tr>
+  <tr><td>Every soft bounce recorded</td><td>On</td></tr>
+  <tr><td>Hold after repeated soft bounces</td><td>Built, report-only. Nobody is held</td></tr>
+  <tr><td>Second try of a transactional notice after a full mailbox</td><td>Built, report-only. Nothing is re-sent</td></tr>
+  <tr><td>Daily bounce report on every broadcast</td><td>On</td></tr>
+</table></div>
+
+<h2 id="what-is-a-bounce">What is a bounce, and who tells us about it?</h2>
+<p>We send every email through Amazon SES, the mail service all our brands share. SES hands each email to the recipient's mail provider (Gmail, Yahoo, a company server). The provider can accept it, refuse it, or accept it and later report that the person marked it as spam. SES passes each refusal and each spam report back to us, and the app records it against the person and the campaign.</p>
+<p>Three things follow from that:</p>
+<ul class="plain">
+  <li><b>A bounce is the provider's answer, not ours.</b> The provider decides whether a failure is permanent or temporary, and gives a status code that says why.</li>
+  <li><b>A bounce arrives after the send.</b> Most come back within minutes. A temporary failure can take most of a day, because SES keeps trying first (see the next section).</li>
+  <li><b>Accepted is not the same as inbox.</b> An email that did not bounce was accepted by the provider. It may still be in the spam folder. That question is covered in <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a>.</li>
+</ul>
+
+<h2 id="retries-before-a-bounce">What is retried before a bounce is reported?</h2>
+<p>When a provider answers "not now" (it is busy, it is slowing us down, or it cannot be reached), SES does not give up at once. It keeps trying to deliver that same email for about 14 hours. Only if every attempt fails does SES report a soft bounce.</p>
+<p>So by the time you see a soft bounce, the email has already been retried many times. This retrying happens inside SES for every email, marketing or transactional. It is not something we switch on per campaign, and it does not send a second copy: the person receives the email once or not at all.</p>
+<p class="note">Once SES has reported a soft bounce, it does not try that email again. The only later attempt is the second try for transactional notices, described in <a href="#mailbox-full">When is an email sent a second time?</a></p>
+
+<h2 id="kinds">What are the kinds of bounce, and what does each do to the person?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Kind</th><th>What it means</th><th>What happens to the person</th><th>Is the email sent again?</th></tr>
+  <tr><td>Hard</td><td>A permanent failure. The address does not exist, or the provider refuses our mail outright</td><td>Blocklisted on the first one</td><td>No</td></tr>
+  <tr><td>Soft</td><td>A temporary failure. A full mailbox, a provider that could not be reached, a message turned away this time</td><td>Recorded only. They stay subscribed and the next campaign is sent to them as usual</td><td>Marketing: no. A transactional notice: once, for a full mailbox only (built, not switched on)</td></tr>
+  <tr><td>Complaint</td><td>The person marked the email as spam</td><td>Blocklisted on the first one</td><td>No</td></tr>
+</table></div>
+<p>A complaint is not a delivery failure. The email arrived and the person reported it. The app keeps complaints with bounces because they come back through the same channel, and it lists them on the same Bounces page.</p>
+
+<h2 id="hard-bounces">What exactly is a hard bounce?</h2>
+<p>A hard bounce is any failure the provider marks as permanent. We sort hard bounces into four classes by the status code that came back. All four blocklist the person on the first one.</p>
+<div class="tablewrap"><table>
+  <tr><th>Class</th><th>What it means</th><th>Whose problem it is</th></tr>
+  <tr><td>Bad address</td><td>The mailbox or the domain does not exist (codes 5.1.x and 5.4.4)</td><td>The address. It was mistyped, made up or closed</td></tr>
+  <tr><td>Block</td><td>The provider refused the email for reputation or policy reasons (codes 5.7.x)</td><td>Usually ours. The address may be perfectly good</td></tr>
+  <tr><td>SES suppression list</td><td>SES refused to send, because the address is on SES's own list of addresses that bounced or complained before</td><td>The address, from an earlier failure</td></tr>
+  <tr><td>Other</td><td>Any other permanent failure, such as a disabled mailbox</td><td>The address</td></tr>
+</table></div>
+<div class="warn"><b>A Block is about us, and it still blocklists the person.</b><p>When a provider blocks a send for reputation reasons, every recipient behind that refusal is blocklisted on the spot, even though their addresses work. Two or more Blocks on one campaign raise an alert to engineering, who can reverse those blocklists one person at a time. If a campaign shows a cluster of hard bounces at a single provider, say so before the next send. It is the earliest sign of a reputation problem. The Brand Matrix counts Blocks in their own column for that reason.</p></div>
+<p><b>Why the first hard bounce is enough.</b> Mailbox providers judge a sender by how often it mails addresses that do not exist. Sending to a dead address a second time has no upside and a real cost. SES itself reviews an account whose bounce rate reaches 5%.</p>
+<p><b>What you see on the person's record.</b> The status tag reads Blocklisted, and the Bounces tab shows the bounce with its campaign. The Subscriptions tab may still read Confirmed for their lists. That is expected: a bounce changes the person's status and leaves the list rows alone. Blocklisted wins, and nothing is sent.</p>
+
+<h2 id="soft-bounces">What exactly is a soft bounce?</h2>
+<p>A soft bounce is any failure the provider marks as temporary. Every soft bounce is recorded, and we sort them into six classes.</p>
+<div class="tablewrap"><table>
+  <tr><th>Class</th><th>What it means</th><th>Did the email arrive?</th></tr>
+  <tr><td>Mailbox full</td><td>The person's mailbox is over its storage limit</td><td>No</td></tr>
+  <tr><td>Expired</td><td>SES tried for about 14 hours and never got the email accepted (code 4.4.7). Typical of a domain with no working mail server</td><td>No</td></tr>
+  <tr><td>Throttled</td><td>The provider was limiting how much mail it would take from us</td><td>No</td></tr>
+  <tr><td>Content rejected</td><td>The provider turned this particular message away, for its content or size</td><td>No</td></tr>
+  <tr><td>Auto-reply</td><td>An out-of-office or other automatic reply came back</td><td>Yes. The email was delivered</td></tr>
+  <tr><td>Other</td><td>Any other temporary failure</td><td>No</td></tr>
+</table></div>
+<ul class="plain">
+  <li><b>An out-of-office reply is recorded as a soft bounce.</b> The email arrived. Auto-replies never count against the person.</li>
+  <li><b>A soft bounce never blocklists.</b> No number of soft bounces changes a person's status.</li>
+  <li><b>The person is still sent the next campaign.</b> A soft bounce explains why one email did not arrive. It says nothing certain about the next one.</li>
+</ul>
+
+<h2 id="soft-bounce-hold">What happens to an address that keeps soft-bouncing?</h2>
+<p>An address that soft-bounces every time is probably dead, even though no provider has said so. The rule for that case is a <b>hold</b>, not a blocklist.</p>
+<p>A person is held when all of these are true:</p>
+<ul class="plain">
+  <li>Their address had a full-mailbox or expired soft bounce on at least 3 different campaigns.</li>
+  <li>Those bounces are spread over at least 14 days, within the last 90 days.</li>
+  <li>They have not opened or clicked anything since the first of those bounces.</li>
+</ul>
+<p>Throttled, content-rejected and auto-reply bounces do not count, because they say nothing about the mailbox. An open or a click shows the mailbox works, and the person is left alone.</p>
+<p>The hold is the same kind of hold the sunset uses, with the reason "deliverability". It applies to the person's lists across every brand, because the mailbox is the same whichever brand is sending. It is not an unsubscribe and it is not a blocklist. The person is released when they sign up again on a brand's site or subscribe again on Manage Preferences. We never email a held address to ask whether it still works.</p>
+<div class="callout"><p><b>The soft-bounce hold is built but not switched on.</b> As of Dec 11, 2026 the daily run only reports who it would hold. Nobody is held for soft bounces today, so a mailbox that has been full for months is still sent every campaign. When the rule is switched on, a run that would hold more than 50 people at once stops and alerts instead, so a provider outage cannot hold a crowd by mistake.</p></div>
+
+<h2 id="complaints">What happens when someone marks an email as spam?</h2>
+<p>One complaint blocklists the person, for every brand. A person who reports one brand as spam is likely to report the next, and complaint rates are what providers judge us on most harshly: the line to stay under is 0.1%, one complaint in every 1,000 delivered emails.</p>
+<ul class="plain">
+  <li><b>Not every provider reports complaints.</b> Providers such as Yahoo, AOL and Outlook send them. Gmail does not tell senders who complained, so a Gmail user who clicks Report spam is not blocklisted and keeps receiving email. Gmail's complaints reach us only as a daily rate per sending domain, shown as the Gmail spam rate on the Brands page.</li>
+  <li><b>An unsubscribe is not a complaint.</b> Unsubscribing covers one brand and does not blocklist. See <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>.</li>
+</ul>
+
+<h2 id="address-check">How is a bad address stopped before the first email?</h2>
+<p>The first email to a new address is the riskiest one, because nothing is known about the address yet. So when a brand-new address signs up, an address verifier (Kickbox) asks the mailbox's provider whether that mailbox exists, before the welcome email is chosen.</p>
+<ul class="plain">
+  <li><b>Only an "undeliverable" result acts.</b> The person is created already Blocklisted and gets no welcome and no campaigns.</li>
+  <li><b>Any other result lets the sign-up through.</b> That includes "risky", "unknown" and no answer within 4 seconds. A slow or unavailable verifier never blocks a sign-up.</li>
+  <li><b>Only new addresses are checked.</b> Someone already in the system is not checked again when they join another brand or list.</li>
+  <li><b>A rejected address is checked once more about 7 days later.</b> If the second result is "deliverable", engineering is told and can reverse the blocklist. Nothing is reversed automatically.</li>
+  <li><b>A brand moved over from another system is checked in bulk.</b> Before a brand's existing audience is imported by engineering, every address new to us is verified. Undeliverable ones are imported Blocklisted, or held on that brand's list if the person already exists here.</li>
+</ul>
+<p>What the check does not cover:</p>
+<ul class="plain">
+  <li><b>Files loaded on the Import page are not verified.</b> Their addresses are trusted as they are. A file of old or bought addresses is the usual cause of a bounce spike.</li>
+  <li><b>A domain with no mail server passes.</b> The verifier cannot get an answer from such a domain, so it reports "unknown" and the sign-up goes through. Mail to it then soft-bounces as Expired every time. The soft-bounce hold is the rule meant to catch these.</li>
+  <li><b>A verified address can still bounce.</b> Verification is a strong filter, not a guarantee.</li>
+</ul>
+
+<h2 id="mailbox-full">When is an email sent a second time?</h2>
+<p>Almost never, and only by the rule on this page. There is no Resend button, and no campaign re-sends itself.</p>
+<p><b>A marketing email is never sent again.</b> This covers every broadcast and every journey email. If it bounced, the person misses that email and gets the next one. Sending the same promotion again a day later to an address that just failed adds bounces and gains very little.</p>
+<p><b>A transactional notice gets one more try after a full mailbox.</b> A transactional notice is a campaign on a list marked Transactional: something every member needs to receive, such as a change to their account. For those, the daily run looks at notices that finished sending roughly a day earlier and sends the notice once more to each person whose mailbox was full.</p>
+<p>The second try is skipped for anyone who, since the first send:</p>
+<ul class="plain">
+  <li>left that list or was put on hold on it,</li>
+  <li>was blocklisted, or</li>
+  <li>opened or clicked the notice (it reached them after all).</li>
+</ul>
+<p>Unsubscribing from a brand's marketing email does not stop it, because a transactional notice is not marketing. It is never tried a third time. Only a full mailbox qualifies: a hard bounce or any other soft bounce is not re-sent.</p>
+<p>On the Campaigns page, a notice that was re-sent shows <b>Re-sent N</b>. Each second try counts as a send for the brand, so the brand's total sends can be slightly higher than the campaign's Sent figure.</p>
+<div class="callout"><p><b>The second try is built but not switched on.</b> As of Dec 11, 2026 the daily run only reports who it would send to again. No notice is re-sent today.</p></div>
+
+<h2 id="suppression">What are all the ways a person can be suppressed?</h2>
+<p>"Suppressed" means we hold a person's address and deliberately do not email it. There are four levels, and they differ in how far they reach.</p>
+<div class="tablewrap"><table>
+  <tr><th>Level</th><th>Reaches</th><th>Set by</th><th>Stops transactional email?</th></tr>
+  <tr><td>Unsubscribed</td><td>One brand</td><td>The person</td><td>No</td></tr>
+  <tr><td>On hold</td><td>One brand's regular sends (inactivity), or every brand (deliverability)</td><td>The sunset, or the soft-bounce rule once it is on</td><td>Only on a list where the person's own row is held</td></tr>
+  <tr><td>Blocklisted</td><td>Every brand, every list</td><td>A hard bounce, a complaint, the address check, or staff by hand</td><td>Yes</td></tr>
+  <tr><td>SES suppression list</td><td>Everything we send, outside the app</td><td>SES, after a hard bounce or a complaint</td><td>Yes</td></tr>
+</table></div>
+<p>Bounce handling uses the two strongest levels, and both are account-wide. A person is one record shared by all our brands, and their mailbox is the same whichever brand writes to it. A dead address is dead for every brand, so one brand's bounce protects the others.</p>
+<p>The SES suppression list is SES's own safety net beneath the app. If something did try to send to an address on it, SES would refuse, and we would record that refusal as a hard bounce of the class "SES suppression list".</p>
+<p>The <b>Blocklist composition</b> card shows how many blocklisted people fall under each cause: Kickbox undeliverable, Complaint, Bad address, Blocks, SES suppression list, Other hard bounce, Soft bounces only, and Manual / self-service. Each person is counted once, under the first cause that matches. It is on Dashboards › SES for the whole account and on each brand's detail page for that brand's lists.</p>
+
+<h2 id="way-back">How does a blocklisted person come back?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Blocklisted because of</th><th>Way back</th></tr>
+  <tr><td>A bad address</td><td>None for that address. The person signs up with a working one</td></tr>
+  <tr><td>A Block (the provider refused us)</td><td>Engineering reverses it for that person. Their subscriptions are as they were, and no welcome is sent</td></tr>
+  <tr><td>The address check at sign-up</td><td>Engineering reverses it once the address is confirmed good. The person is added to the lists they signed up for and gets the welcome</td></tr>
+  <tr><td>A complaint</td><td>The person's own: saving Manage Preferences from an old email lifts the block and subscribes the brands ticked at that save. SES may still refuse the address until staff clear it there</td></tr>
+  <tr><td>Staff, by hand</td><td>Staff with permission, on the Subscribers page</td></tr>
+</table></div>
+<div class="warn"><b>Signing up again does not lift a blocklist.</b><p>If a blocklisted person fills in a brand's sign-up form again, their record is updated but they are not subscribed and get nothing. When someone says "I signed up twice and never got anything", look for Blocklisted first.</p></div>
+<div class="warn"><b>Do not lift a hard-bounce blocklist by hand to "try again".</b><p>If the address is truly dead it bounces again, and that counts against the brand. If you believe a blocklist is wrong (the address is correctly spelled and the person says the mailbox works), ask engineering. They can see the provider's exact answer and reverse it safely.</p></div>
+
+<h2 id="where-to-see">Where do I see bounces in the app?</h2>
+<div class="tablewrap"><table>
+  <tr><th>Question</th><th>Where to look</th></tr>
+  <tr><td>Did this person bounce?</td><td>Their subscriber record: the status tag, then the Bounces tab, which lists each bounce with its kind and campaign</td></tr>
+  <tr><td>Which addresses bounced recently?</td><td>The Bounces page under Subscribers. Each row opens to show the provider's answer</td></tr>
+  <tr><td>How did this campaign do?</td><td>The Campaigns page (H. Bounces) and the Analytics page, where bounces are split into hard, soft and complaints</td></tr>
+  <tr><td>How do campaigns compare?</td><td>The Campaign Matrix, Bounces column</td></tr>
+  <tr><td>How is the brand doing?</td><td>Brands › Health, the SES box on the brand's detail page (bounce and complaint rates over 30 days), and the Brand Matrix columns for hard bounces and Blocks</td></tr>
+  <tr><td>Why are people blocklisted?</td><td>The Blocklist composition card</td></tr>
+  <tr><td>How is the whole account doing?</td><td>Dashboards › SES, under Account-wide reputation</td></tr>
+</table></div>
+<p class="note">On the Analytics page every bounce is counted, so a person with a hard and a soft bounce appears in both figures. The columns are explained in <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> and <a href="/admin/docs/campaign-analytics" target="_blank" rel="noopener">Reading Campaign Analytics</a>.</p>
+
+<h2 id="monitoring">What is watched automatically after a send?</h2>
+<p>A daily run reads the bounces of every broadcast that started the day before and posts a summary to engineering. The run is at 7:30 AM Mountain in winter and 8:30 AM in summer. For each broadcast the summary gives the number of people with a hard bounce, a soft bounce and a complaint, broken down by class and by receiving domain.</p>
+<p>The run raises an alert when a broadcast has any of these:</p>
+<ul class="plain">
+  <li>Hard bounces from 2% or more of the people sent, and at least 2 people.</li>
+  <li>Complaints from 0.1% or more, and at least 2 people.</li>
+  <li>Two or more Blocks, whatever the rate.</li>
+</ul>
+<p>Every Monday the same breakdown is posted for the last 30 days of sends. Journey emails are not in the daily summary, because they have no single send day. Their bounces are recorded and acted on in exactly the same way.</p>
+<p>Separately, each brand's bounce rate and complaint rate over the last 30 days feed its Brand health. The lines are 2% and 5% for bounces and 0.1% and 0.5% for complaints. See <a href="/admin/docs/deliverability" target="_blank" rel="noopener">Deliverability and Brand Health</a>.</p>
+
+<h2 id="what-marketing-can-do">What can Marketing do to keep bounces low?</h2>
+<ul class="plain">
+  <li><b>Be careful with imports.</b> Import only people who signed up, recently, with an address they typed themselves. Imported addresses are not verified. If a file is old or its source is unclear, ask engineering to verify it first.</li>
+  <li><b>Read the bounce figures a day after each broadcast.</b> A hard bounce rate near 2% on one campaign is a list problem, and the list or import that carried the bad addresses is the thing to find.</li>
+  <li><b>Treat a cluster at one provider as urgent.</b> Many hard bounces at a single provider in one send usually means the provider blocked us. Tell engineering before the next send to that list.</li>
+  <li><b>Use a Transactional list only for true notices.</b> The second try exists for emails a person must receive. Marking marketing as transactional to get it is not allowed, and changing that setting needs its own permission.</li>
+</ul>
+
+<h2 id="klaviyo">How does this compare with Klaviyo?</h2>
+<p>The two systems agree on the basics: the first hard bounce and the first reported complaint stop marketing email to that address, and a single soft bounce changes nothing. They differ on repeated soft bounces, on checking addresses at sign-up, on how far a suppression reaches, and on what the marketer does by hand.</p>
+<div class="tablewrap"><table>
+  <tr><th>Area</th><th>Curated Campaign Manager</th><th>Klaviyo</th></tr>
+  <tr><td>Hard bounce</td><td>Blocklisted on the first one. The list rows are left as they were</td><td>Suppressed on the first one, and removed from the lists they are on</td></tr>
+  <tr><td>Repeated soft bounces</td><td>Recorded only today. The built rule is a hold after 3 campaigns over 14 days with no open or click since, and it is not switched on</td><td>Suppressed after 7 soft bounces in a row, counted over the past 2 years. One successful delivery resets the count</td></tr>
+  <tr><td>Spam complaint</td><td>Blocklisted on the first one, for every brand, transactional email included</td><td>No more marketing email from that account. The profile shows as unsubscribed</td></tr>
+  <tr><td>How far a suppression reaches</td><td>Every brand at once, because a person is one record</td><td>One account. A company with a Klaviyo account per brand has a separate suppression list in each (our reading; Klaviyo does not say so outright)</td></tr>
+  <tr><td>Check at sign-up</td><td>Every new address is verified before the welcome. An undeliverable one never gets an email</td><td>No mailbox check at sign-up that we could find. Klaviyo recommends double opt-in, and flags addresses that hard-bounced for another Klaviyo customer as suspicious</td></tr>
+  <tr><td>Transactional email</td><td>A blocklisted person gets none. An unsubscribed person still does</td><td>The same in effect: an unsubscribed profile still gets transactional email, and one suppressed for a hard bounce, 7 soft bounces or a complaint does not</td></tr>
+  <tr><td>Sending again after a bounce</td><td>Marketing never. A transactional notice once, after a full mailbox (built, not switched on)</td><td>Nothing automatic is documented. Klaviyo suggests correcting the address and sending a one-off email by hand</td></tr>
+  <tr><td>Signing up again</td><td>Does not lift a blocklist. Saving Manage Preferences does</td><td>Lifts an unsubscribe. Does not lift a hard-bounce suppression</td></tr>
+  <tr><td>What the marketer sees</td><td>Kind per bounce, the provider's answer on the Bounces page, rates per campaign and brand, a Blocks column, the Blocklist composition card. Class and domain breakdowns go to engineering</td><td>A bounce reason and category per recipient, and a deliverability tab by email domain, inbox provider and country</td></tr>
+  <tr><td>Rates called healthy</td><td>Bounces under 2%, complaints under 0.1% (the lines SES and Gmail publish)</td><td>Bounces at or under 1%, complaints at or under 0.01%</td></tr>
+</table></div>
+
+<h3>Where ours is stronger</h3>
+<ul class="plain">
+  <li><b>The bad address is stopped before the first email.</b> In Klaviyo a mistyped address is found by sending to it and taking the hard bounce, unless double opt-in is on. Ours takes no bounce at all for an address the verifier rejects.</li>
+  <li><b>One bounce protects every brand.</b> An address that hard-bounces or complains for one of our brands is never mailed by another. With a Klaviyo account per brand, each account would find the same dead address for itself.</li>
+  <li><b>Blocks are told apart from bad addresses.</b> We class a provider's reputation refusal separately, alert on it, and can reverse it for the people caught in it.</li>
+  <li><b>A transactional notice can get a second try.</b> We found nothing like it in Klaviyo's documentation.</li>
+</ul>
+
+<h3>Where Klaviyo is stronger</h3>
+<ul class="plain">
+  <li><b>Its soft-bounce rule is running, and ours is not.</b> Today a Klaviyo account stops mailing an address after 7 soft bounces in a row. We keep mailing it. Until our hold is switched on, this is a real gap.</li>
+  <li><b>The marketer sees more without asking.</b> Bounce reasons, categories and the breakdown by provider and country are on screen in Klaviyo. Our class and domain breakdowns are posted to engineering, not shown in the app.</li>
+  <li><b>Its lines are stricter.</b> Klaviyo calls a bounce rate above 1% room for improvement and a complaint rate above 0.01% the same. Ours start at 2% and 0.1%. Klaviyo's complaint rate leaves out Gmail, so the two complaint figures are not measured the same way.</li>
+  <li><b>It knows addresses from other senders.</b> Klaviyo flags an address that hard-bounced for another of its customers. We only know our own history, plus the verifier's answer.</li>
+</ul>
+
+<h3>How the two soft-bounce rules differ</h3>
+<p>Klaviyo counts consecutive soft bounces of any kind and suppresses at 7. An address mailed once a week takes about seven weeks to get there, and the result is a suppression that signing up again does not lift.</p>
+<p>Our built rule counts only the soft bounces that say something about the mailbox (full, or never reachable), needs 3 campaigns over at least 14 days, and is cancelled by any open or click. It acts sooner, it ignores throttling and out-of-office replies, and its result is a hold that the person lifts by signing up again. It is the gentler rule and the faster one. It is also the one that is not running.</p>
+<p class="note">"We found no…" and "nothing is documented" mean Klaviyo's help pages do not describe it. It is not a statement from Klaviyo that the feature does not exist. Whether Klaviyo's sending service retries a temporary failure before reporting a soft bounce is not documented either.</p>
+
+<h2 id="sources">Sources</h2>
+<p class="note">Klaviyo pages, read Dec 11, 2026: <a href="https://help.klaviyo.com/hc/en-us/articles/115005250408" target="_blank" rel="noopener">bounced emails</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115005246108" target="_blank" rel="noopener">suppressed profiles</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/115005078267" target="_blank" rel="noopener">unsubscribes and resubscribes</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/26024442679835" target="_blank" rel="noopener">transactional messages</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/12695416712219" target="_blank" rel="noopener">the deliverability tab</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/360057036052" target="_blank" rel="noopener">decreasing bounce rates</a> · <a href="https://help.klaviyo.com/hc/en-us/articles/16425927010075" target="_blank" rel="noopener">deliverability FAQs</a></p>
+<ul class="sources">
+  <li><span class="pill">Internal</span> The bounce handling rules as built on Dec 11, 2026: the action for each kind of bounce, the bounce classes, the soft-bounce hold rule and the full-mailbox second try, with the report-only state of the last two.</li>
+  <li><span class="pill">Internal</span> The address check at sign-up and in brand migrations, its second check at 7 days, and the reversal rules.</li>
+  <li><span class="pill">Internal</span> The daily bounce summary and its alert lines, and the app's own labels on the Subscribers, Bounces, Campaigns, Analytics, Brands and dashboard pages.</li>
+  <li><span class="pill">External</span> Amazon SES: its retrying of temporary failures before a bounce is reported, its account-level suppression list, and the bounce and complaint rates at which it reviews an account.</li>
+  <li><span class="pill">External</span> Kickbox, the email address verification service, described here in general terms only.</li>
+</ul>
+</div>
+</body>
+</html>

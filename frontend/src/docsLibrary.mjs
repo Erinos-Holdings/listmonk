@@ -19,6 +19,7 @@ export const DOC_PAGES = Object.freeze([
   Object.freeze({ slug: 'ai-journey-campaigns', label: 'docs.aiJourneys' }),
   Object.freeze({ slug: 'ai-inspect', label: 'docs.aiInspect' }),
   Object.freeze({ slug: 'audience', label: 'docs.audience' }),
+  Object.freeze({ slug: 'bounces', label: 'docs.bounces' }),
   Object.freeze({ slug: 'brand-access', label: 'docs.brandAccess' }),
   Object.freeze({ slug: 'brand-affiliates', label: 'docs.brandAffiliates' }),
   Object.freeze({ slug: 'building-an-email', label: 'docs.buildingAnEmail' }),
@@ -27,8 +28,8 @@ export const DOC_PAGES = Object.freeze([
   // refuses the page to everyone else (cmd/docs_private.go); keep the two in step.
   Object.freeze({ slug: 'klaviyo-comparison', label: 'docs.klaviyoComparison', only: 'rjackson' }),
   Object.freeze({ slug: 'deliverability', label: 'docs.deliverability' }),
-  Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'claude-team-account', label: 'docs.claudeTeam' }),
+  Object.freeze({ slug: 'automations', label: 'docs.automations' }),
   Object.freeze({ slug: 'lifecycle-sources', label: 'docs.journeyEvidence' }),
   Object.freeze({ slug: 'matrices', label: 'docs.matrices' }),
   Object.freeze({ slug: 'campaign-analytics', label: 'docs.campaignAnalytics' }),

@@ -80,7 +80,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <div class="meta">Robbie Jackson · 2026-12-11 · Rules as built Dec 11, 2026.</div>
 </header>
 <p class="lede">A campaign goes out for one brand, to one list, in one language, from that brand's address. This page walks through what the campaign form asks for and why, what the name must look like, and what Pause, Cancel and the Archive tab do.</p>
-<p class="meta">Related: <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> (the checks a campaign must pass) · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> (the content) · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a> · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a> · <a href="/admin/docs/campaign-mode" target="_blank" rel="noopener">Campaign Mode</a> (a send's language campaigns as one row) · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a> (the tags added to shop links)</p>
+<p class="meta">Related: <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> (the checks a campaign must pass) · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> (the content) · <a href="/admin/docs/automations" target="_blank" rel="noopener">How Journeys and Automations Run</a> · <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a> · <a href="/admin/docs/campaign-mode" target="_blank" rel="noopener">Campaign Mode</a> (a send's language campaigns as one row) · <a href="/admin/docs/utm-tracking" target="_blank" rel="noopener">UTM Tracking</a> (the tags added to shop links)</p>
 
 <h2 id="summary">Summary</h2>
 <div class="cards">
@@ -158,7 +158,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>To reach a whole list, send one campaign per language.</b> Clone the campaign, change the Language on the copy and translate the content. A subscriber whose language is not one of the supported ones receives no campaign; see <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a></li>
   <li><b>The language is locked once the campaign has started.</b> A draft can be changed. A scheduled campaign must be unscheduled first, then inspected again. After it has started, clone it and change the language on the copy.</li>
 </ul>
-<div class="warn"><b>An automation never falls back to English.</b><p>The same rule applies to automations. An English+ automation reaches English and no-language subscribers only. A Spanish-speaking person who joins a list that has no Spanish automation receives nothing from it. Each language you want covered needs its own automation. How automations run is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</p></div>
+<div class="warn"><b>An automation never falls back to English.</b><p>The same rule applies to automations. An English+ automation reaches English and no-language subscribers only. A Spanish-speaking person who joins a list that has no Spanish automation receives nothing from it. Each language you want covered needs its own automation. How automations run is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Journeys and Automations Run</a>.</p></div>
 
 <h2 id="naming">What are the rules for a campaign name?</h2>
 <p>A campaign name is a short handle of 30 characters or fewer. The standard form is a date and a short name, for example <b>11-22-26 BFCM Drop 2</b>. The Name field checks the name as you type and shows a counter.</p>
@@ -201,7 +201,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><b>Emails already sent stay sent.</b> Pause and Cancel only stop what has not gone out yet.</li>
   <li><b>A running or finished campaign cannot be edited.</b> Pause a running campaign first. If you change a paused campaign, it needs a passing inspection again before it can be resumed.</li>
   <li><b>To schedule, start, pause or cancel every language of a send at once,</b> switch on Campaign mode and use the group row's icons; see <a href="/admin/docs/campaign-mode#actions" target="_blank" rel="noopener">Campaign Mode</a>.</li>
-  <li><b>A running automation</b> is paused with the <b>Pause campaign</b> button on its own page; what happens to people who join while it is paused is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Automations Run</a>.</li>
+  <li><b>A running automation</b> is paused with the <b>Pause campaign</b> button on its own page; what happens to people who join while it is paused is covered in <a href="/admin/docs/automations" target="_blank" rel="noopener">How Journeys and Automations Run</a>.</li>
 </ul>
 
 <h2 id="archive">What is the Archive tab on a campaign?</h2>
