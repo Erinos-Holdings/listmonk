@@ -305,6 +305,11 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST("/api/campaigns", pm(a.CreateCampaign, "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id", pm(hasID(a.UpdateCampaign), "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id/status", pm(hasID(a.UpdateCampaignStatus), "campaigns:send"))
+		// Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D5/D9.3,
+		// campaign_resend.go) -- campaigns:resend ONLY; campaigns:send / manage / manage_all never
+		// stand in for it. The POST adds the status PUT's per-campaign check in the handler.
+		g.POST("/api/campaigns/:id/resend", pm(hasID(a.ResendCampaign), "campaigns:resend"))
+		g.GET("/api/campaigns/resends/unsent", pm(a.GetUnsentResends, "campaigns:resend"))
 		// Fork (naming standard, NAMING-STANDARD-SPEC D13 §4.2) -- the name-only rename. Integrations
 		// CAMPAIGN-GROUP-RENAME-SPEC D1: the route admits a campaign editor too; the handler decides --
 		// the admin rename pair (manage_all + review_structure) in every status, anyone else only

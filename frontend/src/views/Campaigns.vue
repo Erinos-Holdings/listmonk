@@ -200,6 +200,14 @@
                     {{ $t('campaigns.shortfall', { sent: $utils.formatNumber(props.row.sent), toSend: $utils.formatNumber(props.row.toSend) }) }}
                   </b-tag>
                 </b-tooltip>
+                <!-- Fork (full-mailbox retry, integrations MAILBOX-FULL-RETRY-SPEC D9.2) -- a transactional
+                     notice re-sent once to recipients whose mailbox was full (sent re-sends only). -->
+                <b-tooltip v-if="props.row.resent > 0" :label="$t('campaigns.resentHelp', { n: $utils.formatNumber(props.row.resent) })"
+                  type="is-dark" multilined>
+                  <b-tag class="resent" data-cy="tag-resent">
+                    {{ $t('campaigns.resent', { n: $utils.formatNumber(props.row.resent) }) }}
+                  </b-tag>
+                </b-tooltip>
                 <span class="spinner is-tiny" v-if="isRunning(props.row.id)">
                   <b-loading :is-full-page="false" active />
                 </span>

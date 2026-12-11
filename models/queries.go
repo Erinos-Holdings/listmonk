@@ -236,6 +236,13 @@ type Queries struct {
 	// Fork (send retry, SEND-RETRY-SPEC D5) -- see queries/campaigns.sql.
 	RecordSendFailure        *sqlx.Stmt `query:"record-send-failure"`
 	CountSendFailures        *sqlx.Stmt `query:"count-send-failures"`
+	// Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D5/D6/D8/D9) -- see
+	// queries/resends.sql.
+	GetResendCampaign        *sqlx.Stmt `query:"get-resend-campaign"`
+	ResendDecide             *sqlx.Stmt `query:"resend-decide"`
+	GetCampaignForResend     *sqlx.Stmt `query:"get-campaign-for-resend"`
+	MarkResendAttempted      *sqlx.Stmt `query:"mark-resend-attempted"`
+	GetUnsentResends         *sqlx.Stmt `query:"get-unsent-resends"`
 	GetOneCampaignSubscriber *sqlx.Stmt `query:"get-one-campaign-subscriber"`
 	UpdateCampaign           *sqlx.Stmt `query:"update-campaign"`
 	UpdateCampaignStatus     *sqlx.Stmt `query:"update-campaign-status"`

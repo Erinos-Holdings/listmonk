@@ -799,6 +799,8 @@
     "campaigns.promoNoTags": "No purchase tags — nobody is skipped for having bought.",
     "campaigns.promoFeedStale": "The purchase feed is not current — nobody would be skipped for having bought. Tell engineering.",
     "campaigns.promoScheduled": "Unschedule the campaign to change the promo series.",
+    "campaigns.resent": "Re-sent {n}",
+    "campaigns.resentHelp": "This transactional notice was re-sent once, about a day later, to {n} recipients whose mailbox was full. Nobody is ever re-sent twice. These re-sends are not counted in Sent.",
     "campaigns.skipped": "Skipped",
     "campaigns.skippedHelp": "Recipients skipped at send time: by Smart Sending (a journey email from this brand in the last 24 hours, or a journey step due in the next 24 hours), by Unengaged 60d when it was switched on, or because they already bought the promo (steps 2 and 3 with Purchase tags).",
     "campaigns.sendTest": "Send test message",

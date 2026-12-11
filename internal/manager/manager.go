@@ -59,6 +59,9 @@ type Store interface {
 	// pipe starts its in-memory count at zero).
 	RecordSendFailure(f models.SendFailure) error
 	CountSendFailures(campID int) (int, error)
+	// Fork (full-mailbox retry, MAILBOX-FULL-RETRY-SPEC D6) -- stamps a claimed re-send's
+	// campaign_resends row: sent_at on success (errMsg ""), else error. See resend.go.
+	MarkResendAttempted(campID, subID int, errMsg string) error
 	GetCampaign(campID int) (*models.Campaign, error)
 	GetAttachment(mediaID int) (models.Attachment, error)
 	GetInlineAttachmentByFilename(filename string) (models.Attachment, string, error)
@@ -141,6 +144,10 @@ type CampaignMessage struct {
 	headers  models.Headers
 
 	pipe *pipe
+
+	// Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D6) -- set ONLY by
+	// NewCampaignResendMessage (POST /api/campaigns/:id/resend). See resend.go.
+	resend bool
 }
 
 // Config has parameters for configuring the manager.
@@ -633,6 +640,10 @@ func (m *Manager) sendCampaignMessage(msg CampaignMessage) {
 	// campaign's error streak; an exhausted one leaves the claim unmarked and is
 	// recorded below (SEND-RETRY-SPEC I8).
 	m.evergreenAttempted(msg, err)
+
+	// Fork (full-mailbox retry, MAILBOX-FULL-RETRY-SPEC D6) -- a re-send stamps its
+	// campaign_resends row; a no-op for every message not marked as a re-send.
+	m.resendAttempted(msg, err)
 
 	// Increment the send rate or the error counter if there was an error.
 	if msg.pipe != nil {

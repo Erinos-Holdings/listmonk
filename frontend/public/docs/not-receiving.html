@@ -130,6 +130,12 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p>So a soft bounce explains why one email did not arrive, and a hard bounce explains why no later email arrived either. Complaints are covered in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>.</p>
 <div class="callout"><p><b>Soft-bounce holds are built but not switched on.</b> A rule exists to put someone on hold when their address soft-bounces on at least 3 campaigns spread over at least 14 days, within 90 days. As of Dec 6, 2026 it only reports who it would hold. Nobody is held for soft bounces today.</p></div>
 
+<h2 id="mailbox-full">What happens when a mailbox is full?</h2>
+<p>A full mailbox is a soft bounce: the email did not arrive this time, but the address still works.</p>
+<p><b>A marketing email is never sent again.</b> The person stays subscribed and gets the next campaign as usual. If their mailbox keeps bouncing, three times in a row over two weeks, they are paused (once soft-bounce holds are switched on, see above).</p>
+<p><b>A transactional notice gets one more try.</b> A notice everyone on the list must receive is sent once more to a person whose mailbox was full, about a day later. It is never tried a third time, and it is not sent again to someone who has since unsubscribed, been blocklisted or already opened or clicked it. On the Campaigns page, such a notice shows how many people were sent it a second time.</p>
+<div class="callout"><p><b>The second try is built but not switched on.</b> As of Dec 11, 2026 it only reports who it would send to again. No notice is re-sent today.</p></div>
+
 <h2 id="address-check">Why was an address rejected at sign-up?</h2>
 <p>When a brand-new address signs up, an address verifier (Kickbox) checks whether the mailbox can receive mail. This catches typos and made-up addresses before the welcome email goes to them.</p>
 <ul class="plain">

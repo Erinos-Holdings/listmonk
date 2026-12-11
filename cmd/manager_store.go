@@ -233,6 +233,17 @@ func (s *store) RecordSendFailure(f models.SendFailure) error {
 	return err
 }
 
+// MarkResendAttempted stamps a claimed re-send: sent_at when errMsg is "", else error. Fork
+// (full-mailbox retry, integrations MAILBOX-FULL-RETRY-SPEC D6) -- queries/resends.sql.
+func (s *store) MarkResendAttempted(campID, subID int, errMsg string) error {
+	var e any
+	if errMsg != "" {
+		e = errMsg
+	}
+	_, err := s.queries.MarkResendAttempted.Exec(campID, subID, e)
+	return err
+}
+
 // CountSendFailures returns the number of recipients recorded as not reached for a campaign.
 func (s *store) CountSendFailures(campID int) (int, error) {
 	var n int

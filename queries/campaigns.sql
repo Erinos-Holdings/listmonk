@@ -284,6 +284,14 @@ skips AS (
     SELECT campaign_id, COUNT(*) AS num FROM campaign_smart_skips
     WHERE campaign_id = ANY($1) AND reason IS DISTINCT FROM 'audience'
     GROUP BY campaign_id
+),
+-- Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D9.2) -- resent = the
+-- campaign's re-sends that WERE sent (campaign_resends rows with sent_at); a claimed, errored or
+-- unconfirmed row never counts. 0 when none.
+resends AS (
+    SELECT campaign_id, COUNT(*) AS num FROM campaign_resends
+    WHERE campaign_id = ANY($1) AND sent_at IS NOT NULL
+    GROUP BY campaign_id
 )
 SELECT id as campaign_id,
     COALESCE(v.num, 0) AS views,
@@ -292,6 +300,7 @@ SELECT id as campaign_id,
     COALESCE(b.hard, 0) AS hard_bounces,
     COALESCE(b.complaint, 0) AS complaints,
     COALESCE(k.num, 0) AS skipped,
+    COALESCE(r.num, 0) AS resent,
     COALESCE(l.lists, '[]') AS lists,
     COALESCE(m.media, '[]') AS media
 FROM (SELECT id FROM UNNEST($1) AS id) x
@@ -301,6 +310,7 @@ LEFT JOIN views AS v ON (v.campaign_id = id)
 LEFT JOIN clicks AS c ON (c.campaign_id = id)
 LEFT JOIN bounces AS b ON (b.campaign_id = id)
 LEFT JOIN skips AS k ON (k.campaign_id = id)
+LEFT JOIN resends AS r ON (r.campaign_id = id)
 ORDER BY ARRAY_POSITION($1, id);
 
 -- name: get-campaign-for-preview

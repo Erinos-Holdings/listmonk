@@ -157,6 +157,8 @@ var migList = []migFunc{
 	{"v6.2.55", migrations.V6_2_55},
 	// Fork migration (erinos): the brand opt-out guard -- brand_optouts (the durable "unsubscribed from the brand" record, written only by the person's own unsubscribe and seeded from today's fully-unsubscribed, non-held, non-blocklisted rows), the subscriber_lists guard trigger that skips any other writer re-adding them to the brand's marketing lists, the own_act clear trigger and join_refusal reading the record (integrations listmonk/BRAND-OPTOUT-GUARD-SPEC D1-D5); rollback is DROP TRIGGER subscriber_lists_brand_optout ON subscriber_lists — see internal/migrations/v6.2.56.go.
 	{"v6.2.56", migrations.V6_2_56},
+	// Fork migration (erinos): full-mailbox retry -- campaign_resends (one row per person a finished transactional campaign was re-sent to once by POST /api/campaigns/:id/resend; the primary key is the never-twice rule; sent_at / error stamped by the send worker; never retried or deleted by code) and campaigns:resend granted to role 13 (Sunset API) only (integrations listmonk/MAILBOX-FULL-RETRY-SPEC D6) — see internal/migrations/v6.2.57.go.
+	{"v6.2.57", migrations.V6_2_57},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

@@ -103,6 +103,10 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p>A rate is only judged once there is enough volume. The bounce rate needs 200 sends in the window. The complaint rate needs 1,000 deliveries or at least 2 complaints. Below that the box says <b>not enough volume to rate</b> and the rate does not count for or against the brand.</p>
 <p>0.1% is one complaint in every 1,000 delivered emails, so on a small send, two complaints are enough to cross it. A person who complains is blocked from all further mail, which is covered in <a href="/admin/docs/unsubscribes" target="_blank" rel="noopener">Unsubscribes and Manage Preferences</a>. What happens to an address that bounces is in <a href="/admin/docs/not-receiving" target="_blank" rel="noopener">Why Didn't They Get It?</a>.</p>
 
+<h2 id="mailbox-full">What happens when a mailbox is full?</h2>
+<p>A full mailbox is a soft bounce: the email did not arrive this time, but the address still works. A marketing email is never sent again; the person gets the next campaign as usual, and three full-mailbox bounces in a row over two weeks pause them (once soft-bounce holds are switched on). A transactional notice gets one automatic second try, about a day later, and never a third. Sending the notice again to a full mailbox counts as a send for the brand, so the brand's sends can be slightly higher than the campaign's Sent figure.</p>
+<div class="callout"><p><b>The second try is built but not switched on.</b> As of Dec 11, 2026 it only reports who it would send to again. No notice is re-sent today.</p></div>
+
 <h2 id="where">Where do I see Brand health?</h2>
 <ul class="plain">
   <li><b>Brands › Health.</b> One row per brand with its domain, a Health chip for the overall status and for each input, and an As of date. Click a brand to open its detail page.</li>

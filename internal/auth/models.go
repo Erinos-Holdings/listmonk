@@ -81,6 +81,13 @@ const (
 	// record Mailgun Inspect runs. Super Admin holds it implicitly (HasPerm's short-circuit).
 	PermCampaignsReviewStructure = "campaigns:review_structure"
 
+	// Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D5/D6) -- POST
+	// /api/campaigns/:id/resend and GET /api/campaigns/resends/unsent. The ONLY permission either
+	// route admits: campaigns:send, campaigns:manage and campaigns:manage_all never stand in for it.
+	// Granted by v6.2.57 to role 13 (Sunset API) only; Super Admin reaches the routes through
+	// auth.Perm's role-id bypass.
+	PermCampaignsResend = "campaigns:resend"
+
 	// Fork (brand health, BRAND-HEALTH-SPEC D10).
 	PermBrandsGet    = "brands:get"
 	PermBrandsManage = "brands:manage"

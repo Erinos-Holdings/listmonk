@@ -175,6 +175,9 @@ type CampaignMeta struct {
 	// Fork (smart sending, integrations SMART-SENDING-SPEC D5) -- the recipients the campaign's claim
 	// recorded as Smart Sending skips (campaign_smart_skips rows); 0 when none.
 	Skipped int `db:"skipped" json:"skipped"`
+	// Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D9.2) -- the re-sends
+	// that were sent (campaign_resends rows with sent_at); 0 when none. Never part of sent/to_send.
+	Resent int `db:"resent" json:"resent"`
 
 	// This is a list of {list_id, name} pairs unlike Subscriber.Lists[]
 	// because lists can be deleted after a campaign is finished, resulting
@@ -291,6 +294,7 @@ func (camps Campaigns) LoadStats(stmt *sqlx.Stmt) error {
 			camps[i].HardBounces = c.HardBounces
 			camps[i].Complaints = c.Complaints
 			camps[i].Skipped = c.Skipped
+			camps[i].Resent = c.Resent
 			camps[i].Media = c.Media
 		}
 	}

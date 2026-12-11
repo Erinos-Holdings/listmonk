@@ -143,6 +143,15 @@ func TestSuperAdminHoldsEveryPermission(t *testing.T) {
 	have := permSet(t, h, admin)
 	var missing []string
 	for _, p := range currentPermissions(t) {
+		// The one named exception: integrations listmonk/MAILBOX-FULL-RETRY-SPEC D6 grants
+		// campaigns:resend to role 13 ONLY ("granted to no other role", I8, gate G1). Super Admin
+		// reaches its two routes through auth.Perm's role-id bypass, which needs no stored grant.
+		if p == "campaigns:resend" {
+			if have[p] {
+				t.Fatal("role 1 holds campaigns:resend -- MAILBOX-FULL-RETRY-SPEC D6 grants it to role 13 only")
+			}
+			continue
+		}
 		if !have[p] {
 			missing = append(missing, p)
 		}

@@ -42,7 +42,8 @@
             "campaigns:manage_all",
             "campaigns:send",
             "campaigns:review",
-            "campaigns:review_structure"
+            "campaigns:review_structure",
+            "campaigns:resend"
         ]
     },
     {

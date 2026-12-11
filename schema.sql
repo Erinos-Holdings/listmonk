@@ -2007,3 +2007,19 @@ CREATE OR REPLACE FUNCTION join_refusal(p_sub_id INT, p_brand TEXT) RETURNS TEXT
         ELSE NULL END
     FROM (SELECT 1) AS one LEFT JOIN subscribers s ON (s.id = p_sub_id);
 $$ LANGUAGE sql STABLE;
+
+-- Fork (full-mailbox retry, integrations listmonk/MAILBOX-FULL-RETRY-SPEC D6) -- v6.2.57. One row per
+-- (campaign, subscriber) a transactional campaign was re-sent to once by POST
+-- /api/campaigns/:id/resend; the primary key is the "never twice" rule. sent_at / error are stamped
+-- by the send worker (or error by the endpoint before the queue). Never retried, never deleted by
+-- code. No FK to subscribers, like campaign_sends.
+DROP TABLE IF EXISTS campaign_resends CASCADE;
+CREATE TABLE IF NOT EXISTS campaign_resends (
+    campaign_id   INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    subscriber_id INTEGER NOT NULL,
+    claimed_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    sent_at       TIMESTAMP WITH TIME ZONE NULL,
+    error         TEXT NULL,
+    requested_by  TEXT NOT NULL,
+    PRIMARY KEY (campaign_id, subscriber_id)
+);
