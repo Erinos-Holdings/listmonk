@@ -7,18 +7,19 @@
        prevents the click. -->
   <!-- The link is the root and the tooltip sits inside it, exactly as every other row glyph (a
        wrapping tooltip inside the clipped strip lost its hover, 2026-12-09). `inspect-disabled`, never
-       `is-disabled` (a global rule fades that to 30%). -->
+       `is-disabled` (a global rule fades that to 30%). append-to-body: the Campaigns table scrolls
+       inside its own box, which clipped a first-row hover (as HealthChip.vue). -->
   <a v-if="!disabled" :href="linkAttrs.href" :target="linkAttrs.target" :rel="linkAttrs.rel"
     :class="['inspect-btn', `is-${spec.state}`]" :aria-label="label" :data-cy="cy"
     :data-state="spec.state" @click="$emit('activate', $event)">
-    <b-tooltip :label="label" type="is-dark">
+    <b-tooltip :label="label" type="is-dark" append-to-body>
       <b-icon v-if="icon" :icon="$props.icon" size="is-small" />
       <span v-if="text" class="inspect-text">{{ text }}</span>
     </b-tooltip>
   </a>
   <a v-else href="#" :class="['inspect-btn', `is-${spec.state}`, 'inspect-disabled']" aria-disabled="true"
     :aria-label="label" :data-cy="cy" :data-state="spec.state" @click.prevent>
-    <b-tooltip :label="label" type="is-dark">
+    <b-tooltip :label="label" type="is-dark" append-to-body>
       <b-icon v-if="icon" :icon="$props.icon" size="is-small" />
       <span v-if="text" class="inspect-text">{{ text }}</span>
     </b-tooltip>

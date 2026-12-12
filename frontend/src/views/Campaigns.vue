@@ -10,7 +10,7 @@
       <!-- Fork (integrations EDITOR-DEFAULTS-SPEC D1) -- New needs one brand in the navbar
            selector (canCreateCampaign); disabled, it is a plain button with the hover. -->
       <template v-if="$can('campaigns:manage')">
-        <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark">
+        <b-tooltip :label="$t('campaigns.needBrand')" :active="!canNew" position="is-left" type="is-dark" append-to-body>
           <b-button v-if="canNew" :to="newCampaignRoute" tag="router-link" class="btn-new page-action"
             icon-left="plus" data-cy="btn-new">
             {{ $t('globals.buttons.new') }}
@@ -442,7 +442,7 @@
             <span class="send-rate">
               <b-tooltip
                 :label="`${stats.netRate} / ${$t('campaigns.rateMinuteShort')} @ ${$utils.duration(stats.startedAt, stats.updatedAt)}`"
-                type="is-dark">
+                type="is-dark" append-to-body>
                 {{ stats.rate.toFixed(0) }} / {{ $t('campaigns.rateMinuteShort') }}
               </b-tooltip>
             </span>
@@ -475,7 +475,7 @@
             <template v-if="g.action === 'analytics'">
               <router-link v-if="$can('campaigns:get_analytics')" :key="g.action" :to="groupAnalyticsRoute(props.row)"
                 :data-cy="`group-btn-${g.action}`" :aria-label="$t(g.label)">
-                <b-tooltip :label="$t(g.tip)" type="is-dark">
+                <b-tooltip :label="$t(g.tip)" type="is-dark" append-to-body>
                   <b-icon :icon="g.icon" size="is-small" />
                 </b-tooltip>
               </router-link>
@@ -483,14 +483,14 @@
             <a v-else-if="groupGlyph(props.row, g.action).enabled" :key="g.action" href="#"
               :data-cy="`group-btn-${g.action}`" :aria-label="$t(g.label)"
               @click.prevent="onGroupAction(props.row, g.action)">
-              <b-tooltip :label="$t(groupGlyph(props.row, g.action).tip)" type="is-dark">
+              <b-tooltip :label="$t(groupGlyph(props.row, g.action).tip)" type="is-dark" append-to-body>
                 <b-icon :icon="g.icon" size="is-small" />
               </b-tooltip>
             </a>
             <a v-else :key="g.action" href="#" class="group-disabled" aria-disabled="true"
               :data-cy="`group-btn-${g.action}`"
               :aria-label="$t(g.label)" @click.prevent>
-              <b-tooltip :label="$t(groupGlyph(props.row, g.action).tip)" type="is-dark">
+              <b-tooltip :label="$t(groupGlyph(props.row, g.action).tip)" type="is-dark" append-to-body>
                 <b-icon :icon="g.icon" size="is-small" />
               </b-tooltip>
             </a>
@@ -536,7 +536,7 @@
             <a v-if="glyph(props.row) === 'start'" href="#"
               @click.prevent="$utils.confirm(null, () => changeCampaignStatus(props.row, 'running'))"
               data-cy="btn-start" :aria-label="$t('campaigns.start')">
-              <b-tooltip :label="$t('campaigns.start')" type="is-dark">
+              <b-tooltip :label="$t('campaigns.start')" type="is-dark" append-to-body>
                 <b-icon icon="rocket-launch-outline" size="is-small" />
               </b-tooltip>
             </a>
@@ -544,7 +544,7 @@
             <a v-if="canPause(props.row)" href="#"
               @click.prevent="$utils.confirm(null, () => changeCampaignStatus(props.row, 'paused'))" data-cy="btn-pause"
               :aria-label="$t('campaigns.pause')">
-              <b-tooltip :label="$t('campaigns.pause')" type="is-dark">
+              <b-tooltip :label="$t('campaigns.pause')" type="is-dark" append-to-body>
                 <b-icon icon="pause-circle-outline" size="is-small" />
               </b-tooltip>
             </a>
@@ -552,7 +552,7 @@
             <a v-if="glyph(props.row) === 'resume'" href="#"
               @click.prevent="$utils.confirm(null, () => changeCampaignStatus(props.row, 'running'))"
               data-cy="btn-resume" :aria-label="$t('campaigns.send')">
-              <b-tooltip :label="$t('campaigns.send')" type="is-dark">
+              <b-tooltip :label="$t('campaigns.send')" type="is-dark" append-to-body>
                 <b-icon icon="rocket-launch-outline" size="is-small" />
               </b-tooltip>
             </a>
@@ -560,7 +560,7 @@
             <a v-if="glyph(props.row) === 'schedule'" href="#"
               @click.prevent="$utils.confirm($t('campaigns.confirmSchedule'), () => changeCampaignStatus(props.row, 'scheduled'))"
               data-cy="btn-schedule" :aria-label="$t('campaigns.schedule')">
-              <b-tooltip :label="$t('campaigns.schedule')" type="is-dark">
+              <b-tooltip :label="$t('campaigns.schedule')" type="is-dark" append-to-body>
                 <b-icon icon="clock-start" size="is-small" />
               </b-tooltip>
             </a>
@@ -575,7 +575,7 @@
             <a v-if="canCancel(props.row)" href="#"
               @click.prevent="$utils.confirm(null, () => changeCampaignStatus(props.row, 'cancelled'))"
               data-cy="btn-cancel" :aria-label="$t('globals.buttons.cancel')">
-              <b-tooltip :label="$t('globals.buttons.cancel')" type="is-dark">
+              <b-tooltip :label="$t('globals.buttons.cancel')" type="is-dark" append-to-body>
                 <b-icon icon="cancel" size="is-small" />
               </b-tooltip>
             </a>
@@ -586,7 +586,7 @@
 
           <a href="#" @click.prevent="previewCampaign(props.row)" data-cy="btn-preview"
             :aria-label="$t('campaigns.preview')">
-            <b-tooltip :label="$t('campaigns.preview')" type="is-dark">
+            <b-tooltip :label="$t('campaigns.preview')" type="is-dark" append-to-body>
               <b-icon icon="file-find-outline" size="is-small" />
             </b-tooltip>
           </a>
@@ -595,13 +595,13 @@
                server refuses on save (no silent truncation). -->
           <a v-if="$can('campaigns:manage')" href="#" @click.prevent="promptClone(props.row)"
             data-cy="btn-clone" :aria-label="$t('globals.buttons.clone')">
-            <b-tooltip :label="$t('globals.buttons.clone')" type="is-dark">
+            <b-tooltip :label="$t('globals.buttons.clone')" type="is-dark" append-to-body>
               <b-icon icon="file-multiple-outline" size="is-small" />
             </b-tooltip>
           </a>
           <router-link v-if="$can('campaigns:get_analytics')"
             :to="{ name: 'campaignAnalytics', query: { id: props.row.id } }">
-            <b-tooltip :label="$t('globals.terms.analytics')" type="is-dark">
+            <b-tooltip :label="$t('globals.terms.analytics')" type="is-dark" append-to-body>
               <b-icon icon="chart-bar" size="is-small" />
             </b-tooltip>
           </router-link>
