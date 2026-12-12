@@ -12,6 +12,8 @@
         <router-link :to="{ name: 'campaigns' }" data-cy="group-preview-back">{{ $t('globals.terms.campaigns') }}</router-link>
         <template v-if="name"> / {{ name }}</template>
       </template>
+      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue). -->
+      <preview-scheme v-if="cards.length" v-model="scheme" />
     </page-head>
 
     <b-loading v-if="loading" active :is-full-page="false" />
@@ -20,7 +22,7 @@
       <div v-for="card in cards" :key="card.id" class="gp-card" :data-cy="`group-preview-${card.id}`">
         <template v-if="card.campaign">
           <h5 class="title is-6 gp-card-head">{{ headOf(card.campaign) }}</h5>
-          <preview-card :campaign="card.campaign" :scale="scale" />
+          <preview-card :campaign="card.campaign" :scale="scale" :scheme="scheme" />
         </template>
         <p v-else class="gp-unavailable has-text-grey" data-cy="group-preview-unavailable">
           {{ $t('campaigns.group.previewUnavailable', { id: card.id }) }}
@@ -33,18 +35,21 @@
 <script>
 import Vue from 'vue';
 import PreviewCard from '../components/PreviewCard.vue';
+import PreviewScheme from '../components/PreviewScheme.vue';
 import { parsePreviewIds, previewCards } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
-import { frameScale } from '../journeyPreview.mjs'; // eslint-disable-line import/extensions
+import { PREVIEW_SCHEME_PREF, frameScale, schemeOf } from '../journeyPreview.mjs'; // eslint-disable-line import/extensions
 import { langColumnText } from '../naming.mjs'; // eslint-disable-line import/extensions
 
 export default Vue.extend({
-  components: { PreviewCard },
+  components: { PreviewCard, PreviewScheme },
 
   data() {
     return {
       loading: false,
       results: [],
       columnWidth: 0,
+      // The cards' colour scheme: the stored choice (the switch stores a change).
+      scheme: schemeOf(this.$utils.getPref(PREVIEW_SCHEME_PREF)),
     };
   },
 

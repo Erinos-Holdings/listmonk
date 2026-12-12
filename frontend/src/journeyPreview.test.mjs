@@ -7,6 +7,7 @@ import {
   FRAME_WIDTH, STATUS_FILTERS, frameScale, isSystemGenerated, journeyColumns, parseJourneyTag, previewIds,
   previewTarget, statusMatches, stepCell, stepEntries, usageBrands,
   FRAME_HEIGHT, frameStyle, preheaderOf, previewSrc, renderBoxStyle, visualOf,
+  PREVIEW_SCHEMES, PREVIEW_SCHEME_PREF, schemeOf,
 } from './journeyPreview.mjs'; // eslint-disable-line import/extensions
 import { GUIDE_SERIES, guideDays, seriesGuide } from './brandUsage.mjs'; // eslint-disable-line import/extensions
 
@@ -227,4 +228,34 @@ test('M10: the preview card helpers -- preheader, visual, preview src, scaled bo
   assert.match(readFileSync(new URL('./components/PreviewCard.vue', import.meta.url), 'utf8'), /previewSrc\(uris\.previewCampaign, this\.campaign\.id\)/);
   assert.deepEqual(renderBoxStyle(0.5), { width: `${FRAME_WIDTH / 2}px`, height: `${FRAME_HEIGHT / 2}px` });
   assert.deepEqual(frameStyle(0.5), { transform: 'scale(0.5)', transformOrigin: 'top left' });
+});
+
+// The preview colour scheme: one switch (components/PreviewScheme.vue), one stored preference, on
+// the campaign preview modal and on both pages of preview cards.
+test('the preview scheme: its values, the stored choice, and one switch on all three previews', () => {
+  assert.deepEqual([...PREVIEW_SCHEMES], ['light', 'partial', 'full']);
+  PREVIEW_SCHEMES.forEach((s) => assert.equal(schemeOf(s), s));
+  [null, undefined, '', 'dark', 3, {}].forEach((bad) => assert.equal(schemeOf(bad), 'light'));
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  // The values are darkSim's own: a scheme it does not know would render as Light.
+  const sim = read('../email-builder/src/darkSim.js');
+  ['partial', 'full'].forEach((s) => assert.ok(sim.includes(`scheme !== '${s}'`) || sim.includes(`scheme === '${s}'`), s));
+  const sw = read('./components/PreviewScheme.vue');
+  PREVIEW_SCHEMES.forEach((s) => assert.ok(sw.includes(`value: '${s}'`), `the switch offers ${s}`));
+  assert.match(sw, /setPref\(PREVIEW_SCHEME_PREF, v\)/);
+  // Every preview uses the switch and starts from the stored choice; the pages hand it to each card.
+  ['./components/CampaignPreview.vue', './views/JourneyPreview.vue', './views/CampaignGroupPreview.vue'].forEach((f) => {
+    const src = read(f);
+    assert.match(src, /<preview-scheme [^>]*v-model="scheme"/, f);
+    assert.match(src, /scheme: schemeOf\(this\.\$utils\.getPref\(PREVIEW_SCHEME_PREF\)\)/, f);
+    assert.doesNotMatch(src, /<b-radio-button[^>]*scheme/, `${f}: no hand-built scheme buttons`);
+  });
+  ['./views/JourneyPreview.vue', './views/CampaignGroupPreview.vue'].forEach((f) => {
+    assert.match(read(f), /<preview-card[^>]*:scheme="scheme"/, f);
+  });
+  assert.equal(PREVIEW_SCHEME_PREF, 'previewScheme');
+  // The card keeps the sandbox without allow-same-origin and its lazy light src.
+  const card = read('./components/PreviewCard.vue');
+  assert.match(card, /<iframe :src="src" :srcdoc="srcdoc"[^>]*sandbox="allow-scripts" loading="lazy"/);
+  assert.doesNotMatch(card, /allow-same-origin"/);
 });

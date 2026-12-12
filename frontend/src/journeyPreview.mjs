@@ -243,6 +243,18 @@ export function frameStyle(scale) {
   return { transform: `scale(${scale})`, transformOrigin: 'top left' };
 }
 
+// --- The preview colour scheme (components/PreviewScheme.vue) ---
+// The Light / Dark (Gmail-style) / Dark (Outlook-style) switch of the campaign preview modal and of
+// both pages of preview cards. The values are email-builder/src/darkSim.js::applyScheme's; the choice
+// is one stored preference (PREVIEW_SCHEME_PREF), so it follows the user from one preview to the next.
+export const PREVIEW_SCHEMES = Object.freeze(['light', 'partial', 'full']);
+export const PREVIEW_SCHEME_PREF = 'previewScheme';
+
+// A stored preference as a scheme: anything that is not one of the three is Light.
+export function schemeOf(pref) {
+  return PREVIEW_SCHEMES.includes(pref) ? pref : 'light';
+}
+
 // USAGE-PREVIEW-LANG D2 (replacing JOURNEY-PREVIEW D2's usageTarget): a Usage row's preview glyph
 // route -- that row's brand (defined in brandUsage.mjs, beside previewGlyph, so the two modules
 // import in one direction only).

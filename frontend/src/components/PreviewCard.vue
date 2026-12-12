@@ -23,7 +23,10 @@
     <slot />
     <div class="jp-render-box">
       <div class="jp-render" :style="boxStyle">
-        <iframe :src="src" :title="campaign.name" sandbox="allow-scripts" loading="lazy"
+        <!-- Light is the frame's own src, lazily loaded as ever. A dark scheme is the same preview
+             fetched once and shown through srcdoc (the sandbox stays without allow-same-origin, so
+             the page cannot restyle a loaded frame -- CampaignPreview.vue's reason). -->
+        <iframe :src="src" :srcdoc="srcdoc" :title="campaign.name" sandbox="allow-scripts" loading="lazy"
           :width="frameWidth" :height="frameHeight" :style="transform" />
       </div>
     </div>
@@ -36,6 +39,12 @@ import {
   FRAME_HEIGHT, FRAME_WIDTH, frameStyle, preheaderOf, previewSrc, renderBoxStyle, visualOf,
 } from '../journeyPreview.mjs'; // eslint-disable-line import/extensions
 import { uris } from '../constants';
+// The dark simulation, by relative path for CampaignPreview.vue's reason (a sibling workspace).
+// eslint-disable-next-line import/no-relative-packages
+import { applyScheme } from '../../email-builder/src/darkSim';
+
+// A card starts its dark-scheme read when it comes within this distance of the viewport.
+const NEAR_MARGIN = '800px';
 
 export default Vue.extend({
   name: 'PreviewCard',
@@ -45,13 +54,93 @@ export default Vue.extend({
     campaign: { type: Object, required: true },
     // journeyPreview.mjs::frameScale of the page's measured column.
     scale: { type: Number, default: 1 },
+    // The page's colour scheme (components/PreviewScheme.vue): light, partial or full.
+    scheme: { type: String, default: 'light' },
   },
 
   data() {
-    return { frameWidth: FRAME_WIDTH, frameHeight: FRAME_HEIGHT };
+    return {
+      frameWidth: FRAME_WIDTH,
+      frameHeight: FRAME_HEIGHT,
+      // The preview HTML, read once for a dark scheme; `failed` keeps the card on its light src.
+      html: null,
+      failed: false,
+      reading: false,
+      // Near the viewport (a page can hold dozens of cards; only those in reach are read).
+      near: false,
+    };
+  },
+
+  watch: {
+    scheme: 'readForScheme',
+    near: 'readForScheme',
+    // Another campaign in the same card (a status or language change): its own document.
+    src() {
+      this.html = null;
+      this.failed = false;
+      this.readForScheme();
+    },
+  },
+
+  mounted() {
+    if (typeof IntersectionObserver === 'undefined') {
+      this.near = true;
+      return;
+    }
+    this.nearObserver = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        this.near = true;
+        this.nearObserver.disconnect();
+      }
+    }, { rootMargin: NEAR_MARGIN });
+    this.nearObserver.observe(this.$el);
+  },
+
+  beforeDestroy() {
+    if (this.nearObserver) {
+      this.nearObserver.disconnect();
+    }
+  },
+
+  methods: {
+    // The same GET the frame's src makes, read as text so a dark scheme can be applied. A failed
+    // read leaves the card showing its light render, never a blank frame.
+    readForScheme() {
+      if (this.scheme === 'light' || !this.near || this.html !== null || this.failed || this.reading) {
+        return;
+      }
+      const { src } = this;
+      this.reading = true;
+      fetch(src, { credentials: 'same-origin' }).then((resp) => {
+        if (!resp.ok) {
+          throw new Error(`${resp.status}`);
+        }
+        return resp.text();
+      }).then((html) => {
+        if (src === this.src) {
+          this.html = html;
+        }
+      }).catch(() => {
+        if (src === this.src) {
+          this.failed = true;
+        }
+      })
+        .finally(() => {
+          this.reading = false;
+          // The campaign changed while this read was out: read the new one.
+          if (src !== this.src) {
+            this.readForScheme();
+          }
+        });
+    },
   },
 
   computed: {
+    // The dark document, or null for the frame's own src (Light, and until the read lands).
+    srcdoc() {
+      return (this.scheme !== 'light' && this.html !== null) ? applyScheme(this.html, this.scheme) : null;
+    },
+
     preheader() {
       return preheaderOf(this.campaign);
     },

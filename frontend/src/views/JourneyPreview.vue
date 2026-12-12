@@ -27,6 +27,8 @@
           <option v-for="f in statusFilters" :key="f.value" :value="f.value">{{ $t(f.label) }}</option>
         </b-select>
       </b-field>
+      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue). -->
+      <preview-scheme v-if="sections.length" v-model="scheme" />
     </page-head>
 
     <b-loading v-if="loading" active :is-full-page="false" />
@@ -55,7 +57,8 @@
             </div>
             <!-- Integrations CAMPAIGN-GROUP-MANAGE-SPEC D5 -- the shared card (subject — preheader,
                  visual direction, name + ID, the rendered email); this page's extras in its slot. -->
-            <preview-card v-if="s.preview && s.preview.campaign" :campaign="s.preview.campaign" :scale="scale">
+            <preview-card v-if="s.preview && s.preview.campaign" :campaign="s.preview.campaign" :scale="scale"
+              :scheme="scheme">
               <!-- USAGE-PREVIEW-LANG-SPEC D4: under All, the step's other languages. -->
               <p v-if="s.preview.otherLangs" class="jp-meta" data-cy="journey-other-langs">
                 {{ $t('journeyPreview.otherLangs', { n: s.preview.otherLangs }) }}
@@ -89,12 +92,13 @@ import { mapGetters } from 'vuex';
 import { brandLabelOf, filterBrandRows, filterRowsByLaunch } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import { guideColumnsFit } from '../brandUsage.mjs'; // eslint-disable-line import/extensions
 import {
-  STATUS_FILTERS, frameScale, journeyColumns, previewIds, usageBrands,
+  PREVIEW_SCHEME_PREF, STATUS_FILTERS, frameScale, journeyColumns, previewIds, schemeOf, usageBrands,
 } from '../journeyPreview.mjs'; // eslint-disable-line import/extensions
 import PreviewCard from '../components/PreviewCard.vue';
+import PreviewScheme from '../components/PreviewScheme.vue';
 
 export default Vue.extend({
-  components: { PreviewCard },
+  components: { PreviewCard, PreviewScheme },
 
   data() {
     return {
@@ -106,6 +110,8 @@ export default Vue.extend({
       // USAGE-PREVIEW-LANG D3: the status dropdown -- local state, default All, not in the query.
       status: 'all',
       statusFilters: STATUS_FILTERS,
+      // The cards' colour scheme: the stored choice (the switch stores a change).
+      scheme: schemeOf(this.$utils.getPref(PREVIEW_SCHEME_PREF)),
       // The three series side by side (guideColumnsFit) or stacked; the measured column width.
       split: true,
       columnWidth: 0,

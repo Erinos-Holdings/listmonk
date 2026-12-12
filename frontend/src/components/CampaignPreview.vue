@@ -7,17 +7,7 @@
             <h4>{{ title }}</h4>
             <!-- Fork (dark-mode readiness) -- DARK-MODE-SPEC D2. -->
             <div v-if="canSimulate" class="preview-scheme">
-              <b-field class="segmented">
-                <b-radio-button v-model="scheme" native-value="light" size="is-small" data-cy="scheme-light">
-                  {{ $t('campaigns.previewSchemeLight') }}
-                </b-radio-button>
-                <b-radio-button v-model="scheme" native-value="partial" size="is-small" data-cy="scheme-partial">
-                  {{ $t('campaigns.previewSchemePartial') }}
-                </b-radio-button>
-                <b-radio-button v-model="scheme" native-value="full" size="is-small" data-cy="scheme-full">
-                  {{ $t('campaigns.previewSchemeFull') }}
-                </b-radio-button>
-              </b-field>
+              <preview-scheme v-model="scheme" />
               <p class="is-size-7 has-text-grey">{{ $t('campaigns.previewSchemeHelp') }}</p>
             </div>
           </header>
@@ -57,11 +47,13 @@ import { uris } from '../constants';
 // SPA, so there is no package specifier to import it by.
 // eslint-disable-next-line import/no-relative-packages
 import { applyScheme } from '../../email-builder/src/darkSim';
-
-const SCHEMES = ['light', 'partial', 'full'];
+import { PREVIEW_SCHEME_PREF, schemeOf } from '../journeyPreview.mjs'; // eslint-disable-line import/extensions
+import PreviewScheme from './PreviewScheme.vue';
 
 export default {
   name: 'CampaignPreview',
+
+  components: { PreviewScheme },
 
   props: {
     isPost: { type: Boolean, default: false },
@@ -87,7 +79,6 @@ export default {
   },
 
   data() {
-    const pref = this.$utils.getPref('previewScheme');
     return {
       isVisible: true,
       isLoading: true,
@@ -100,13 +91,13 @@ export default {
       // Set when the fetch fails and the browser's own form/src path took over: the
       // simulation has no document to work on, so the control is hidden.
       usedFallback: false,
-      scheme: SCHEMES.includes(pref) ? pref : 'light',
+      // The stored choice; the switch (PreviewScheme.vue) stores a change.
+      scheme: schemeOf(this.$utils.getPref(PREVIEW_SCHEME_PREF)),
     };
   },
 
   watch: {
-    scheme(s) {
-      this.$utils.setPref('previewScheme', s);
+    scheme() {
       this.renderScheme();
     },
   },
