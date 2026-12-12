@@ -407,8 +407,14 @@ func (s *Session) Start() {
 		)
 		if s.opt.Mode == ModeSubscribe && s.opt.Merge == MergeFill {
 			// Fork (import presets) -- $7 is the placeholder name for this email, so the
-			// statement can tell "no information" from a real stored name.
-			err = stmt.QueryRow(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, PlaceholderName(sub.Email)).Scan(&rUUID, &rID, &skipped)
+			// statement can tell "no information" from a real stored name. Fork (IMPORT-SHEET-SPEC
+			// D6) -- a BLANK incoming name passes "" instead: a real stored name can equal the
+			// placeholder ("John Smith" for john.smith@), and a blank cell must never change it.
+			ph := PlaceholderName(sub.Email)
+			if sub.Name == "" {
+				ph = ""
+			}
+			err = stmt.QueryRow(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, ph).Scan(&rUUID, &rID, &skipped)
 		} else if s.opt.Mode == ModeSubscribe {
 			err = stmt.QueryRow(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, s.opt.OverwriteUserInfo, s.opt.OverwriteSubStatus).Scan(&rUUID, &rID, &skipped)
 		} else if s.opt.Mode == ModeBlocklist {

@@ -5,6 +5,13 @@
       <template #title>
         {{ $t('import.title') }}
       </template>
+      <!-- Fork (integrations IMPORT-SHEET-SPEC D7, D11) -- the template the form reads. -->
+      <template #end>
+        <b-button tag="a" href="/api/import/subscribers/sheet/template" download class="page-action"
+          icon-left="download" data-cy="btn-sheet-template">
+          {{ $t('import.sheet.downloadTemplate') }}
+        </b-button>
+      </template>
     </page-head>
     <b-loading :active="isLoading" />
 
@@ -176,8 +183,15 @@
       </div>
     </section>
 
+    <!-- Fork (integrations IMPORT-SHEET-SPEC D11) -- the plain-column sheet import: options, a file,
+         Preview (writes nothing), then Confirm. The decisions live in importSheet.mjs. -->
     <section v-if="isFree()" class="wrap">
-      <form @submit.prevent="onUpload" class="box">
+      <!-- D13 -- the standing one-off notice: every user, both modes, not dismissible. -->
+      <b-message type="is-warning" :closable="false" class="mb-4" data-cy="one-off-banner">
+        {{ $t('import.oneOffBanner') }}
+      </b-message>
+
+      <form @submit.prevent="onPreview" class="box">
         <div>
           <div class="columns">
             <div class="column">
@@ -186,67 +200,40 @@
                   <b-radio v-model="form.mode" name="mode" native-value="subscribe" data-cy="check-subscribe">
                     {{ $t('import.subscribe') }}
                   </b-radio>
+                  <p class="help">{{ $t('import.sheet.modeSubscribeHelp') }}</p>
                   <!-- Fork (brand opt-out guard, D10) -- a brand manager imports in subscribe mode only. -->
                   <template v-if="!brandScoped">
-                    <br />
                     <b-radio v-model="form.mode" name="mode" native-value="blocklist" data-cy="check-blocklist">
                       {{ $t('import.blocklist') }}
                     </b-radio>
+                    <p class="help">{{ $t('import.sheet.modeBlocklistHelp') }}</p>
                   </template>
                 </div>
               </b-field>
             </div>
-            <div class="column">
-              <b-field :label="$t('globals.fields.status')" :addons="false">
-                <template v-if="form.mode === 'subscribe'">
+            <!-- Status: subscribe mode only (blocklist mode has one value). Confirmed is the default. -->
+            <div class="column" v-if="form.mode === 'subscribe'">
+              <b-field :label="$t('globals.fields.status')" :addons="false" :message="$t('import.sheet.statusHelp')">
+                <div>
+                  <b-radio v-model="form.subStatus" name="subStatus" native-value="confirmed" data-cy="check-confirmed">
+                    {{ $t('subscribers.status.confirmed') }}
+                  </b-radio>
+                  <p class="help">{{ $t('import.sheet.statusConfirmedHelp') }}</p>
                   <b-radio v-model="form.subStatus" name="subStatus" native-value="unconfirmed"
                     data-cy="check-unconfirmed">
                     {{ $t('subscribers.status.unconfirmed') }}
                   </b-radio>
-                  <b-radio v-model="form.subStatus" name="subStatus" native-value="confirmed" data-cy="check-confirmed">
-                    {{ $t('subscribers.status.confirmed') }}
-                  </b-radio>
-                </template>
-
-                <b-radio v-else v-model="form.subStatus" name="subStatus" native-value="unsubscribed"
-                  data-cy="check-unsubscribed">
-                  {{ $t('subscribers.status.unsubscribed') }}
-                </b-radio>
-              </b-field>
-            </div>
-
-            <div class="column">
-              <b-field :label="$t('import.csvDelim')" :message="$t('import.csvDelimHelp')" class="delimiter">
-                <b-input v-model="form.delim" name="delim" placeholder="," maxlength="1" required />
+                  <p class="help">{{ $t('import.sheet.statusUnconfirmedHelp') }}</p>
+                </div>
               </b-field>
             </div>
           </div>
 
-          <!-- Fork (brand opt-out guard, D10) -- a brand manager's import never overwrites: the
-               server forces all three overwrite fields off, so the switches are not shown. -->
+          <!-- Fork (brand opt-out guard, D10) -- a brand manager's import fills and changes nothing on
+               existing people (the stock statement, server-enforced). -->
           <b-message v-if="brandScoped" type="is-info" class="mb-4" data-cy="brand-scope-help">
             {{ $t('import.brandScopeHelp') }}
           </b-message>
-          <div v-else class="columns">
-            <div class="column is-4">
-              <b-field v-if="form.mode === 'subscribe'" :label="$t('import.overwriteUserInfo')"
-                :message="$t('import.overwriteUserInfoHelp')">
-                <div>
-                  <b-switch v-model="form.overwriteUserInfo" name="overwriteUserInfo" data-cy="overwrite-user-info" />
-                </div>
-              </b-field>
-            </div>
-
-            <div class="column">
-              <b-field v-if="form.mode === 'subscribe'" :label="$t('import.overwriteSubStatus')"
-                :message="$t('import.overwriteSubStatusHelp')">
-                <div>
-                  <b-switch v-model="form.overwriteSubStatus" name="overwriteSubStatus"
-                    data-cy="overwrite-sub-status" />
-                </div>
-              </b-field>
-            </div>
-          </div>
 
           <!-- Fork (evergreen) -- imported people are not new; keep automatic campaigns off them. -->
           <div class="columns" v-if="form.mode === 'subscribe'">
@@ -264,13 +251,13 @@
             :selected="form.lists" :all="targetLists" />
           <hr />
 
-          <b-field :label="$t('import.csvFile')" label-position="on-border">
-            <b-upload v-model="form.file" drag-drop expanded>
+          <b-field :label="$t('import.sheet.fileLabel')" label-position="on-border">
+            <b-upload v-model="form.file" drag-drop expanded accept=".csv">
               <div class="has-text-centered section">
                 <p>
                   <b-icon icon="file-upload-outline" size="is-large" />
                 </p>
-                <p>{{ $t('import.csvFileHelp') }}</p>
+                <p>{{ $t('import.sheet.fileHelp') }}</p>
               </div>
             </b-upload>
           </b-field>
@@ -279,11 +266,44 @@
               {{ form.file.name }}
             </b-tag>
           </div>
-          <div class="buttons">
-            <b-button native-type="submit" type="is-primary"
-              :disabled="!form.file || (form.mode === 'subscribe' && form.lists.length === 0)" :loading="isProcessing">
-              {{ $t('import.upload') }}
+
+          <div v-if="!shownPreview" class="buttons">
+            <b-button native-type="submit" type="is-primary" :disabled="!previewAllowed" :loading="isProcessing"
+              data-cy="btn-sheet-preview">
+              {{ $t('import.preset.preview') }}
             </b-button>
+          </div>
+
+          <!-- The preview (D8): counts, the selected lists, the warnings, then Confirm or Cancel. -->
+          <div v-else class="sheet-preview" data-cy="sheet-preview">
+            <table class="table is-fullwidth is-narrow preset-preview">
+              <tbody>
+                <tr v-for="r in previewSummary" :key="r.key">
+                  <th>{{ $t(r.key) }}</th>
+                  <td :class="{ 'has-text-danger': r.warn }">{{ r.value }}</td>
+                </tr>
+                <tr v-for="l in previewLists" :key="`list-${l.id}`">
+                  <th>{{ l.name }}</th>
+                  <td>
+                    {{ $t('import.sheet.listCounts', { already: l.already, add: l.willAdd, optout: l.skippedOptout }) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <b-message v-for="w in previewWarnings" :key="w.key + (w.params.list || '')" type="is-warning"
+              :closable="false" class="mb-3" data-cy="sheet-warning">
+              {{ $t(w.key, w.params) }}
+              <ul v-if="w.items.length" class="sheet-warning-items">
+                <li v-for="(it, i) in w.items" :key="i">{{ it }}</li>
+              </ul>
+            </b-message>
+            <div class="buttons">
+              <b-button type="is-primary" :disabled="!confirmAllowed" :loading="isProcessing"
+                data-cy="btn-sheet-confirm" @click="onConfirm">
+                {{ $t('import.preset.confirm') }}
+              </b-button>
+              <b-button @click="discardPreview">{{ $t('import.preset.cancel') }}</b-button>
+            </div>
           </div>
         </div>
       </form>
@@ -293,11 +313,17 @@
         <h5 class="title is-size-6">
           {{ $t('import.instructions') }}
         </h5>
-        <p>{{ $t('import.instructionsHelp') }}</p>
+        <p>{{ $t('import.sheet.instructionsHelp') }}</p>
         <br />
         <blockquote class="csv-example">
-          <code class="csv-headers"> <span>email,</span> <span>name,</span> <span>attributes</span></code>
+          <code class="csv-headers">
+            <span v-for="(h, i) in sheetHeaders" :key="h">{{ h }}{{ i < sheetHeaders.length - 1 ? ',' : '' }}</span>
+          </code>
         </blockquote>
+        <br />
+        <p>{{ $t('import.sheet.columnsHelp') }}</p>
+        <p>{{ $t('import.sheet.langHelp', { codes: langCodes }) }}</p>
+        <p>{{ $t('import.sheet.existingHelp') }}</p>
 
         <hr />
 
@@ -306,6 +332,12 @@
         </h5>
 
         <pre class="csv-example" v-text="example" />
+        <p>
+          <router-link :to="{ name: 'doc', params: { slug: 'sending-a-campaign' }, hash: '#send-to-a-sheet' }"
+            data-cy="sheet-guide-link">
+            {{ $t('import.sheet.guideLink') }}
+          </router-link>
+        </p>
       </div>
     </section><!-- upload //-->
 
@@ -356,6 +388,11 @@ import brandScopeMixin from '../brandScopeMixin';
 import { filterByIds, presetNoticeBrand, scopeUnion } from '../brandScope.mjs'; // eslint-disable-line import/extensions
 import { addableLists } from '../campaignListUx.mjs'; // eslint-disable-line import/extensions
 import { isBrandScopedImporter } from '../accessPolicy.mjs'; // eslint-disable-line import/extensions
+import {
+  canConfirm, canPreview, defaultStatus, freshForm, isPreviewStale, listRows, previewKey, sheetParams,
+  summaryRows, warnings,
+} from '../importSheet.mjs'; // eslint-disable-line import/extensions
+import { CAMPAIGN_LANGS } from '../langs';
 
 export default Vue.extend({
   components: {
@@ -374,18 +411,12 @@ export default Vue.extend({
 
   data() {
     return {
-      form: {
-        mode: 'subscribe',
-        subStatus: 'unconfirmed',
-        delim: ',',
-        lists: [],
-        overwriteUserInfo: false,
-        overwriteSubStatus: false,
-        // Fork (evergreen) -- imported subscribers are not new; default ON.
-        backfill: true,
-        file: null,
-        example: '',
-      },
+      // Fork (IMPORT-SHEET-SPEC D11) -- importSheet.mjs::freshForm (Confirmed is the default).
+      form: freshForm(),
+      example: '',
+
+      // The shown sheet preview and the form key it was made for (null until Preview).
+      sheet: { preview: null, key: null },
 
       // Fork (import presets) -- the active preset panel: which preset, the dropped file,
       // and the server's preview (null until Preview is clicked).
@@ -404,20 +435,64 @@ export default Vue.extend({
 
   watch: {
     'form.mode': function formMode() {
-      // Select the appropriate status radio whenever mode changes.
-      this.$nextTick(() => {
-        if (this.form.mode === 'subscribe') {
-          this.form.subStatus = 'unconfirmed';
-        } else {
-          this.form.subStatus = 'unsubscribed';
-        }
-      });
+      // Select the mode's default status whenever mode changes (Confirmed on return to Subscribe).
+      this.form.subStatus = defaultStatus(this.form.mode);
+    },
+
+    // Changing the mode, status, lists, the not-new switch or the file discards a shown preview.
+    formKey() {
+      if (this.sheet.preview && isPreviewStale(this.sheet, this.form)) {
+        this.discardPreview();
+      }
     },
   },
 
   methods: {
     clearFile() {
       this.form.file = null;
+    },
+
+    discardPreview() {
+      this.sheet = { preview: null, key: null };
+    },
+
+    // The multipart body for the sheet routes: the file and the params (importSheet.mjs).
+    sheetBody(hash) {
+      const body = new FormData();
+      body.set('params', JSON.stringify(sheetParams(this.form)));
+      body.set('file', this.form.file, this.form.file.name);
+      if (hash) {
+        body.set('content_hash', hash);
+      }
+      return body;
+    },
+
+    onPreview() {
+      if (!this.previewAllowed) {
+        return;
+      }
+      this.isProcessing = true;
+      const key = previewKey(this.form);
+      this.$api.previewImportSheet(this.sheetBody()).then((data) => {
+        this.isProcessing = false;
+        this.sheet = { preview: data, key };
+      }, () => {
+        this.isProcessing = false;
+      });
+    },
+
+    onConfirm() {
+      if (!this.confirmAllowed) {
+        return;
+      }
+      this.isProcessing = true;
+      this.$api.importSheet(this.sheetBody(this.sheet.preview.content_hash)).then(() => {
+        this.$utils.toast(this.$t('import.importStarted'));
+        this.discardPreview();
+        this.pollStatus();
+      }, () => {
+        this.isProcessing = false;
+      });
     },
 
     // Fork (import presets).
@@ -538,66 +613,22 @@ export default Vue.extend({
       this.isProcessing = true;
       this.$api.stopImport().then(() => {
         this.pollStatus();
-        this.form.file = null;
+        this.resetForm();
       });
     },
 
+    // A plain example: no JSON anywhere (D11).
     renderExample() {
-      const h = 'email,name,attributes\n'
-        + 'user1@mail.com,"User One","{""age"": 42, ""planet"": ""Mars""}"\n'
-        + 'user2@mail.com,"User Two","{""age"": 24, ""job"": ""Time Traveller""}"';
-
-      this.example = h;
+      this.example = 'email,name,lang\n'
+        + 'ana@example.com,Ana Lopez,es\n'
+        + 'sam@example.com,Sam Lee,\n'
+        + 'claire@example.com,,fr';
     },
 
+    // Back to the defaults (Confirmed), with no preview shown.
     resetForm() {
-      this.form.mode = 'subscribe';
-      this.form.overwriteUserInfo = false;
-      this.form.overwriteSubStatus = false;
-      this.form.backfill = true;
-      this.form.file = null;
-      this.form.lists = [];
-      this.form.subStatus = 'unconfirmed';
-      this.form.delim = ',';
-    },
-
-    onUpload() {
-      if (this.form.mode === 'subscribe' && this.form.overwriteSubStatus) {
-        this.$utils.confirm(this.$t('import.subscribeWarning'), this.onSubmit, this.resetForm);
-        return;
-      }
-
-      this.onSubmit();
-    },
-
-    onSubmit() {
-      this.isProcessing = true;
-
-      // Prepare the upload payload.
-      const params = new FormData();
-      params.set('params', JSON.stringify({
-        mode: this.form.mode,
-        subscription_status: this.form.subStatus,
-        delim: this.form.delim,
-        lists: this.form.lists.map((l) => l.id),
-        // Fork (brand opt-out guard, D10) -- off for a brand manager (the server forces it too).
-        overwrite_userinfo: !this.brandScoped && this.form.overwriteUserInfo,
-        overwrite_subscription_status: !this.brandScoped && this.form.overwriteSubStatus,
-        backfill: this.form.backfill,
-      }));
-      params.set('file', this.form.file);
-
-      // Post.
-      this.$api.importSubscribers(params).then(() => {
-        // On file upload, show a confirmation.
-        this.$utils.toast(this.$t('import.importStarted'));
-
-        // Start polling status.
-        this.pollStatus();
-      }, () => {
-        this.isProcessing = false;
-        this.form.file = null;
-      });
+      this.form = freshForm();
+      this.discardPreview();
     },
   },
 
@@ -605,7 +636,7 @@ export default Vue.extend({
     ...mapState(['lists', 'serverConfig', 'profile']),
 
     // Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D10) -- a brand manager
-    // without subscribers:import: subscribe mode only, no overwrites, no presets.
+    // without subscribers:import: subscribe mode only, nothing filled on existing people, no presets.
     brandScoped() {
       return isBrandScopedImporter(this.profile);
     },
@@ -618,6 +649,45 @@ export default Vue.extend({
     targetLists() {
       const ids = scopeUnion(this.scopeListIds, [this.form.lists]);
       return addableLists(filterByIds(this.lists, ids));
+    },
+
+    // Fork (IMPORT-SHEET-SPEC D11) -- the sheet form's derived state (importSheet.mjs).
+    formKey() {
+      return previewKey(this.form);
+    },
+
+    shownPreview() {
+      return isPreviewStale(this.sheet, this.form) ? null : this.sheet.preview;
+    },
+
+    previewAllowed() {
+      return canPreview(this.form);
+    },
+
+    confirmAllowed() {
+      return canConfirm(this.sheet, this.form);
+    },
+
+    previewSummary() {
+      return this.shownPreview ? summaryRows(this.shownPreview) : [];
+    },
+
+    previewLists() {
+      return this.shownPreview ? listRows(this.shownPreview) : [];
+    },
+
+    previewWarnings() {
+      return this.shownPreview ? warnings(this.shownPreview) : [];
+    },
+
+    // The columns: the parser's own set from /api/config (email,name,lang today).
+    sheetHeaders() {
+      const s = this.serverConfig.import_sheet;
+      return s && s.headers && s.headers.length ? s.headers : ['email', 'name', 'lang'];
+    },
+
+    langCodes() {
+      return CAMPAIGN_LANGS.map((l) => l.code).join(', ');
     },
 
     // Fork (global brand, D3) -- the preset preview's list brand for the notice.
@@ -653,6 +723,11 @@ export default Vue.extend({
 .preset-preview th {
   white-space: nowrap;
   width: 1%;
+}
+/* Fork (IMPORT-SHEET-SPEC D11) */
+.sheet-warning-items {
+  margin: 0.25rem 0 0 1rem;
+  list-style: disc;
 }
 .preset-details {
   margin-top: 0.25rem;

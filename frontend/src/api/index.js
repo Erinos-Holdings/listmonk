@@ -507,6 +507,21 @@ export const getImportLogs = async () => http.get(
 
 export const stopImport = () => http.delete('/api/import/subscribers');
 
+// Fork (integrations IMPORT-SHEET-SPEC D4) -- the plain-column sheet import the Import page's form
+// uses: a preview that writes nothing, then the confirm with the preview's content_hash. Responses
+// keep their snake_case keys (importSheet.mjs reads them as the server sends them).
+export const previewImportSheet = (data) => http.post(
+  '/api/import/subscribers/sheet/preview',
+  data,
+  { camelCase: false },
+);
+
+export const importSheet = (data) => http.post(
+  '/api/import/subscribers/sheet',
+  data,
+  { camelCase: false },
+);
+
 // Fork (import presets). Responses keep their snake_case keys (they are shown, not bound).
 export const previewImportPreset = (key, data) => http.post(
   `/api/import/subscribers/preset/${encodeURIComponent(key)}/preview`,

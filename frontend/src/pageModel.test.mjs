@@ -139,7 +139,7 @@ const UNCAPTIONED_TABLES = {
   'views/CampaignAnalytics.vue': [3, 'per-campaign detail tables (orders, location, clients) scoped by the campaign picker'],
   'views/CampaignReview.vue': [1, "the Inspect window's structure table: one campaign"],
   'views/Dashboard.vue': [4, 'Overview tiles (subscriber grid, Location, Email clients, client tiers): dashboard cards, not a listing'],
-  'views/Import.vue': [1, "the import preset's sample preview, not a listing"],
+  'views/Import.vue': [2, "the import preset's and the sheet import's previews: one file's counts, not a listing"],
   'views/RoleForm.vue': [1, 'modal: the permission grid'],
   'views/Roles.vue': [1, 'roles are account-wide; no brand or language filter applies'],
   'views/SmsAdmin.vue': [2, 'short links and SMS promo codes are not scoped by the global brand/language selection'],

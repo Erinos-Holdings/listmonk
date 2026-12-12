@@ -271,6 +271,30 @@ func TestPresetFillStatement(t *testing.T) {
 	}
 }
 
+// integrations IMPORT-SHEET-SPEC I9b -- a preset (MergeFill) SESSION with a blank incoming name
+// leaves a stored name equal to the email-derived placeholder unchanged ("John Smith" for
+// john.smith@ is a real name): Session.Start passes "" as $7 for a blank name. A non-blank file
+// name still fills a placeholder-equal stored name (the statement is unchanged).
+func TestPresetBlankNameKeepsPlaceholderEqualName(t *testing.T) {
+	h := newPresetHarness(t)
+	h.db.MustExec(`INSERT INTO subscribers (uuid, email, name, attribs) VALUES
+		(gen_random_uuid(), 'john.smith@example.test', 'John Smith', '{}'),
+		(gen_random_uuid(), 'amy@example.test', 'Amy', '{}'),
+		(gen_random_uuid(), 'bo.lee@example.test', 'Bo Lee', '{}')`)
+	data := []byte("earner_name,earner_email,earner_locale,earned_from_site_url\r\n" +
+		",john.smith@example.test,,\r\n" +
+		"  ,amy@example.test,en-US,\r\n" +
+		"Robert Lee,bo.lee@example.test,,\r\n")
+	h.runPreset("090426_rewards_bundle_list.csv", data)
+	for email, want := range map[string]string{
+		"john.smith@example.test": "John Smith", "amy@example.test": "Amy", "bo.lee@example.test": "Robert Lee",
+	} {
+		if name, _, _ := h.sub(email); name != want {
+			t.Errorf("%s: name %q want %q", email, name, want)
+		}
+	}
+}
+
 // I5 -- re-running the same file changes nothing but updated_at. Also I16 end to end.
 func TestPresetImportIdempotent(t *testing.T) {
 	h := newPresetHarness(t)

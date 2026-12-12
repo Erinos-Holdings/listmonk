@@ -894,6 +894,9 @@ func ResolveList(ctx context.Context, db Querier, name string) (ListInfo, error)
 type existingSub struct {
 	name string
 	lang string
+	// Fork (IMPORT-SHEET-SPEC D8) -- the sheet preview's per-list and blocklist counts.
+	id     int
+	status string
 }
 
 // existingByEmail looks the given (lowercased) emails up by LOWER(email) in one query.
@@ -902,7 +905,7 @@ func existingByEmail(ctx context.Context, db Querier, emails []string) (map[stri
 	if len(emails) == 0 {
 		return out, nil
 	}
-	rows, err := db.QueryContext(ctx, `SELECT LOWER(email), name, COALESCE(attribs->>'lang', '') FROM subscribers WHERE LOWER(email) = ANY($1)`, pq.Array(emails))
+	rows, err := db.QueryContext(ctx, `SELECT LOWER(email), name, COALESCE(attribs->>'lang', ''), id, status FROM subscribers WHERE LOWER(email) = ANY($1)`, pq.Array(emails))
 	if err != nil {
 		return nil, err
 	}
@@ -910,7 +913,7 @@ func existingByEmail(ctx context.Context, db Querier, emails []string) (map[stri
 	for rows.Next() {
 		var email string
 		var s existingSub
-		if err := rows.Scan(&email, &s.name, &s.lang); err != nil {
+		if err := rows.Scan(&email, &s.name, &s.lang, &s.id, &s.status); err != nil {
 			return nil, err
 		}
 		out[email] = s
@@ -962,7 +965,8 @@ func Preview(ctx context.Context, db Querier, im *Importer, p *Preset, filename 
 			continue
 		}
 		res.Existing++
-		if (ex.name == "" || ex.name == PlaceholderName(s.Email)) && s.Name != ex.name {
+		// Fork (IMPORT-SHEET-SPEC D6) -- a blank file name fills nothing (Session.Start's $7 rule).
+		if s.Name != "" && (ex.name == "" || ex.name == PlaceholderName(s.Email)) && s.Name != ex.name {
 			res.WillFillName = append(res.WillFillName, FillName{Email: s.Email, From: ex.name, To: s.Name})
 		}
 		if l, ok := s.Attribs["lang"].(string); ok && l != "" && strings.TrimSpace(ex.lang) == "" {

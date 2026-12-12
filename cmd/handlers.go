@@ -192,6 +192,11 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// in the handler) because the target list may not exist yet.
 		g.POST("/api/import/subscribers/preset/:key/preview", pm(a.ImportPresetPreview, "subscribers:import"))
 		g.POST("/api/import/subscribers/preset/:key", pm(a.ImportPresetStart, "subscribers:import"))
+		// Fork (integrations IMPORT-SHEET-SPEC D4) -- the plain-column sheet import; checked in the
+		// handlers like the stock import (importAccess, and importStartOpt on preview and confirm).
+		g.GET("/api/import/subscribers/sheet/template", a.ImportSheetTemplate)
+		g.POST("/api/import/subscribers/sheet/preview", a.ImportSheetPreview)
+		g.POST("/api/import/subscribers/sheet", a.ImportSheet)
 
 		// Individual list permissions are applied directly within handleGetLists.
 		g.GET("/api/lists", a.GetLists)

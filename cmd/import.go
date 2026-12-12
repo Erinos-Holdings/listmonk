@@ -21,8 +21,7 @@ func (a *App) ImportSubscribers(c echo.Context) error {
 	// Fork (brand opt-out guard, integrations BRAND-OPTOUT-GUARD-SPEC D10) -- subscribers:import, or a
 	// brand-scoped importer within limits.
 	user := auth.GetUser(c)
-	scoped, err := a.importAccess(user)
-	if err != nil {
+	if _, err := a.importAccess(user); err != nil {
 		return err
 	}
 
@@ -37,54 +36,10 @@ func (a *App) ImportSubscribers(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest,
 			a.i18n.Ts("import.invalidParams", "error", err.Error()))
 	}
-	opt.UserID = user.ID
-	if scoped {
-		if err := a.checkScopedImport(user, &opt); err != nil {
-			return err
-		}
-	}
-
-	// Filter list IDs against the current user's permitted lists.
-	// Blocklist mode doesn't require list subscriptions.
-	opt.ListIDs = user.FilterListsByPerm(auth.PermTypeManage, opt.ListIDs)
-
-	// Fork (integrations JOURNEY-UX-SPEC A1.1) -- an import naming a step list is refused at start
-	// in any mode, blocklist included.
-	if err := a.refuseStepListAdd(user, nil, opt.ListIDs); err != nil {
+	// Fork (IMPORT-SHEET-SPEC D5) -- the one access function every import start calls.
+	opt, _, err := a.importStartOpt(user, opt)
+	if err != nil {
 		return err
-	}
-	// Fork (journey lists, JOURNEY-LISTS-SPEC D7 M6) -- a subscribe-mode import into a standard
-	// journey list needs lists:journeys; blocklist mode writes no membership and stays open.
-	if opt.Mode != subimporter.ModeBlocklist {
-		if err := a.refuseJourneyLocked(user, opt.ListIDs...); err != nil {
-			return err
-		}
-	}
-
-	if len(opt.ListIDs) == 0 && opt.Mode != subimporter.ModeBlocklist {
-		return echo.NewHTTPError(http.StatusForbidden,
-			a.i18n.Ts("globals.messages.permissionDenied", "name", "lists"))
-	}
-
-	// Validate mode.
-	if opt.Mode != subimporter.ModeSubscribe && opt.Mode != subimporter.ModeBlocklist {
-		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidMode"))
-	}
-
-	// If no status is specified, pick a default one.
-	if opt.SubStatus == "" {
-		switch opt.Mode {
-		case subimporter.ModeSubscribe:
-			opt.SubStatus = models.SubscriptionStatusUnconfirmed
-		case subimporter.ModeBlocklist:
-			opt.SubStatus = models.SubscriptionStatusUnsubscribed
-		}
-	}
-
-	if opt.SubStatus != models.SubscriptionStatusUnconfirmed &&
-		opt.SubStatus != models.SubscriptionStatusConfirmed &&
-		opt.SubStatus != models.SubscriptionStatusUnsubscribed {
-		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidSubStatus"))
 	}
 
 	if len(opt.Delim) != 1 {
@@ -145,6 +100,69 @@ func (a *App) ImportSubscribers(c echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, okResp{a.importer.GetStats()})
+}
+
+// importStartOpt (fork, integrations IMPORT-SHEET-SPEC D5) is the one access function for every
+// import start -- the stock handler, the sheet preview and the sheet confirm. It holds the checks
+// the stock handler ran inline, unchanged and in the same order: importAccess, the brand-scoped
+// limits, the per-list manage filter, the step-list and journey-lock refusals, the no-lists 403,
+// and mode and status validation with the stock defaults. It returns the validated options and
+// whether the caller is brand-scoped.
+func (a *App) importStartOpt(user auth.User, opt subimporter.SessionOpt) (subimporter.SessionOpt, bool, error) {
+	scoped, err := a.importAccess(user)
+	if err != nil {
+		return opt, false, err
+	}
+	opt.UserID = user.ID
+	if scoped {
+		if err := a.checkScopedImport(user, &opt); err != nil {
+			return opt, scoped, err
+		}
+	}
+
+	// Filter list IDs against the current user's permitted lists.
+	// Blocklist mode doesn't require list subscriptions.
+	opt.ListIDs = user.FilterListsByPerm(auth.PermTypeManage, opt.ListIDs)
+
+	// Fork (integrations JOURNEY-UX-SPEC A1.1) -- an import naming a step list is refused at start
+	// in any mode, blocklist included.
+	if err := a.refuseStepListAdd(user, nil, opt.ListIDs); err != nil {
+		return opt, scoped, err
+	}
+	// Fork (journey lists, JOURNEY-LISTS-SPEC D7 M6) -- a subscribe-mode import into a standard
+	// journey list needs lists:journeys; blocklist mode writes no membership and stays open.
+	if opt.Mode != subimporter.ModeBlocklist {
+		if err := a.refuseJourneyLocked(user, opt.ListIDs...); err != nil {
+			return opt, scoped, err
+		}
+	}
+
+	if len(opt.ListIDs) == 0 && opt.Mode != subimporter.ModeBlocklist {
+		return opt, scoped, echo.NewHTTPError(http.StatusForbidden,
+			a.i18n.Ts("globals.messages.permissionDenied", "name", "lists"))
+	}
+
+	// Validate mode.
+	if opt.Mode != subimporter.ModeSubscribe && opt.Mode != subimporter.ModeBlocklist {
+		return opt, scoped, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidMode"))
+	}
+
+	// If no status is specified, pick a default one.
+	if opt.SubStatus == "" {
+		switch opt.Mode {
+		case subimporter.ModeSubscribe:
+			opt.SubStatus = models.SubscriptionStatusUnconfirmed
+		case subimporter.ModeBlocklist:
+			opt.SubStatus = models.SubscriptionStatusUnsubscribed
+		}
+	}
+
+	if opt.SubStatus != models.SubscriptionStatusUnconfirmed &&
+		opt.SubStatus != models.SubscriptionStatusConfirmed &&
+		opt.SubStatus != models.SubscriptionStatusUnsubscribed {
+		return opt, scoped, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidSubStatus"))
+	}
+	return opt, scoped, nil
 }
 
 // ownImportAccess (fork, brand opt-out guard D10) is the status/logs/stop check: subscribers:import
@@ -322,6 +340,145 @@ func (a *App) ImportPresetStart(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			a.i18n.Ts("import.errorStarting", "error", err.Error()))
 	}
+
+	return c.JSON(http.StatusOK, okResp{a.importer.GetStats()})
+}
+
+// Fork (integrations listmonk/IMPORT-SHEET-SPEC) -- the plain-column sheet import: a template, a
+// preview that writes nothing, and a confirm tied to the previewed bytes by content_hash. Every
+// one is behind importAccess; the preview and the confirm run importStartOpt (D5).
+
+// sheetParams (D4) is the sheet routes' params. It has NO overwrite field and NO merge field:
+// neither is client-settable on these routes (an extra JSON key is ignored).
+type sheetParams struct {
+	Mode      string `json:"mode"`
+	SubStatus string `json:"subscription_status"`
+	ListIDs   []int  `json:"lists"`
+	Backfill  bool   `json:"backfill"`
+}
+
+// sheetOpt parses the params and runs the shared access function, then fixes what a sheet
+// import writes (D6): full-access subscribe is the fill statement; brand-scoped subscribe is
+// the stock statement with every overwrite off; blocklist is the blocklist statement.
+func (a *App) sheetOpt(c echo.Context, user auth.User) (subimporter.SessionOpt, bool, error) {
+	var p sheetParams
+	if err := json.Unmarshal([]byte(c.FormValue("params")), &p); err != nil {
+		return subimporter.SessionOpt{}, false, echo.NewHTTPError(http.StatusBadRequest,
+			a.i18n.Ts("import.invalidParams", "error", err.Error()))
+	}
+	opt, scoped, err := a.importStartOpt(user, subimporter.SessionOpt{
+		Mode:      p.Mode,
+		SubStatus: p.SubStatus,
+		ListIDs:   p.ListIDs,
+		Backfill:  p.Backfill,
+		Delim:     ",",
+	})
+	if err != nil {
+		return opt, scoped, err
+	}
+	opt.Overwrite, opt.OverwriteUserInfo, opt.OverwriteSubStatus = false, false, false
+	opt.Merge = ""
+	if opt.Mode == subimporter.ModeSubscribe && !scoped {
+		opt.Merge = subimporter.MergeFill
+	}
+	return opt, scoped, nil
+}
+
+// sheetError maps the sheet parser's errors to HTTP responses.
+func (a *App) sheetError(err error) error {
+	var he *subimporter.SheetHeaderError
+	if errors.As(err, &he) {
+		var parts []string
+		if len(he.Missing) > 0 {
+			parts = append(parts, a.i18n.Ts("import.sheet.headerMissing", "names", strings.Join(he.Missing, ", ")))
+		}
+		if he.Attributes {
+			parts = append(parts, a.i18n.T("import.sheet.headerAttributes"))
+		}
+		if len(he.Reserved) > 0 {
+			parts = append(parts, a.i18n.Ts("import.sheet.headerReserved", "names", strings.Join(he.Reserved, ", ")))
+		}
+		if len(he.Unknown) > 0 {
+			parts = append(parts, a.i18n.Ts("import.sheet.headerUnknown", "names", strings.Join(he.Unknown, ", ")))
+		}
+		if len(he.Repeated) > 0 {
+			parts = append(parts, a.i18n.Ts("import.sheet.headerRepeated", "names", strings.Join(he.Repeated, ", ")))
+		}
+		parts = append(parts, a.i18n.Ts("import.sheet.headerAccepted", "names", strings.Join(he.Accepted, ", ")))
+		return echo.NewHTTPError(http.StatusBadRequest, strings.Join(parts, " "))
+	}
+	return a.presetError(err)
+}
+
+// ImportSheetTemplate (D7) is the template download.
+func (a *App) ImportSheetTemplate(c echo.Context) error {
+	if _, err := a.importAccess(auth.GetUser(c)); err != nil {
+		return err
+	}
+	c.Response().Header().Set(echo.HeaderContentDisposition, `attachment; filename="`+subimporter.SheetTemplateName+`"`)
+	return c.Blob(http.StatusOK, "text/csv; charset=utf-8", subimporter.SheetTemplate())
+}
+
+// ImportSheetPreview (D4, D8) parses the upload and reports what the import would do. It writes
+// nothing and starts no importer session; it runs every check the confirm runs.
+func (a *App) ImportSheetPreview(c echo.Context) error {
+	user := auth.GetUser(c)
+	opt, scoped, err := a.sheetOpt(c, user)
+	if err != nil {
+		return err
+	}
+	_, data, err := a.readPresetUpload(c)
+	if err != nil {
+		return err
+	}
+	sh, err := subimporter.ParseSheet(a.importer, data)
+	if err != nil {
+		return a.sheetError(err)
+	}
+	res, err := subimporter.SheetPreview(c.Request().Context(), a.db.DB, sh, data, opt, scoped)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(http.StatusOK, okResp{res})
+}
+
+// ImportSheet (D4, D9) confirms a previewed sheet: the content_hash must match the bytes, the
+// options are re-validated (D5), and the rows are fed to a normal importer session.
+func (a *App) ImportSheet(c echo.Context) error {
+	user := auth.GetUser(c)
+	if _, err := a.importAccess(user); err != nil {
+		return err
+	}
+	if a.importer.GetStats().Status == subimporter.StatusImporting {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.alreadyRunning"))
+	}
+	opt, _, err := a.sheetOpt(c, user)
+	if err != nil {
+		return err
+	}
+	name, data, err := a.readPresetUpload(c)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(strings.TrimSpace(c.FormValue("content_hash")), subimporter.ContentHash(data)) {
+		return a.sheetError(subimporter.ErrHashMismatch)
+	}
+	sh, err := subimporter.ParseSheet(a.importer, data)
+	if err != nil {
+		return a.sheetError(err)
+	}
+	if len(sh.Subs) == 0 {
+		return a.sheetError(subimporter.ErrNoValidRows)
+	}
+
+	opt.Filename = name
+	sess, err := a.importer.NewSession(opt)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError,
+			a.i18n.Ts("import.errorStarting", "error", err.Error()))
+	}
+	go sess.Start()
+	go sess.LoadRows(sh.Subs)
 
 	return c.JSON(http.StatusOK, okResp{a.importer.GetStats()})
 }

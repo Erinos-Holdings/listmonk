@@ -50,6 +50,11 @@ type serverConfig struct {
 	UTMEnabled      bool   `json:"utm_enabled"`
 	// Fork (import presets) -- the {key, name} of every loaded preset; empty hides the buttons.
 	ImportPresets []subimporter.PresetInfo `json:"import_presets"`
+	// Fork (integrations IMPORT-SHEET-SPEC D7) -- the sheet import's accepted headers, the parser's
+	// own set (subimporter.SheetHeaders), for the Import page's help text.
+	ImportSheet struct {
+		Headers []string `json:"headers"`
+	} `json:"import_sheet"`
 	// Fork (campaign review, CAMPAIGN-INSPECT-SPEC D12) -- app.review_url is set: the SPA shows
 	// Inspect and the gated Start; false keeps the pre-release Start button.
 	ReviewEnabled bool `json:"review_enabled"`
@@ -87,6 +92,7 @@ func (a *App) GetServerConfig(c echo.Context) error {
 		},
 	}
 	out.PublicSubscription.Enabled = a.cfg.EnablePublicSubPage
+	out.ImportSheet.Headers = subimporter.SheetHeaders()
 	out.HealthRefreshEnabled = healthRefreshEnabled()
 	for i := range a.importPresets {
 		out.ImportPresets = append(out.ImportPresets, a.importPresets[i].Info())
