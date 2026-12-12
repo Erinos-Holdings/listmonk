@@ -97,7 +97,9 @@ type SheetHeaderError struct {
 	Reserved   []string
 	Repeated   []string
 	Attributes bool
-	Accepted   []string
+	// Blank -- the header row has an empty column (a stray comma, an empty spreadsheet column).
+	Blank    bool
+	Accepted []string
 }
 
 func (e *SheetHeaderError) Error() string {
@@ -113,6 +115,9 @@ func (e *SheetHeaderError) Error() string {
 	}
 	if len(e.Unknown) > 0 {
 		parts = append(parts, "unknown column(s): "+strings.Join(e.Unknown, ", "))
+	}
+	if e.Blank {
+		parts = append(parts, "the header row has an empty column")
 	}
 	if len(e.Repeated) > 0 {
 		parts = append(parts, "column(s) appear more than once: "+strings.Join(e.Repeated, ", "))
@@ -215,6 +220,11 @@ func parseSheet(im *Importer, data []byte, attribs []string) (*Sheet, error) {
 	)
 	for i, raw := range hdr {
 		h := normSheetHeader(raw)
+		if h == "" {
+			herr.Blank = true
+			bad = true
+			continue
+		}
 		if _, dup := idx[h]; dup {
 			herr.Repeated = appendOnce(herr.Repeated, h)
 			bad = true
@@ -230,9 +240,6 @@ func parseSheet(im *Importer, data []byte, attribs []string) (*Sheet, error) {
 			herr.Reserved = append(herr.Reserved, h)
 			bad = true
 		default:
-			if h == "" {
-				h = `""`
-			}
 			herr.Unknown = append(herr.Unknown, h)
 			bad = true
 		}

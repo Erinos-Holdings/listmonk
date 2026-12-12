@@ -285,6 +285,14 @@ func TestPresetBlankNameKeepsPlaceholderEqualName(t *testing.T) {
 		",john.smith@example.test,,\r\n" +
 		"  ,amy@example.test,en-US,\r\n" +
 		"Robert Lee,bo.lee@example.test,,\r\n")
+	// The preview agrees with the session: a blank file name is not counted as a fill.
+	pv, err := subimporter.Preview(context.Background(), h.db.DB, h.im, h.p, "090426_rewards_bundle_list.csv", data)
+	if err != nil {
+		t.Fatalf("preview: %v", err)
+	}
+	if len(pv.WillFillName) != 1 || pv.WillFillName[0].Email != "bo.lee@example.test" {
+		t.Fatalf("preview name fills %+v, want only bo.lee", pv.WillFillName)
+	}
 	h.runPreset("090426_rewards_bundle_list.csv", data)
 	for email, want := range map[string]string{
 		"john.smith@example.test": "John Smith", "amy@example.test": "Amy", "bo.lee@example.test": "Robert Lee",

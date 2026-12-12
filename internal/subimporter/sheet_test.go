@@ -29,7 +29,9 @@ func TestSheetHeaderRefusals(t *testing.T) {
 		{"retired loyalty key", "email,name,lang,loyalty_rewards_creator_site_url", "loyalty_rewards_creator_site_url", func(e *SheetHeaderError) bool { return len(e.Reserved) == 1 }},
 		{"attributes", "email,name,attributes,lang", "attributes", func(e *SheetHeaderError) bool { return e.Attributes && len(e.Unknown) == 0 }},
 		{"repeated", "email,name,lang,EMAIL", "email", func(e *SheetHeaderError) bool { return reflect.DeepEqual(e.Repeated, []string{"email"}) }},
-		{"blank header", "email,name,lang,", `""`, func(e *SheetHeaderError) bool { return len(e.Unknown) == 1 }},
+		{"blank header", "email,name,lang,,", "empty column", func(e *SheetHeaderError) bool {
+			return e.Blank && len(e.Unknown) == 0 && len(e.Repeated) == 0
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sh, err := ParseSheet(im, []byte(c.hdr+"\nok@example.test,Ok,fr,x\n"))

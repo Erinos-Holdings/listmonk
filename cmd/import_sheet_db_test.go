@@ -196,6 +196,11 @@ func TestSheetConfirmHashMismatch(t *testing.T) {
 		f.wantErr(what, rec, http.StatusBadRequest, "import.preset.hashMismatch")
 		f.noSession(what)
 	}
+	// A file with no valid row, correctly hashed, is refused before a session starts (D3).
+	empty := "email,name,lang\nnot-an-email,A,en\n,B,\n"
+	rec := sheetPost(f.admin, "/api/import/subscribers/sheet", subParams(l), empty, subimporter.ContentHash([]byte(empty)))
+	f.wantErr("no valid row", rec, http.StatusBadRequest, "import.preset.noRows")
+	f.noSession("no valid row")
 	if got := f.state(); got != before {
 		t.Fatalf("a refused confirm wrote:\n%s\n->\n%s", before, got)
 	}
@@ -569,8 +574,8 @@ func TestSheetBackfill(t *testing.T) {
 	}
 }
 
-// The template (D7) and /api/config's import_sheet.headers come from the parser's own set; the
-// template is behind importAccess.
+// The template (D7) comes from the parser's own set and is behind importAccess. (/api/config's
+// import_sheet.headers is read after release, gate G4: this harness cannot serve that route.)
 func TestSheetTemplateRoute(t *testing.T) {
 	f := newSheetFixture(t)
 	plain, _ := f.brandRoleUser("plain", []string{"campaigns:get"})

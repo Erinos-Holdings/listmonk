@@ -401,6 +401,9 @@ func (a *App) sheetError(err error) error {
 		if len(he.Unknown) > 0 {
 			parts = append(parts, a.i18n.Ts("import.sheet.headerUnknown", "names", strings.Join(he.Unknown, ", ")))
 		}
+		if he.Blank {
+			parts = append(parts, a.i18n.T("import.sheet.headerBlank"))
+		}
 		if len(he.Repeated) > 0 {
 			parts = append(parts, a.i18n.Ts("import.sheet.headerRepeated", "names", strings.Join(he.Repeated, ", ")))
 		}
@@ -423,6 +426,10 @@ func (a *App) ImportSheetTemplate(c echo.Context) error {
 // nothing and starts no importer session; it runs every check the confirm runs.
 func (a *App) ImportSheetPreview(c echo.Context) error {
 	user := auth.GetUser(c)
+	// Access first, as the confirm and the stock handler do: no access is a 403 whatever was sent.
+	if _, err := a.importAccess(user); err != nil {
+		return err
+	}
 	opt, scoped, err := a.sheetOpt(c, user)
 	if err != nil {
 		return err
