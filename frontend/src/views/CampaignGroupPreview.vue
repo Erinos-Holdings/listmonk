@@ -12,8 +12,11 @@
         <router-link :to="{ name: 'campaigns' }" data-cy="group-preview-back">{{ $t('globals.terms.campaigns') }}</router-link>
         <template v-if="name"> / {{ name }}</template>
       </template>
-      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue). -->
-      <preview-scheme v-if="cards.length" v-model="scheme" />
+      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue), at
+           the right of the title row. -->
+      <template #end>
+        <preview-scheme v-if="cards.length" v-model="scheme" />
+      </template>
     </page-head>
 
     <b-loading v-if="loading" active :is-full-page="false" />

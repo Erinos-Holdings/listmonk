@@ -27,8 +27,11 @@
           <option v-for="f in statusFilters" :key="f.value" :value="f.value">{{ $t(f.label) }}</option>
         </b-select>
       </b-field>
-      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue). -->
-      <preview-scheme v-if="sections.length" v-model="scheme" />
+      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue), at
+           the right of the title row. -->
+      <template #end>
+        <preview-scheme v-if="sections.length" v-model="scheme" />
+      </template>
     </page-head>
 
     <b-loading v-if="loading" active :is-full-page="false" />
