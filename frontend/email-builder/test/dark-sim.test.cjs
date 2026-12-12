@@ -22,6 +22,7 @@ new Function('module', 'exports', 'require', js)(mod, mod.exports, () => {
 });
 const {
   applyScheme, remapSchemeColor, parseCssColor, PAGE_DARK, CARD_DARK, LIGHT_TEXT,
+  GMAIL_LINK, OUTLOOK_LINK,
 } = mod.exports;
 
 let failed = 0;
@@ -138,6 +139,36 @@ check('full (I2): identical to light on template 29 too',
   bodyOf(full) === bodyOf(applyScheme(fixture, 'light')));
 check('full (I2): the comparison is not vacuous -- partial fails it',
   bodyOf(applyScheme(borderFixture, 'partial')) !== bodyOf(applyScheme(borderFixture, 'light')));
+
+// ---- the client's default link blue on uncoloured anchors --------------------------------
+const linkDoc = '<!doctype html><html><head><style>p{margin:0}</style></head><body>'
+  + '<a href="https://x.test">plain</a><a href="https://y.test" style="color:#888888">own</a></body></html>';
+const simStyles = (html) => [...new JSDOM(html).window.document.querySelectorAll('style#lm-dark-sim')];
+const linkPartial = applyScheme(linkDoc, 'partial');
+const linkFull = applyScheme(linkDoc, 'full');
+check('link: partial carries Gmail\'s link blue at zero specificity, first in <head>',
+  new RegExp(`<head><style id="lm-dark-sim">:where\\(a:link,a:visited\\)\\{color:${GMAIL_LINK}\\}</style>`).test(linkPartial),
+  linkPartial);
+check('link: full carries the pre-inverted Outlook blue in the same block',
+  /hue-rotate\(180deg\)\}:where\(a:link,a:visited\)\{color:#0096fa\}<\/style>/.test(linkFull), linkFull);
+check('link: an anchor\'s own inline colour is untouched in both schemes',
+  linkPartial.includes('style="color:#888888"') && linkFull.includes('style="color:#888888"'));
+check('link: neither scheme writes a colour onto the uncoloured anchor itself',
+  linkPartial.includes('<a href="https://x.test">plain</a>') && linkFull.includes('<a href="https://x.test">plain</a>'));
+check('link: re-running never stacks a second block',
+  simStyles(applyScheme(linkPartial, 'partial')).length === 1 && simStyles(applyScheme(linkPartial, 'full')).length === 1);
+// The CSS filter pair, as browsers apply it in sRGB: invert, then the 180-degree hue matrix.
+const filtered = (hex) => {
+  const { r, g, b } = parseCssColor(hex);
+  const i = [r, g, b].map((v) => 1 - v / 255);
+  return [[-0.574, 1.430, 0.144], [0.426, 0.430, 0.144], [0.426, 1.430, -0.856]]
+    .map((m) => Math.round(255 * Math.min(1, Math.max(0, m[0] * i[0] + m[1] * i[1] + m[2] * i[2]))));
+};
+const want = parseCssColor(OUTLOOK_LINK);
+const got = filtered('#0096fa');
+check('link: the pre-inverted colour lands within 12 of Outlook\'s blue per channel',
+  Math.abs(got[0] - want.r) <= 12 && Math.abs(got[1] - want.g) <= 12 && Math.abs(got[2] - want.b) <= 12,
+  got.join(','));
 
 // ---- borders under partial (BUTTON-DARK-MODE-SPEC D1, I1) --------------------------------
 // The style attribute of the single <td> after a partial pass.

@@ -132,8 +132,37 @@ const BORDER_PROPS = [
 // its leading digits -- it matches nothing and stays byte-identical. An rgb()/rgba() call is
 // one token whatever its internal spacing. Tokens parseCssColor rejects are kept verbatim.
 const BORDER_COLOR_TOKEN = /rgba?\([^)]*\)|#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/gi;
+// The client's own dark-mode link blue, shown on an anchor that declares no colour anywhere
+// (a template with no link colour; the browser would paint its default #0000ee). Measured on
+// campaign 614, 2026-12-11:
+//   Gmail app, real Android device   about #a2c9fd  (Inspect's Pixel 9 reads #3d81f0 and Gmail
+//                                    iOS #669ef6 -- there is no one Gmail blue)
+//   Outlook 2024 / M365 desktop      #00a7ff  (Inspect test
+//                                    HhPV6atUHH0nGbdPkRoQHaM0JavnV1uAJ2kuy0Ua46Eaw and a real client)
+// `:where()` carries zero specificity and the block is prepended to <head>, so the template's
+// own `a{color:…}` rule and every inline colour still win -- only the browser default is replaced.
+export const GMAIL_LINK = '#a2c9fd';
+export const OUTLOOK_LINK = '#00a7ff';
+// Under 'full' the whole page is filtered, so the rule carries the colour the filter turns INTO
+// OUTLOOK_LINK (#0096fa renders about #049bfe; the exact pre-image is outside sRGB).
+const OUTLOOK_LINK_PRE_INVERT = '#0096fa';
+const linkCss = (color) => `:where(a:link,a:visited){color:${color}}`;
 const FULL_INVERT_CSS = 'html{filter:invert(1) hue-rotate(180deg);background:#fff}'
-  + 'img,video{filter:invert(1) hue-rotate(180deg)}';
+  + 'img,video{filter:invert(1) hue-rotate(180deg)}'
+  + linkCss(OUTLOOK_LINK_PRE_INVERT);
+const SIM_STYLE_ID = 'lm-dark-sim';
+
+// One simulation <style> block at the top of <head>; re-running replaces it, never stacks.
+function setSimStyle(doc, css) {
+  const prior = doc.getElementById(SIM_STYLE_ID);
+  if (prior) {
+    prior.remove();
+  }
+  const style = doc.createElement('style');
+  style.id = SIM_STYLE_ID;
+  style.textContent = css;
+  doc.head.prepend(style);
+}
 
 function remapInlineStyle(style) {
   if (!style) {
@@ -194,10 +223,11 @@ function remapInlineStyle(style) {
  *
  *   'light'    the input string, byte for byte. The modal always re-renders from the cached
  *              original, so the toggle can never drift the document.
- *   'full'     one prepended <style> block: invert the page, invert images back. Nothing in
- *              the document itself is touched.
+ *   'full'     one prepended <style> block: invert the page, invert images back, Outlook's
+ *              link blue on uncoloured anchors. Nothing in the document body is touched.
  *   'partial'  walk the detached document and remap every inline background/colour, border
- *              colour and bgcolor attribute. Images are never touched.
+ *              colour and bgcolor attribute, plus one prepended <style> block giving
+ *              uncoloured anchors Gmail's link blue. Images are never touched.
  *
  * Pure: it parses into a detached document and serialises back. It performs no network call
  * and reaches nothing outside the string it was given, which is why the toggle cannot alter
@@ -214,12 +244,11 @@ export function applyScheme(html, scheme) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
 
   if (scheme === 'full') {
-    const style = doc.createElement('style');
-    style.id = 'lm-dark-sim';
-    style.textContent = FULL_INVERT_CSS;
-    doc.head.prepend(style);
+    setSimStyle(doc, FULL_INVERT_CSS);
     return `<!doctype html>\n${doc.documentElement.outerHTML}`;
   }
+
+  setSimStyle(doc, linkCss(GMAIL_LINK));
 
   doc.querySelectorAll('*').forEach((el) => {
     const bg = el.getAttribute('bgcolor');
