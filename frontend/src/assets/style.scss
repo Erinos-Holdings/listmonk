@@ -1840,6 +1840,12 @@ centre. Never align a column header in a page's own rules. */
       .field {
         margin-bottom: 0;
       }
+
+      // A filter at the right of the title row (the Journey preview's Status) sits in its own
+      // .page-toolbar so it keeps the toolbar select look; no row gap of its own here.
+      > .page-toolbar {
+        margin-bottom: 0;
+      }
     }
   }
 

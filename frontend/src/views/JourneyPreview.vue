@@ -22,14 +22,17 @@
         <template v-else>{{ $t('journeyPreview.title') }}</template>
         <span v-if="sections.length === 1"> / {{ sections[0].label }}</span>
       </template>
-      <b-field v-if="sections.length" :label="$t('journeyPreview.status')" label-position="on-border">
-        <b-select v-model="status" data-cy="journey-status">
-          <option v-for="f in statusFilters" :key="f.value" :value="f.value">{{ $t(f.label) }}</option>
-        </b-select>
-      </b-field>
-      <!-- Light / Dark (Gmail-style) / Dark (Outlook-style) for every card (PreviewScheme.vue), at
-           the right of the title row. -->
+      <!-- At the right of the title row: the Status filter (as wide as its longest option,
+           v-option-width), then Light / Dark (Gmail-style) / Dark (Outlook-style) for every card
+           (PreviewScheme.vue). -->
       <template #end>
+        <div v-if="sections.length" class="page-toolbar">
+          <b-field :label="$t('journeyPreview.status')" label-position="on-border">
+            <b-select v-option-width v-model="status" data-cy="journey-status">
+              <option v-for="f in statusFilters" :key="f.value" :value="f.value">{{ $t(f.label) }}</option>
+            </b-select>
+          </b-field>
+        </div>
         <preview-scheme v-if="sections.length" v-model="scheme" />
       </template>
     </page-head>
