@@ -2,7 +2,9 @@
 // (node --test src/exclusionTags.test.mjs). No dependency: Node's built-in runner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exclusionTagsOf, hasExclusionLine, purchasedApplies } from './exclusionTags.mjs'; // eslint-disable-line import/extensions
+import {
+  exclusionTagsOf, exclusionValue, hasExclusionLine, purchasedApplies,
+} from './exclusionTags.mjs'; // eslint-disable-line import/extensions
 import { toSendOf } from './audience-box.mjs'; // eslint-disable-line import/extensions
 
 const REGISTRY = [{ key: 'charity', label: 'campaigns.audience.charity' }];
@@ -139,6 +141,16 @@ test('I3: evergreen, optin, running, paused, finished and cancelled rows give nu
     assert.equal(exclusionTagsOf(row({ status }), REGISTRY), null, status);
     assert.equal(exclusionTagsOf(row({ status, audience: null, audiencePending: true }), REGISTRY), null, status);
   });
+});
+
+test('I2 (Stage 4 R3): the shown figure is never a number for a waiting tag, never a count for an off one', () => {
+  const fmt = (n) => (n === null ? '0' : String(n)); // a formatter that would render null as 0
+  assert.equal(exclusionValue({ key: 'smart', state: 'pending', count: null }, fmt, 'off'), '…');
+  assert.equal(exclusionValue({ key: 'audience', state: 'unknown', count: null }, fmt, 'off'), '—');
+  assert.equal(exclusionValue({ key: 'silent', state: 'off', count: null }, fmt, 'off'), 'off');
+  assert.equal(exclusionValue({ key: 'smart', state: 'on', count: 0 }, fmt, 'off'), '0');
+  assert.equal(exclusionValue({ key: 'audience', state: 'on', count: 1204 }, fmt, 'off'), '−1204');
+  assert.equal(exclusionValue(null, fmt, 'off'), '…');
 });
 
 test('I3: a draft with no audience and no pending/unknown mark gives null', () => {

@@ -27,8 +27,10 @@ function awaitingRow(rows, id) {
     && (r.audiencePending === true || r.audienceUnknown === true)) || null;
 }
 
-// D3 -- merge one returned campaign into its row by id: the five fields, pending and unknown
-// cleared. Returns whether it applied.
+// D3 -- merge one returned campaign into its row by id: the AUDIENCE_FIELDS, pending cleared.
+// Integrations EXCLUSION-TAGS-SPEC D7 -- a returned row with no audience (the server's count failed)
+// is unknown ("—"), never a row that silently loses its To send; otherwise unknown is cleared.
+// Returns whether it applied.
 export function mergeAudience(rows, campaign, set = assign) {
   const row = campaign ? awaitingRow(rows, campaign.id) : null;
   if (!row) {
@@ -36,8 +38,9 @@ export function mergeAudience(rows, campaign, set = assign) {
   }
   AUDIENCE_FIELDS.forEach((k) => set(row, k, campaign[k] === undefined ? null : campaign[k]));
   set(row, 'audiencePending', false);
-  if (row.audienceUnknown === true) {
-    set(row, 'audienceUnknown', false);
+  const unknown = campaign.audience === null || campaign.audience === undefined;
+  if (unknown || row.audienceUnknown === true) {
+    set(row, 'audienceUnknown', unknown);
   }
   return true;
 }

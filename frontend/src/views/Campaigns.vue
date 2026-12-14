@@ -683,7 +683,7 @@ import {
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
 import { audienceLabelKey } from '../audienceSelect.mjs'; // eslint-disable-line import/extensions
 import { promoCells } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
-import { exclusionTagsOf } from '../exclusionTags.mjs'; // eslint-disable-line import/extensions
+import { exclusionTagsOf, exclusionValue } from '../exclusionTags.mjs'; // eslint-disable-line import/extensions
 import {
   confirmedByCampaign, confirmedRequestIds, rateCell, rateTipKey, viewsTip,
 } from '../campaignRates.mjs'; // eslint-disable-line import/extensions
@@ -1613,20 +1613,9 @@ export default Vue.extend({
       return t.labelKey ? this.$t(t.labelKey) : t.text;
     },
 
-    // D3/D4 -- the tag's figure: the count (the Audience's shown as excluded, "−n"), "…" pending, "—"
-    // unknown, "off" for a switch that is off. Never 0 for a count not yet known.
+    // D3/D4 -- the tag's figure (exclusionTags.mjs::exclusionValue decides; never 0 for an unknown count).
     exclusionValue(t) {
-      if (t.state === 'pending') {
-        return '…';
-      }
-      if (t.state === 'unknown') {
-        return '—';
-      }
-      if (t.state === 'off') {
-        return this.$t('campaigns.exclusionOff');
-      }
-      const n = this.$utils.formatNumber(t.count);
-      return t.key === 'audience' ? `−${n}` : n;
+      return exclusionValue(t, (n) => this.$utils.formatNumber(n), this.$t('campaigns.exclusionOff'));
     },
 
     // D5 -- a broadcast whose stored attribs switch Smart Sending off (the server's smart_sending,

@@ -77,12 +77,14 @@ test('mergeAudience writes through the given setter (Vue.set on the page)', () =
   assert.equal(rs[2].audience, 120);
 });
 
-test('a null audience on the read is copied as null (the server count failed)', () => {
+test('a null audience on the read (the server count failed) is copied as null and marks the row unknown (EXCLUSION-TAGS-SPEC D7)', () => {
   const rs = rows();
   mergeAudience(rs, { id: 1, audience: null });
   assert.equal(rs[0].audience, null);
   assert.equal(rs[0].audienceNoLang, null);
   assert.equal(rs[0].audiencePending, false);
+  assert.equal(rs[0].audienceUnknown, true);
+  assert.equal(audienceState(rs[0]), 'unknown');
 });
 
 test('failAudience marks a pending row unknown, never zero', () => {

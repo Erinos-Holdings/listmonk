@@ -58,3 +58,20 @@ export const exclusionTagsOf = (c, registry) => {
     : off('silent', 'campaigns.silentSkip', 'campaigns.silentSkipHelp'));
   return tags;
 };
+
+// D3/D4 (Stage 4 R3) -- the tag's figure, so no state can fall through to a number: '…' pending, '—'
+// unknown, the `off` text for an off switch, else the formatted count (the Audience's as excluded,
+// '−n'). `format` is the page's number formatter, `offText` its translated "off".
+export const exclusionValue = (t, format, offText) => {
+  if (!t || t.state === 'pending') {
+    return '…';
+  }
+  if (t.state === 'unknown') {
+    return '—';
+  }
+  if (t.state === 'off') {
+    return offText;
+  }
+  const n = format(t.count);
+  return t.key === 'audience' ? `−${n}` : n;
+};
