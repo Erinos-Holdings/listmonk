@@ -1,13 +1,16 @@
 // Fork (integrations LIST-AUDIENCE-SPEED-SPEC D3-D5, I3) -- the Campaigns page's deferred To send.
 // The list is read with no_audience=true; the rows the server marks audiencePending are then read
-// in ONE follow-up list request for their ids (without no_audience), and only the five audience
+// in ONE follow-up list request for their ids (without no_audience), and only the AUDIENCE_FIELDS
 // fields of each returned row are copied onto the displayed row with the same id. Matched by id
 // alone: the figure is the same live count whichever fetch asked for it, and a response for a
 // campaign no longer on screen finds no row. Rows are mutated through `set` (Vue.set on the page)
 // so the change is reactive and the row objects -- the table's checked-row identity -- are kept.
 
+// Integrations EXCLUSION-TAGS-SPEC D6 -- also audienceExcluded and audienceKey (the gate's answer,
+// which replaces the no-count response's mirror), so To send subtracts the Audience's non-members.
 export const AUDIENCE_FIELDS = [
   'audience', 'audienceNoLang', 'audienceSkipped', 'audienceSilentSkipped', 'audiencePurchasedSkipped',
+  'audienceExcluded', 'audienceKey',
 ];
 
 const assign = (o, k, v) => { o[k] = v; }; // eslint-disable-line no-param-reassign

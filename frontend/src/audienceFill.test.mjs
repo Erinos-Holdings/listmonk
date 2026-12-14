@@ -26,6 +26,8 @@ const read = {
   audienceSkipped: 7,
   audienceSilentSkipped: 3,
   audiencePurchasedSkipped: 1,
+  audienceExcluded: 40,
+  audienceKey: 'charity',
   smartSending: false,
 };
 
@@ -36,13 +38,14 @@ test('pendingIds: the rows marked audiencePending, nothing else', () => {
   assert.deepEqual(pendingIds([{ id: 9, audiencePending: false }]), []);
 });
 
-test('the five named fields', () => {
+test('the seven named fields (EXCLUSION-TAGS-SPEC D6 adds audienceExcluded and audienceKey)', () => {
   assert.deepEqual(AUDIENCE_FIELDS, [
     'audience', 'audienceNoLang', 'audienceSkipped', 'audienceSilentSkipped', 'audiencePurchasedSkipped',
+    'audienceExcluded', 'audienceKey',
   ]);
 });
 
-test('mergeAudience copies exactly the five fields onto the row by id and clears pending', () => {
+test('mergeAudience copies exactly the seven fields onto the row by id and clears pending', () => {
   const rs = rows();
   assert.equal(mergeAudience(rs, read), true);
   assert.deepEqual(rs[0], {
@@ -55,6 +58,8 @@ test('mergeAudience copies exactly the five fields onto the row by id and clears
     audienceSkipped: 7,
     audienceSilentSkipped: 3,
     audiencePurchasedSkipped: 1,
+    audienceExcluded: 40,
+    audienceKey: 'charity',
   });
   assert.equal(audienceState(rs[0]), null);
   // The other rows are untouched.

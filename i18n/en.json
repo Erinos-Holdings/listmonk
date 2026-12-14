@@ -777,6 +777,7 @@
     "campaigns.purchasedSkip": "Series purchase",
     "campaigns.purchasedSkipHelp": "Series purchase: already bought this promo — a paid order in the last 60 days carrying one of the Purchase tags (steps 2 and 3 of a promo series). Not a switch — it follows the Promo series fields. Someone skipped for more than one reason is counted once, in this order: Journey ±24h, Series purchase, Unengaged 60d.",
     "campaigns.toSendPurchasedList": "{n} would be skipped — already bought this promo.",
+    "campaigns.exclusionOff": "off",
     "campaigns.promoSeries": "Promo series",
     "campaigns.promoCode": "Code",
     "campaigns.promoCodeHelp": "Enter a series label (no brand, no lang)",

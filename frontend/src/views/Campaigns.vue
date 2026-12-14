@@ -512,6 +512,20 @@
               :attrs="inspectAttrs(c)" :tip="inspectMessage(c)" :prefix="c.name" :text="langText(c)"
               :cy="`group-inspect-${c.id}`" @activate="onInspectClick(c, $event)" />
           </div>
+          <!-- Integrations EXCLUSION-TAGS-SPEC D1 -- below the inspection row (gate on or off): one line per
+               member that gets one (D2), in the inspection row's order, led by its language. -->
+          <div v-if="groupExclusionLines(props.row).length" class="exclusion-lines" data-cy="group-exclusion-lines">
+            <div v-for="m in groupExclusionLines(props.row)" :key="`excl-${m.c.id}`" class="exclusion-line"
+              :data-cy="`exclusion-line-${m.c.id}`">
+              <span class="exclusion-lang has-text-grey-dark">{{ langText(m.c) }}</span>
+              <b-tooltip v-for="t in m.tags" :key="t.key" :label="$t(t.helpKey)" type="is-dark" multilined
+                append-to-body>
+                <span :class="exclusionClass(t)" :data-cy="`exclusion-${t.key}`">
+                  {{ exclusionLabel(t) }} <b>{{ exclusionValue(t) }}</b>
+                </span>
+              </b-tooltip>
+            </div>
+          </div>
         </div>
         <div v-else>
           <!-- Integrations CAMPAIGN-GROUP-EDIT-SPEC D9 -- a member row holds an empty placeholder where its
@@ -610,6 +624,17 @@
             data-cy="btn-delete" :aria-label="$t('globals.buttons.delete')">
             <b-icon icon="trash-can-outline" size="is-small" />
           </a>
+          <!-- Integrations EXCLUSION-TAGS-SPEC D1 -- a plain row's line below its glyphs; a member row of an
+               expanded group shows none (its group row does). -->
+          <div v-if="!isGroupMember(props.row) && exclusionTags(props.row)" class="exclusion-line"
+            data-cy="exclusion-line">
+            <b-tooltip v-for="t in exclusionTags(props.row)" :key="t.key" :label="$t(t.helpKey)" type="is-dark"
+              multilined append-to-body>
+              <span :class="exclusionClass(t)" :data-cy="`exclusion-${t.key}`">
+                {{ exclusionLabel(t) }} <b>{{ exclusionValue(t) }}</b>
+              </span>
+            </b-tooltip>
+          </div>
         </div>
       </b-table-column>
 
@@ -658,6 +683,7 @@ import {
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
 import { audienceLabelKey } from '../audienceSelect.mjs'; // eslint-disable-line import/extensions
 import { promoCells } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
+import { exclusionTagsOf } from '../exclusionTags.mjs'; // eslint-disable-line import/extensions
 import {
   confirmedByCampaign, confirmedRequestIds, rateCell, rateTipKey, viewsTip,
 } from '../campaignRates.mjs'; // eslint-disable-line import/extensions
@@ -1562,6 +1588,47 @@ export default Vue.extend({
       return ts ? ts.count : null;
     },
 
+    // Integrations EXCLUSION-TAGS-SPEC D5 -- the row's ordered exclusion tags, or null for no line
+    // (exclusionTags.mjs decides; the page only binds).
+    exclusionTags(c) {
+      return exclusionTagsOf(c, this.serverConfig.audiences);
+    },
+
+    // D1 -- a group row's lines: its members in the inspection row's order, each with its tags; a member
+    // with no line (D2) is omitted.
+    groupExclusionLines(row) {
+      return inspectButtonOrder(this.groupMembers(row))
+        .map((c) => ({ c, tags: this.exclusionTags(c) }))
+        .filter((m) => m.tags);
+    },
+
+    // D3 -- the tag's classes: an off switch greyed (Bulma helpers, no hex in the style block).
+    exclusionClass(t) {
+      return ['exclusion-tag', 'has-background-white-ter', `is-${t.state}`,
+        t.state === 'off' ? 'has-text-grey-light' : 'has-text-grey-darker'];
+    },
+
+    // D3 -- the tag's label: the i18n key, or the raw Audience key the registry does not hold.
+    exclusionLabel(t) {
+      return t.labelKey ? this.$t(t.labelKey) : t.text;
+    },
+
+    // D3/D4 -- the tag's figure: the count (the Audience's shown as excluded, "−n"), "…" pending, "—"
+    // unknown, "off" for a switch that is off. Never 0 for a count not yet known.
+    exclusionValue(t) {
+      if (t.state === 'pending') {
+        return '…';
+      }
+      if (t.state === 'unknown') {
+        return '—';
+      }
+      if (t.state === 'off') {
+        return this.$t('campaigns.exclusionOff');
+      }
+      const n = this.$utils.formatNumber(t.count);
+      return t.key === 'audience' ? `−${n}` : n;
+    },
+
     // D5 -- a broadcast whose stored attribs switch Smart Sending off (the server's smart_sending,
     // audience-box.mjs::smartSendingOf -- the one read, shared with the Campaign page).
     isSmartOff(c) {
@@ -2229,3 +2296,38 @@ export default Vue.extend({
   },
 });
 </script>
+
+<style scoped>
+/* Integrations EXCLUSION-TAGS-SPEC D1/D3 -- the exclusion tags under a row's glyphs (a plain row) or
+   its inspection row (a group row, one line per member). The table's small text; an off switch is
+   greyed. Left-aligned with the glyph row (its first glyph sits 10px in). */
+.exclusion-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.exclusion-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  margin: 0.4rem 0 0 10px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.exclusion-lang {
+  min-width: 1.5rem;
+  font-weight: 600;
+}
+/* Colours are Bulma helper classes in the template (no hex here, pageModel.test.mjs (e)). */
+.exclusion-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.exclusion-tag.is-off b {
+  font-weight: normal;
+}
+</style>
