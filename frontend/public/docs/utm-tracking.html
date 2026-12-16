@@ -75,7 +75,7 @@ td:first-child{font-weight:600}
 <header>
   <div class="eyebrow">Campaigns · Analytics · Tracking tags</div>
   <h1>UTM Tracking</h1>
-  <div class="meta">Robbie Jackson · 2026-12-10 · The tags and settings as live on Dec 10, 2026.</div>
+  <div class="meta">Robbie Jackson · 2026-12-16 · The tags and settings as live on Dec 10, 2026.</div>
 </header>
 <p class="lede">When someone clicks a shop link in one of our emails, listmonk adds four tracking tags (UTM parameters) to the address the shop opens. The shop records them on the order, and BI's reporting uses them to credit the order to the email. This page explains each tag, which links get them, and what you can and cannot change.</p>
 <p class="meta">Related: <a href="/admin/docs/campaign-analytics#conversions" target="_blank" rel="noopener">Reading Campaign Analytics</a> (Tracked and Matched conversions) · <a href="/admin/docs/matrices" target="_blank" rel="noopener">Matrices</a> · <a href="/admin/docs/campaign-mode#edit" target="_blank" rel="noopener">Campaign Mode</a> (editing a set) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a> (the name standard) · <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a> (short links have their own tags).</p>
@@ -162,7 +162,7 @@ td:first-child{font-weight:600}
 </table></div>
 
 <h2 id="sms">Are SMS short links tagged the same way?</h2>
-<p>No. A <code>yq.link</code> short link carries whatever tags you type into its five UTM fields in <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a>. It has no defaults, nothing is locked and nothing is fixed at a first send. The rules on this page are for email only.</p>
+<p>No. A <code>yq.link</code> short link carries the five UTM fields set on it in <a href="/admin/docs/sms-admin" target="_blank" rel="noopener">SMS Admin</a>. Since Dec 16, 2026 a new link starts with <code>utm_source=clerk</code>, <code>utm_medium=sms</code> and a <code>utm_campaign</code> built from its brand and campaign, the same way as email's but without the language. These are suggestions: you can change or clear any of them, nothing is locked and nothing is fixed at a first send. Links made before then keep the tags they had. The rules on this page are for email only.</p>
 
 <h2 id="history">History</h2>
 <p>How the tags reached their present rules, while we prepared the group Rename.</p>

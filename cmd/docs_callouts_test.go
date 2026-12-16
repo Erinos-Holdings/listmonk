@@ -47,7 +47,9 @@ func (f *fakeCalloutStore) CalloutEvents() ([]callouts.Event, error) {
 func (f *fakeCalloutStore) add(e callouts.Event) {
 	e.ID = int64(len(f.events) + 1)
 	if e.CreatedAt.IsZero() {
-		e.CreatedAt = time.Date(2026, 12, 8, 17, 0, 0, 0, time.UTC).Add(time.Duration(e.ID) * time.Minute)
+		// After the newest registry history line of the fixture key (sms-naming-convention,
+		// 2026-12-16), so events sort newer than every registry line.
+		e.CreatedAt = time.Date(2026, 12, 16, 17, 0, 0, 0, time.UTC).Add(time.Duration(e.ID) * time.Minute)
 	}
 	f.events = append(f.events, e)
 }

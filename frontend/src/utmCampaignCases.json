@@ -1,0 +1,15 @@
+{
+  "about": "SMS-LINK-CONVENTION-SPEC I2: utmCampaignFor(brand, campaign) in smsAdmin.mjs must equal internal/linkresolve UTMCampaign(brand, campaign, \"\"). Read by frontend/src/smsAdmin.test.mjs and internal/linkresolve/linkresolve_test.go.",
+  "cases": [
+    { "name": "plain", "brand": "ruze", "campaign": "No Nicotine", "want": "ruze_No-Nicotine" },
+    { "name": "accents", "brand": "liyora", "campaign": "LIYORÁ Crème Brûlée", "want": "liyora_LIYORÁ-Crème-Brûlée" },
+    { "name": "repeated spaces and padding", "brand": "thirstygirl", "campaign": "  Holiday   Last  Call ", "want": "thirstygirl_Holiday-Last-Call" },
+    { "name": "tabs and newlines", "brand": "ruze", "campaign": "Line\tone\nTwo\r\nThree\fFour", "want": "ruze_Line-one-Two-Three-Four" },
+    { "name": "a no-break space inside is kept", "brand": "ruze", "campaign": "No Nicotine", "want": "ruze_No Nicotine" },
+    { "name": "padding trimmed, no-break spaces too", "brand": " ruze ", "campaign": " Restock ", "want": "ruze_Restock" },
+    { "name": "empty brand", "brand": "", "campaign": "Restock", "want": "Restock" },
+    { "name": "empty campaign", "brand": "bnkd", "campaign": "", "want": "bnkd" },
+    { "name": "both empty", "brand": "", "campaign": "", "want": "" },
+    { "name": "both whitespace", "brand": "  ", "campaign": " \t ", "want": "" }
+  ]
+}

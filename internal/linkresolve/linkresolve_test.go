@@ -4,6 +4,8 @@ package linkresolve
 // Start-time expression analysis, with no DB or App.
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -221,6 +223,23 @@ func TestUTMCampaign(t *testing.T) {
 	} {
 		if got := UTMCampaign(c.slug, c.name, c.lang); got != c.want {
 			t.Errorf("UTMCampaign(%q, %q, %q) = %q want %q", c.slug, c.name, c.lang, got, c.want)
+		}
+	}
+	// Integrations SMS-LINK-CONVENTION-SPEC I2 -- the SMS Admin page's utmCampaignFor(brand, campaign)
+	// is UTMCampaign with no language; both sides read the one case file.
+	raw, err := os.ReadFile("../../frontend/src/utmCampaignCases.json")
+	if err != nil {
+		t.Fatalf("read the shared case file: %v", err)
+	}
+	var shared struct {
+		Cases []struct{ Name, Brand, Campaign, Want string } `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &shared); err != nil || len(shared.Cases) == 0 {
+		t.Fatalf("parse the shared case file: %v (%d cases)", err, len(shared.Cases))
+	}
+	for _, c := range shared.Cases {
+		if got := UTMCampaign(c.Brand, c.Campaign, ""); got != c.Want {
+			t.Errorf("shared case %q: UTMCampaign(%q, %q, \"\") = %q want %q", c.Name, c.Brand, c.Campaign, got, c.Want)
 		}
 	}
 	tpls := map[string]string{"utm_campaign": "{{ .Campaign.UTMCampaign }}", "utm_term": "{{ .Campaign.Name }}"}

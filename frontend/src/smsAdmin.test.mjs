@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createBody, filterLinks, formFromLink, isLinkTarget, linkErrorMessage, shortUrl, smsTime, updateBody,
-  DEFAULT_LINK_FILTER,
+  createBody, filterLinks, formFromLink, isLinkTarget, linkErrorMessage, newLinkForm, shortUrl, smsTime,
+  updateBody, utmCampaignFor, DEFAULT_LINK_FILTER, UTM_DEFAULTS,
 } from './smsAdmin.mjs'; // eslint-disable-line import/extensions
 
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
@@ -41,7 +41,7 @@ test('the filter defaults to Active and an absent active reads as active', () =>
   assert.deepEqual(filterLinks(null, 'all'), []);
 });
 
-test('the bodies: create carries the slug, update the whole record and active; no UTM defaults', () => {
+test('the bodies: create carries the slug, update the whole record and active; the bodies add no UTM value', () => {
   const stored = {
     slug: 'tg-nov',
     target: 'https://x.test/',
@@ -84,4 +84,61 @@ test('a 409 is the slug-taken message; anything else is the server text', () => 
   assert.equal(linkErrorMessage(409, 'slug exists', t), 'That slug is taken — pick another or edit the existing link');
   assert.equal(linkErrorMessage(400, 'target must be https', t), 'target must be https');
   assert.equal(linkErrorMessage(502, '', t), en['sms.adminUnavailable']);
+});
+
+// SMS-LINK-CONVENTION-SPEC (Daryl Olson's proposal, fork PR #1).
+test('I1 — a new form has the two defaults and nothing else; a cleared default is sent empty', () => {
+  assert.deepEqual(UTM_DEFAULTS, { utm_source: 'clerk', utm_medium: 'sms' });
+  assert.equal(Object.isFrozen(UTM_DEFAULTS), true);
+  assert.deepEqual(newLinkForm(), { ...formFromLink(null), utm_source: 'clerk', utm_medium: 'sms' });
+  const form = newLinkForm();
+  assert.equal(createBody({ ...form, target: 'https://x.test/' }).utm_medium, 'sms');
+  const cleared = createBody({ ...form, utm_source: '', target: 'https://x.test/' });
+  assert.equal(cleared.utm_source, '');
+  assert.equal(cleared.utm_medium, 'sms');
+  // Each call is a fresh form: editing one never leaks into the next.
+  form.utm_source = 'x';
+  assert.equal(newLinkForm().utm_source, 'clerk');
+});
+
+test('I1 — a stored untagged link stays untagged through the edit form and the update body', () => {
+  const stored = {
+    slug: 'old', target: 'https://x.test/', brand: 'ruze', campaign: 'No Nicotine',
+  };
+  const form = formFromLink(stored);
+  const body = updateBody(form);
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach((k) => {
+    assert.equal(form[k], '', k);
+    assert.equal(body[k], '', k);
+  });
+  assert.equal(updateBody({ ...formFromLink(stored), active: true }).utm_source, '');
+});
+
+test('I2 — utmCampaignFor equals Go UTMCampaign(brand, campaign, "") on the shared cases', () => {
+  const { cases } = JSON.parse(readFileSync(new URL('./utmCampaignCases.json', import.meta.url), 'utf8'));
+  assert.ok(cases.length >= 8);
+  cases.forEach((c) => assert.equal(utmCampaignFor(c.brand, c.campaign), c.want, c.name));
+  assert.equal(utmCampaignFor(null, undefined), '');
+});
+
+test('I3 — New uses newLinkForm, Edit formFromLink; the watcher writes only on an unedited new link', () => {
+  const vue = readFileSync(new URL('./views/SmsAdmin.vue', import.meta.url), 'utf8');
+  const method = (name) => {
+    const m = vue.match(new RegExp(`\\n    ${name}\\([^)]*\\) \\{\\n([\\s\\S]*?)\\n    \\},`));
+    assert.ok(m, name);
+    return m[1];
+  };
+  assert.match(method('showNewLink'), /this\.linkForm = newLinkForm\(\);/);
+  assert.match(method('showNewLink'), /this\.utmCampaignEdited = false;/);
+  assert.match(method('showEditLink'), /this\.linkForm = formFromLink\(link\);/);
+  assert.match(method('reactivate'), /formFromLink\(link\)/);
+  const watch = vue.match(/\n {2}watch: \{\n([\s\S]*?)\n {2}\},/);
+  assert.ok(watch, 'watch block');
+  const watcher = watch[1].match(/derivedUtmCampaign\(next\) \{\n([\s\S]*?)\n {4}\},/);
+  assert.ok(watcher, 'derivedUtmCampaign watcher');
+  assert.match(watcher[1], /if \(!this\.editingSlug && !this\.utmCampaignEdited\) \{\n\s+this\.linkForm\.utm_campaign = next;/);
+  assert.equal((vue.match(/linkForm\.utm_campaign =/g) || []).length, 1);
+  assert.match(method('onUtmInput'), /if \(key === 'utm_campaign'\) \{\n\s+this\.utmCampaignEdited = true;/);
+  assert.match(vue, /<b-input v-model="linkForm\[k\]"[^>]*@input="onUtmInput\(k\)"/);
+  assert.doesNotMatch(vue, /followUtmCampaign/);
 });
