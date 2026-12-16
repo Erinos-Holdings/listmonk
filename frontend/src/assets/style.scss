@@ -1285,8 +1285,11 @@ body.is-noscroll {
   // The row action glyphs on every table (Campaigns, Lists, Subscribers, Templates, Bounces,
   // Users, Roles, SMS Admin) a tad larger -- 14.5px over the 14px text (16px was too much, 15px
   // on Campaigns alone 2026-12-09; the user, 2026-12-11: 14.5px on every page). One rule, so the
-  // pages match.
-  td.actions a .icon.is-small {
+  // pages match. The single-glyph preview cells outside td.actions (Brand Usage's preview column,
+  // enabled link or greyed span; a subscriber's campaign-views table) take the same size.
+  td.actions a .icon.is-small,
+  td.bu-preview-cell .icon.is-small,
+  td.campaign-preview .icon.is-small {
     width: 1.0357rem;
     height: 1.0357rem;
     font-size: 1.0357rem;
