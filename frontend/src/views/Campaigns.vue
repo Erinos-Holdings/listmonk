@@ -1046,7 +1046,7 @@ export default Vue.extend({
       }
       let blocked = 0;
       plan.forEach(({ c, decision }) => {
-        const attrs = inspectLinkAttrs(c.id, decision, this.$router, decision === 'start' ? newToken() : undefined);
+        const attrs = inspectLinkAttrs(c, decision, this.$router, decision === 'start' ? newToken() : undefined);
         const w = window.open(attrs.href, '_blank');
         if (w) {
           try {
@@ -1109,7 +1109,7 @@ export default Vue.extend({
     // by the click with a fresh run token (onInspectClick), so its href is '#'.
     inspectAttrs(c) {
       const d = this.inspectDecision(c);
-      return d === 'open' ? inspectLinkAttrs(c.id, 'open', this.$router) : null;
+      return d === 'open' ? inspectLinkAttrs(c, 'open', this.$router) : null;
     },
 
     // A refused start's server message, as the control's hover.
@@ -1119,7 +1119,8 @@ export default Vue.extend({
     },
 
     // D5 -- open: the link itself opens the checklist. start: the checklist tab FIRST, synchronously
-    // in the click (`?run=<fresh token>&base=none`; a tab opened after an awaited request is
+    // in the click (`?run=<fresh token>&base=<row's reviewJob or none>`, INSPECT-EDITED-START D3; a
+    // tab opened after an awaited request is
     // popup-blocked), then one quiet start recorded in the overlay. disabled: nothing.
     onInspectClick(c, ev) {
       const d = this.inspectDecision(c);
@@ -1130,7 +1131,7 @@ export default Vue.extend({
       if (d !== 'start') {
         return;
       }
-      const attrs = inspectLinkAttrs(c.id, 'start', this.$router, newToken());
+      const attrs = inspectLinkAttrs(c, 'start', this.$router, newToken());
       window.open(attrs.href, attrs.target, attrs.rel);
       this.startInspections([c]);
     },

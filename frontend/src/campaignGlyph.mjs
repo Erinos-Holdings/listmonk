@@ -69,22 +69,32 @@ export function isInspectableRow(c, reviewEnabled) {
 // with one overlay rule: the page's own overlay running -> open (never a second start). A start
 // refused on this page therefore leaves a `none` row a retry.
 // ctx = { reviewEnabled, canManage }. Returns 'open' | 'start' | 'disabled'.
+// Fork (integrations INSPECT-EDITED-START-SPEC D1) -- `edited` (the dotted square) starts like
+// `none` when the row is inspectable and the user can manage: the previous checklist no longer
+// describes the saved campaign. An `edited` row that cannot start opens its last checklist (read-only
+// history); `none` that cannot start stays disabled.
 export function inspectClick(row, serverState, overlayRunning, ctx = {}) {
   if (overlayRunning) return 'open';
   const s = inspectStateOf(serverState);
-  if (s !== 'none') return 'open';
+  if (s !== 'none' && s !== 'edited') return 'open';
   if (ctx.canManage && isInspectableRow(row, ctx.reviewEnabled)) return 'start';
-  return 'disabled';
+  return s === 'edited' ? 'open' : 'disabled';
 }
 
 // D5 -- the control's link: `start` opens the checklist window on the REVIEW-TRIM-2 run protocol
-// (`?run=<token>&base=none`: no review exists, so the base is none), `open` the checklist with no
-// run (the latest report), both in a new window with no opener; `disabled` has no link (null).
-// token is the click's fresh reviewNavigate.mjs::newToken().
-export function inspectLinkAttrs(id, decision, router, token) {
+// (`?run=<token>&base=<job>`), `open` the checklist with no run (the latest report), both in a new
+// window with no opener; `disabled` has no link (null). token is the click's fresh
+// reviewNavigate.mjs::newToken().
+// Fork (integrations INSPECT-EDITED-START-SPEC D3) -- takes the camelCased ROW: the run's base is
+// the row's reviewJob (the server's latest job id on an `edited` row, D2) when it is a non-empty
+// string, else `none` (no review exists). Call sites never build `base` themselves.
+export function inspectLinkAttrs(row, decision, router, token) {
   if (decision !== 'open' && decision !== 'start') return null;
-  const loc = { name: 'campaignReview', params: { id: String(id) } };
-  if (decision === 'start') loc.query = { run: token, base: 'none' };
+  const loc = { name: 'campaignReview', params: { id: String(row.id) } };
+  if (decision === 'start') {
+    const base = typeof row.reviewJob === 'string' && row.reviewJob ? row.reviewJob : 'none';
+    loc.query = { run: token, base };
+  }
   const { href } = router.resolve(loc);
   return { href, target: '_blank', rel: 'noopener' };
 }

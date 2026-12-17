@@ -147,6 +147,8 @@ func TestCampaignsListReviewPassed(t *testing.T) {
 // review_state (review_blockers only on blocked, = the gate's count), the grouped list's member rows
 // carry the same values, and optin rows, gate-off rows and requests without the param carry
 // neither. R3: review_passed keeps its draft/paused-only rule and equals review_state == passed.
+// INSPECT-EDITED-START E4: the edited row alone carries review_job = its latest review's job id, on
+// the ungrouped and grouped lists alike; every row that carries no review_state carries none.
 func TestCampaignsListReviewState(t *testing.T) {
 	h := newLinkHarness(t)
 	ensureReviewManager(h)
@@ -164,6 +166,8 @@ func TestCampaignsListReviewState(t *testing.T) {
 	insertReview(t, h, passed, currentHash(t, h, passed), "complete", reviewReport(currentHash(t, h, passed), passItems), 2)
 	insertReview(t, h, blocked, currentHash(t, h, blocked), "complete", reviewReport(currentHash(t, h, blocked), failItems), 2)
 	insertReview(t, h, running, currentHash(t, h, running), "running", "", 0)
+	// INSPECT-EDITED-START E4: an older review first, so review_job must be the LATEST one's job.
+	insertReview(t, h, edited, "1111111111111111111111111111111111111111111111111111111111111111", "complete", reviewReport("y", passItems), 10)
 	insertReview(t, h, edited, "0000000000000000000000000000000000000000000000000000000000000000", "complete", reviewReport("x", passItems), 3)
 	insertReview(t, h, failed, currentHash(t, h, failed), "failed", "", 1)
 
@@ -229,6 +233,23 @@ func TestCampaignsListReviewState(t *testing.T) {
 		want[id] = "none"
 	}
 	wantBlockers := map[int]int{blocked: 1, finishedBlocked: 1}
+
+	// INSPECT-EDITED-START E4: the edited row's latest review job (core.GetLatestReview), which is
+	// not the older review's.
+	editedCm, err := h.app.core.GetCampaign(edited, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest, err := h.app.core.GetLatestReview(editedCm)
+	if err != nil || latest.Review == nil || latest.Review.JobID == "" {
+		t.Fatalf("edited latest review: %+v %v", latest.Review, err)
+	}
+	wantJob := latest.Review.JobID
+	var olderJob string
+	h.db.Get(&olderJob, `SELECT job_id FROM campaign_reviews WHERE campaign_id = $1 AND bundle_hash LIKE '1111%'`, edited)
+	if olderJob == "" || olderJob == wantJob {
+		t.Fatalf("older job %q vs latest %q", olderJob, wantJob)
+	}
 
 	type row = map[string]json.RawMessage
 	flat := func(q string) map[int]row {
@@ -312,6 +333,9 @@ func TestCampaignsListReviewState(t *testing.T) {
 		if _, ok := rs[id]["review_blockers"]; ok {
 			t.Fatalf("%s: review_blockers present on %d", name, id)
 		}
+		if _, ok := rs[id]["review_job"]; ok {
+			t.Fatalf("%s: review_job present on %d", name, id)
+		}
 	}
 	// check asserts R2 and R3 over one response.
 	check := func(name string, rs map[int]row) {
@@ -341,6 +365,15 @@ func TestCampaignsListReviewState(t *testing.T) {
 			} else if ok {
 				t.Fatalf("%s: campaign %d review_blockers on a %s row", name, id, w)
 			}
+			// E4: review_job on the edited row only, = its latest review's job id.
+			job, hasJob := str(r, "review_job")
+			if id == edited {
+				if !hasJob || job != wantJob {
+					t.Fatalf("%s: edited review_job %q (present %v), want %q", name, job, hasJob, wantJob)
+				}
+			} else if hasJob {
+				t.Fatalf("%s: campaign %d review_job on a %s row", name, id, w)
+			}
 			// R3: review_passed only on draft/paused, equal to review_state == passed.
 			var status string
 			json.Unmarshal(r["status"], &status)
@@ -366,7 +399,8 @@ func TestCampaignsListReviewState(t *testing.T) {
 	check("grouped", g)
 	for id := range want {
 		if string(on[id]["review_state"]) != string(g[id]["review_state"]) ||
-			string(on[id]["review_blockers"]) != string(g[id]["review_blockers"]) {
+			string(on[id]["review_blockers"]) != string(g[id]["review_blockers"]) ||
+			string(on[id]["review_job"]) != string(g[id]["review_job"]) {
 			t.Fatalf("campaign %d: grouped member differs from the ungrouped row", id)
 		}
 	}

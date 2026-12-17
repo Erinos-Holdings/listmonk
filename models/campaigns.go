@@ -136,6 +136,12 @@ type Campaign struct {
 	ReviewState    string `db:"-" json:"review_state,omitempty"`
 	ReviewBlockers int    `db:"-" json:"review_blockers,omitempty"`
 
+	// ReviewJob (fork, integrations INSPECT-EDITED-START-SPEC D2) is set only alongside
+	// ReviewState, only on `edited` rows: the job id of the campaign's latest review, the base the
+	// Campaigns page's start link hands the checklist window so it waits for the NEW report. Inert
+	// template data like ReviewState.
+	ReviewJob string `db:"-" json:"review_job,omitempty"`
+
 	// SmartSendingOn (fork, smart sending, SMART-SENDING-SPEC D5) is the effective value of
 	// attribs.smart_sending (SmartSending) wherever the campaign JSON is served (core.FillAudience).
 	// Never stored: the attrib is the one record.

@@ -147,11 +147,13 @@ test('F4: inspectClick -- every server state x overlay running x inspectable x c
       [[true, inspectable], [false, notInspectable]].forEach(([canInspect, r]) => {
         [true, false].forEach((canManage) => {
           const got = inspectClick(r, server, overlay, { reviewEnabled: true, canManage });
+          // INSPECT-EDITED-START E1: `edited` starts like `none`; when it cannot start it opens.
+          const startable = !server || server === 'none' || server === 'edited';
           let want;
           if (overlay) want = 'open';
-          else if (server && server !== 'none') want = 'open';
+          else if (!startable) want = 'open';
           else if (canInspect && canManage) want = 'start';
-          else want = 'disabled';
+          else want = server === 'edited' ? 'open' : 'disabled';
           assert.equal(got, want, `server=${server} overlay=${overlay} inspectable=${canInspect} manage=${canManage}`);
         });
       });
@@ -176,9 +178,30 @@ test('F4: a start refused on a none row is a start again; never a second start w
   });
 });
 
+test('E1 (INSPECT-EDITED-START D1): an edited row starts when inspectable + manage, else opens its last checklist', () => {
+  const ctx = { reviewEnabled: true, canManage: true };
+  assert.equal(inspectClick(crow('draft'), 'edited', false, ctx), 'start');
+  assert.equal(inspectClick(crow('paused'), 'edited', false, ctx), 'start');
+  // Overlay running -> open (never a second start).
+  assert.equal(inspectClick(crow('draft'), 'edited', true, ctx), 'open');
+  // Cannot manage -> open (history), never disabled.
+  assert.equal(inspectClick(crow('draft'), 'edited', false, { ...ctx, canManage: false }), 'open');
+  // Not inspectable: sent/running/scheduled/cancelled, accepted, optin, gate off -> open.
+  ['running', 'scheduled', 'finished', 'cancelled'].forEach((st) => {
+    assert.equal(inspectClick(crow(st), 'edited', false, ctx), 'open', st);
+  });
+  assert.equal(inspectClick(crow('draft', { reviewPassed: true }), 'edited', false, ctx), 'open');
+  assert.equal(inspectClick(crow('draft', { type: 'optin' }), 'edited', false, ctx), 'open');
+  assert.equal(inspectClick(crow('draft'), 'edited', false, { ...ctx, reviewEnabled: false }), 'open');
+  // Every other state is unchanged: a draft that can manage still opens.
+  ['running', 'blocked', 'failed', 'passed'].forEach((s) => {
+    assert.equal(inspectClick(crow('draft'), s, false, ctx), 'open', s);
+  });
+});
+
 // --- F7: the start and open links ------------------------------------------------------------------
 
-test('F7: start carries a valid run token and base=none; open carries neither; disabled has no link', () => {
+test('F7 / E2: start carries a valid run token and base=<reviewJob> or none; open carries neither; disabled has no link', () => {
   const seen = [];
   const router = {
     resolve: (loc) => {
@@ -188,7 +211,7 @@ test('F7: start carries a valid run token and base=none; open carries neither; d
     },
   };
   const token = newToken();
-  const start = inspectLinkAttrs(42, 'start', router, token);
+  const start = inspectLinkAttrs({ id: 42 }, 'start', router, token);
   assert.equal(start.target, '_blank');
   assert.equal(start.rel, 'noopener');
   assert.equal(seen[0].name, 'campaignReview');
@@ -197,10 +220,24 @@ test('F7: start carries a valid run token and base=none; open carries neither; d
   assert.equal(runFromQuery(q), token, 'a valid run token');
   assert.equal(runBaseFromQuery(q), null, 'base=none');
 
-  const open = inspectLinkAttrs(42, 'open', router, token);
+  const job = '3f2a9c1e-7b4d-4e8a-9c21-5d6e7f8a9b0c';
+  const open = inspectLinkAttrs({ id: 42, reviewJob: job }, 'open', router, token);
   assert.deepEqual(open, { href: '/admin/campaigns/42/review', target: '_blank', rel: 'noopener' });
   assert.equal(seen[1].query, undefined);
   assert.ok(!/[?&](run|base)=/.test(open.href));
 
-  assert.equal(inspectLinkAttrs(42, 'disabled', router, token), null);
+  assert.equal(inspectLinkAttrs({ id: 42, reviewJob: job }, 'disabled', router, token), null);
+
+  // E2 -- an edited row's start carries its latest job id as the base, so the window waits for the
+  // NEW report; an empty or non-string reviewJob is base=none.
+  const edited = inspectLinkAttrs({ id: 42, reviewJob: job }, 'start', router, token);
+  const eq = Object.fromEntries(new URL(edited.href, 'https://lm.test').searchParams);
+  assert.equal(runFromQuery(eq), token, 'a valid run token');
+  assert.equal(eq.base, job);
+  assert.equal(runBaseFromQuery(eq), job);
+  [undefined, '', null, 7].forEach((rj) => {
+    const s = inspectLinkAttrs({ id: 42, reviewJob: rj }, 'start', router, token);
+    const sq = Object.fromEntries(new URL(s.href, 'https://lm.test').searchParams);
+    assert.equal(sq.base, 'none', String(rj));
+  });
 });

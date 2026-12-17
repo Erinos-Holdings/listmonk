@@ -378,6 +378,8 @@ export function inspectButtonOrder(members) {
 // every member's own D5 decision (decide(c) -> 'open' | 'start' | 'disabled'), in button order,
 // disabled members dropped -- one checklist tab per member, a never-inspected inspectable member
 // started first. The glyph is enabled exactly when this is non-empty.
+// Fork (integrations INSPECT-EDITED-START-SPEC D1) -- an edited inspectable member starts too: the
+// decision is campaignGlyph.mjs::inspectClick's, so this follows it unchanged.
 export function groupOpenPlan(members, decide) {
   return inspectButtonOrder(members)
     .map((c) => ({ c, decision: decide(c) }))

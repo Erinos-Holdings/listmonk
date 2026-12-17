@@ -26,6 +26,7 @@ import {
   cellText, gpTip, rateOf, shapeRow, sumRows, totalsRow,
 } from './campaignMatrix.mjs'; // eslint-disable-line import/extensions
 import { gapOf } from './gmailGap.mjs'; // eslint-disable-line import/extensions
+import { inspectClick } from './campaignGlyph.mjs'; // eslint-disable-line import/extensions
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -1218,6 +1219,21 @@ test('D4 (amended 2026-12-09): the AI glyph opens every member per its own D5 de
   // Nothing to open or start -> empty (the glyph is disabled).
   assert.deepEqual(groupOpenPlan([m(1, 'en', 'disabled')], (c) => c.d), []);
   assert.deepEqual(groupOpenPlan(null, () => 'open'), []);
+});
+
+test('E3 (INSPECT-EDITED-START D1): an edited inspectable member of a manageable group is a start; not inspectable -> open', () => {
+  const ctx = { reviewEnabled: true, canManage: true };
+  const decide = (c) => inspectClick(c, c.reviewState, false, ctx);
+  const m = (id, lang, status, over = {}) => ({
+    id, status, type: 'regular', attribs: { lang }, reviewState: 'edited', ...over,
+  });
+  const plan = groupOpenPlan([
+    m(1, 'en', 'draft'), m(2, 'es', 'finished'), m(3, 'fr', 'paused', { reviewPassed: true }), m(4, 'de', 'paused'),
+  ], decide);
+  assert.deepEqual(plan.map((p) => [p.c.id, p.decision]), [[1, 'start'], [2, 'open'], [3, 'open'], [4, 'start']]);
+  // A group the user cannot manage opens every edited member (history), never starts.
+  const ro = groupOpenPlan([m(1, 'en', 'draft')], (c) => inspectClick(c, c.reviewState, false, { ...ctx, canManage: false }));
+  assert.deepEqual(ro.map((p) => p.decision), ['open']);
 });
 
 // --- Integrations CAMPAIGN-GROUP-RENAME-SPEC S2-S4, S6; CAMPAIGN-GROUP-EDIT-SPEC E15 ------------------

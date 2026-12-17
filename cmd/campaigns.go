@@ -249,6 +249,18 @@ func (a *App) finishCampaignRows(res models.Campaigns, noBody, withState bool) e
 				if code == reviewStateBlocked {
 					cm.ReviewBlockers = blockers
 				}
+				// Fork (integrations INSPECT-EDITED-START-SPEC D2) -- an `edited` row also carries
+				// its latest review's job id (review_job): the base of the Campaigns page's start
+				// link. A second read on edited rows only; the gate's function is not touched.
+				if code == reviewStateEdited {
+					st, err := a.core.GetLatestReview(*cm)
+					if err != nil {
+						return err
+					}
+					if st.Review != nil {
+						cm.ReviewJob = st.Review.JobID
+					}
+				}
 			}
 		}
 	}
