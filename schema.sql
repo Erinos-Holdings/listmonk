@@ -495,6 +495,11 @@ CREATE TABLE users (
 -- integrations listmonk/CONNECTOR-ACCESS-SPEC D1). Written only by user administration (update-user,
 -- create-user); mirrored in internal/migrations/v6.2.54.go.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS connector_access BOOLEAN NOT NULL DEFAULT FALSE;
+-- Fork (first sign-in password): the current password was set by somebody else and must be
+-- replaced at the next sign-in (v6.2.59, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D1/D7).
+-- Written only by create-user, update-user and update-user-profile; mirrored in
+-- internal/migrations/v6.2.59.go.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_change_required BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- user sessions
 DROP TABLE IF EXISTS sessions CASCADE;

@@ -192,9 +192,16 @@ func TestPasswordPolicySetPaths(t *testing.T) {
 		t.Fatalf("create-user stored %q, want a cost-12 bcrypt hash", pw)
 	}
 
-	// I2 + I6 -- UpdateUser.
+	// I2 + I6 -- UpdateUser. FIRST-LOGIN-PASSWORD-SPEC D2 -- the route always has a session user
+	// (the manager, compared with the path id), so each call carries one.
+	h.db.MustExec(`INSERT INTO users (username, password_login, email, name, type, user_role_id, status)
+		VALUES ('ppmanager', false, 'ppmanager@example.test', 'Manager', 'user', 1, 'enabled')`)
+	manager, err := app.core.GetUser(h.userID("ppmanager"), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	editID := h.userID("createme")
-	setID := func(c echo.Context) { c.Set("id", editID) }
+	setID := func(c echo.Context) { c.Set("id", editID); c.Set(auth.UserHTTPCtxKey, manager) }
 	const edited = "Edited-Password-77"
 	before := h.hash("createme")
 	if code, msg := h.json(app.UpdateUser, http.MethodPut, h.userJSON("createme", "create@example.test", ppBadPassword), setID); code != http.StatusBadRequest || msg != h.policy {
@@ -327,7 +334,7 @@ func TestPasswordPolicySetPaths(t *testing.T) {
 	apiID := h.userID("apibot")
 	apiHash := h.hash("apibot")
 	apiUpdate := `{"username": "apibot", "name": "apibot renamed", "type": "api", "user_role_id": 1, "status": "enabled", "password_login": true, "password": "x"}`
-	if code, msg := h.json(app.UpdateUser, http.MethodPut, apiUpdate, func(c echo.Context) { c.Set("id", apiID) }); code != http.StatusOK {
+	if code, msg := h.json(app.UpdateUser, http.MethodPut, apiUpdate, func(c echo.Context) { c.Set("id", apiID); c.Set(auth.UserHTTPCtxKey, manager) }); code != http.StatusOK {
 		t.Fatalf("UpdateUser, stored api row, type=api: want 200, got %d %s", code, msg)
 	}
 	var apiName string

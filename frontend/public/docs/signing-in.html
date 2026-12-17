@@ -116,6 +116,16 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <p><b>A reset does not touch your second factor.</b> Your passkeys and authenticator app stay as they were. If you have lost those, see "What if I lose my phone or passkey?" on this page.</p></div>
 <p>If you did not ask for a reset email, ignore it. Your password is unchanged unless someone opens the link and sets a new one.</p>
 
+<h2 id="first-sign-in">Why am I asked for a new password at my first sign-in?</h2>
+<p>When a user manager creates your account, they choose a password and give it to you. That password works only to choose your own: the first time you sign in with it, you see "Your account needs a new password. Choose your own to continue, then sign in with it."</p>
+<ol class="flow">
+  <li><b>Sign in with the password you were given.</b><span>Your username and that password, as usual.</span></li>
+  <li><b>Choose your own password.</b><span>Type it in New password and Repeat password, following the password rules, and click Reset password. It must differ from the one you were given; otherwise you see "Choose a password that is different from your current one."</span></li>
+  <li><b>Sign in with your new password.</b><span>You are taken back to the login page. Choosing the password does not sign you in: you enter your username and new password, then your passkey or authenticator code, or set one up, as usual.</span></li>
+</ol>
+<p><b>When a user manager resets your password,</b> the same happens: the next time you sign in with the password they gave you, you choose your own. A manager who changes their own password on the Users page is not asked.</p>
+<p>The page stays open for 15 minutes. If it expires, or your password is changed meanwhile, you are sent back to the login page. If you set your password through the reset link instead, that password is your own and you are not asked again.</p>
+
 <h2 id="two-factor">What is two-factor, and when is it required?</h2>
 <p>Two-factor authentication means signing in takes two things: your password, then a second factor that only you hold. There are two kinds, and you can have both:</p>
 <ul class="plain">

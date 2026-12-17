@@ -66,7 +66,9 @@ func (c *Core) CreateUser(u auth.User) (auth.User, error) {
 	var id int
 	// Fork (integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- u.ConnectorAccess is set only by the
 	// users:manage create route; create-user stores false for an API user whatever is sent.
-	if err := c.q.CreateUser.Get(&id, u.Username, u.PasswordLogin, dbPassword, u.Email, u.Name, u.Type, u.UserRoleID, u.ListRoleID, u.Status, u.ConnectorAccess); err != nil {
+	// Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- u.PasswordChangeRequired is set
+	// only by the users:manage create route; create-user stores it only for a password user.
+	if err := c.q.CreateUser.Get(&id, u.Username, u.PasswordLogin, dbPassword, u.Email, u.Name, u.Type, u.UserRoleID, u.ListRoleID, u.Status, u.ConnectorAccess, u.PasswordChangeRequired); err != nil {
 		return auth.User{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorCreating", "name", "{globals.terms.user}", "error", pqErrMsg(err)))
 	}
@@ -97,7 +99,9 @@ func (c *Core) UpdateUser(id int, u auth.User, connectorAccess *bool) (auth.User
 		listRoleID = *u.ListRoleID
 	}
 
-	res, err := c.q.UpdateUser.Exec(id, u.Username, u.PasswordLogin, u.Password, u.Email, u.Name, u.Type, u.UserRoleID, listRoleID, u.Status, connectorAccess)
+	// Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- u.PasswordChangeRequired is the
+	// handler's own value (another user's row or not); update-user stores it only with a password.
+	res, err := c.q.UpdateUser.Exec(id, u.Username, u.PasswordLogin, u.Password, u.Email, u.Name, u.Type, u.UserRoleID, listRoleID, u.Status, connectorAccess, u.PasswordChangeRequired)
 	if err != nil {
 		return auth.User{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.user}", "error", pqErrMsg(err)))

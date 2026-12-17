@@ -162,6 +162,12 @@ type User struct {
 	// (cmd/users.go binds a *bool that shadows this field), never by PUT /api/profile.
 	ConnectorAccess bool `db:"connector_access" json:"connector_access"`
 
+	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D1/D2) -- the
+	// current password was set by somebody else and must be replaced at the next sign-in. Read
+	// here; written only by the create-user, update-user and update-user-profile queries, from the
+	// value the handlers pass. A request body's value is never honoured.
+	PasswordChangeRequired bool `db:"password_change_required" json:"password_change_required"`
+
 	// Non-DB fields filled post-retrieval.
 	UserRole struct {
 		ID          int      `db:"-" json:"id"`

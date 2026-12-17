@@ -332,8 +332,9 @@ func installUser(username, password, apiUsername string, q *models.Queries) {
 		lo.Fatalf("error creating super admin role: %v", err)
 	}
 
-	// Create the admin user.
-	if _, err := q.CreateUser.Exec(username, true, password, username+"@listmonk", username, auth.RoleTypeUser, role.ID, nil, auth.UserStatusEnabled, false); err != nil {
+	// Create the admin user. Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- the last
+	// argument, password_change_required, is false for every install-time user (break-glass).
+	if _, err := q.CreateUser.Exec(username, true, password, username+"@listmonk", username, auth.RoleTypeUser, role.ID, nil, auth.UserStatusEnabled, false, false); err != nil {
 		lo.Fatalf("error creating superadmin user: %v", err)
 	}
 
@@ -350,7 +351,7 @@ func installUser(username, password, apiUsername string, q *models.Queries) {
 			password = null.String{String: auth.HashAPIToken(tk), Valid: true}
 		)
 
-		if _, err := q.CreateUser.Exec(apiUsername, false, password, email, apiUsername, auth.UserTypeAPI, role.ID, nil, auth.UserStatusEnabled, false); err != nil {
+		if _, err := q.CreateUser.Exec(apiUsername, false, password, email, apiUsername, auth.UserTypeAPI, role.ID, nil, auth.UserStatusEnabled, false, false); err != nil {
 			lo.Fatalf("error creating superadmin API user: %v", err)
 		}
 

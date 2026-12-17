@@ -66,7 +66,22 @@ type resetPasswordTpl struct {
 	Token       string
 	Email       string
 	Error       string
+
+	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3/D5) -- the one
+	// template renders the reset page and the password page: where the form posts, its hidden
+	// fields, and whether the user must replace a password somebody else set.
+	Action         string
+	Hidden         []hiddenField
+	ChangeRequired bool
 }
+
+type hiddenField struct {
+	Name  string
+	Value string
+}
+
+// errTokenRefused is setOwnPassword's answer when the caller's token is refused at the save.
+var errTokenRefused = errors.New("password token refused")
 
 type twofaTpl struct {
 	Title       string
@@ -155,7 +170,7 @@ func (a *App) TwofaPage(c echo.Context) error {
 	if !ok {
 		return c.Redirect(http.StatusFound, uriLogin)
 	}
-	user, err := a.twofaUser(tk.UserID)
+	user, err := a.twofaUser(tk)
 	if err != nil || !user.HasTwofaFactor() {
 		// No factor left to challenge (an admin reset it meanwhile): start over at login.
 		return c.Redirect(http.StatusFound, uriLogin)
@@ -308,7 +323,7 @@ func (a *App) ResetPage(c echo.Context) error {
 	}
 
 	// Validate that the user exists.
-	_, err = a.core.GetUser(0, "", email)
+	user, err := a.core.GetUser(0, "", email)
 	if err != nil {
 		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.invalidResetLink")))
 	}
@@ -319,7 +334,57 @@ func (a *App) ResetPage(c echo.Context) error {
 	}
 
 	// Render the reset password form for GET request.
-	return a.renderResetPasswordPage(c, token, email, "")
+	return a.renderResetPasswordPage(c, token, email, user.PasswordChangeRequired, "")
+}
+
+// PasswordPage renders the first sign-in password page and handles its form. Fork (first sign-in
+// password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3) -- reached only from doLogin with
+// a password token bound to this browser's nonce cookie and to the password that earned it. A
+// valid POST saves the new password, ends every session of the user and goes back to the login
+// page; it never creates a session.
+func (a *App) PasswordPage(c echo.Context) error {
+	var token, next string
+	if c.Request().Method == http.MethodPost {
+		token = strings.TrimSpace(c.FormValue("token"))
+		next = c.FormValue("next")
+	} else {
+		token = strings.TrimSpace(c.QueryParam("token"))
+		next = c.QueryParam("next")
+	}
+	next = twofaNext(next)
+
+	// A missing, expired, used, wrong-purpose or foreign token, a stale one (D6), a disabled user
+	// or one no longer flagged: back to the login page.
+	tk, ok := a.checkTwofaToken(c, token, twofaPurposePassword)
+	if !ok {
+		return c.Redirect(http.StatusFound, uriLogin)
+	}
+	u, err := a.twofaUser(tk)
+	if err != nil || !u.PasswordChangeRequired {
+		return c.Redirect(http.StatusFound, uriLogin)
+	}
+
+	if c.Request().Method != http.MethodPost {
+		return a.renderPasswordPage(c, token, next, "")
+	}
+
+	errMsg, err := a.setOwnPassword(c, u, func() bool {
+		// Use the token up (Get deletes it).
+		_, err := tmptokens.Get(token)
+		return err == nil
+	})
+	if errMsg != "" {
+		return a.renderPasswordPage(c, token, next, errMsg)
+	}
+	if err == errTokenRefused {
+		return c.Redirect(http.StatusFound, uriLogin)
+	}
+	if err != nil {
+		return err
+	}
+
+	a.setTwofaNonce(c, "", -1)
+	return c.Redirect(http.StatusFound, uriLogin+"?next="+url.QueryEscape(next))
 }
 
 // renderLoginPage renders the login page and handles the login form.
@@ -490,14 +555,21 @@ func (a *App) doLogin(c echo.Context) error {
 		return err
 	}
 
+	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3) -- a password
+	// somebody else set gets no session, challenge or enrolment token, only the password page.
+	// This stays BEFORE every factor question (runbook upgrade-table row 13).
+	if user.PasswordChangeRequired {
+		return a.issueTwofaToken(c, user, twofaPurposePassword)
+	}
+
 	// A user who holds a factor (TOTP or a passkey) is always challenged.
 	if user.HasTwofaFactor() {
-		return a.issueTwofaToken(c, user.ID, twofaPurposeChallenge)
+		return a.issueTwofaToken(c, user, twofaPurposeChallenge)
 	}
 
 	// Switch ON: an enforced user with no factor enrols one before getting a session.
 	if a.auth.RequireTwofa() && user.IsTwofaEnforced() {
-		return a.issueTwofaToken(c, user.ID, twofaPurposeEnroll)
+		return a.issueTwofaToken(c, user, twofaPurposeEnroll)
 	}
 
 	// Set the session in the DB and cookie.
@@ -576,15 +648,80 @@ func (a *App) doFirstTimeSetup(c echo.Context) error {
 	return nil
 }
 
-// renderResetPasswordPage renders the reset password page.
-func (a *App) renderResetPasswordPage(c echo.Context, token, email, errMsg string) error {
+// renderResetPasswordPage renders the reset password page. Fork (integrations
+// listmonk/FIRST-LOGIN-PASSWORD-SPEC D5) -- changeRequired (the user is flagged) shows why.
+func (a *App) renderResetPasswordPage(c echo.Context, token, email string, changeRequired bool, errMsg string) error {
 	out := resetPasswordTpl{
-		Title: a.i18n.T("users.resetPassword"),
-		Token: token,
-		Email: email,
-		Error: errMsg,
+		Title:          a.i18n.T("users.resetPassword"),
+		Token:          token,
+		Email:          email,
+		Error:          errMsg,
+		Action:         "/admin/reset?token=" + url.QueryEscape(token) + "&email=" + url.QueryEscape(email),
+		ChangeRequired: changeRequired,
 	}
 	return c.Render(http.StatusOK, "admin-reset-password", out)
+}
+
+// renderPasswordPage renders the first sign-in password page (FIRST-LOGIN-PASSWORD-SPEC D3/D5):
+// reset-password.html posting to /admin/login/password with the token and next as hidden fields.
+func (a *App) renderPasswordPage(c echo.Context, token, next, errMsg string) error {
+	out := resetPasswordTpl{
+		Title:          a.i18n.T("users.resetPassword"),
+		Error:          errMsg,
+		Action:         uriLogin + "/password",
+		Hidden:         []hiddenField{{"token", token}, {"next", next}},
+		ChangeRequired: true,
+	}
+	return c.Render(http.StatusOK, "admin-reset-password", out)
+}
+
+// setOwnPassword is the one validate-and-save step of the reset page and the password page (Fork,
+// integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3/D4); they differ only in their token. It
+// checks the password rule, the repeat and, for a flagged user, that the password is not the
+// current one; only then does consume check and use up the caller's token. It saves through
+// update-user-profile (which clears the flag) and ends all of the user's sessions. A non-empty
+// formErr means re-render the form: nothing was used up or saved. errTokenRefused means consume
+// refused.
+func (a *App) setOwnPassword(c echo.Context, u auth.User, consume func() bool) (string, error) {
+	var (
+		password  = c.FormValue("password")
+		password2 = c.FormValue("password2")
+	)
+
+	// Fork (password policy, PASSWORD-POLICY-SPEC D3) -- the rule, not strHasLen(…, 8, …).
+	if !validatePassword(password) {
+		return a.i18n.T("users.passwordPolicy"), nil
+	}
+	if password != password2 {
+		return a.i18n.T("users.passwordMismatch"), nil
+	}
+
+	// D4 -- a flagged user must not keep the password somebody else chose.
+	if u.PasswordChangeRequired {
+		same, err := a.core.VerifyUserPassword(u.ID, password)
+		if err != nil {
+			return "", err
+		}
+		if same {
+			return a.i18n.T("users.passwordMustDiffer"), nil
+		}
+	}
+
+	if !consume() {
+		return "", errTokenRefused
+	}
+
+	u.Password = null.NewString(password, true)
+	if _, err := a.core.UpdateUserProfile(u.ID, u); err != nil {
+		a.log.Printf("error updating user password: %v", err)
+		return "", echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("globals.messages.internalError"))
+	}
+
+	// Invalidate all existing sessions for the user after the password change.
+	if err := a.core.DeleteUserSessions(u.ID, ""); err != nil {
+		a.log.Printf("error destroying sessions after password reset for user_id=%d: %v", u.ID, err)
+	}
+	return "", nil
 }
 
 // doForgotPassword handles the forgot password form submission.
@@ -656,51 +793,45 @@ func (a *App) doForgotPassword(c echo.Context) error {
 
 // doResetPassword handles the reset password form submission.
 func (a *App) doResetPassword(c echo.Context, token, email string) error {
-	var (
-		password  = c.FormValue("password")
-		password2 = c.FormValue("password2")
-	)
-
-	// Validate password.
-	// Fork (password policy, PASSWORD-POLICY-SPEC D3) -- the rule, not strHasLen(…, 8, …).
-	if !validatePassword(password) {
-		return a.renderResetPasswordPage(c, token, email, a.i18n.T("users.passwordPolicy"))
-	}
-	if password != password2 {
-		return a.renderResetPasswordPage(c, token, email, a.i18n.T("users.passwordMismatch"))
+	refuse := func(key string) error {
+		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T(key)))
 	}
 
-	// Validate and consume the token (this deletes it).
-	data, err := tmptokens.Get(email)
-	if err != nil {
-		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.invalidResetLink")))
-	}
-
-	tk, ok := data.(string)
-	if !ok || tk != token {
-		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.invalidResetLink")))
-	}
-
-	// Get the user.
+	// Get the user. Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3/D4) -- loaded before
+	// the token is used up: setOwnPassword's check for a flagged user needs them.
 	user, err := a.core.GetUser(0, "", email)
 	if err != nil {
-		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.invalidResetLink")))
+		return refuse("users.invalidResetLink")
 	}
 
-	// Password login is disabled for the user.
-	if !user.PasswordLogin {
-		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("public.invalidFeature")))
-	}
+	refused := ""
+	errMsg, err := a.setOwnPassword(c, user, func() bool {
+		// Validate and consume the token (this deletes it).
+		data, err := tmptokens.Get(email)
+		if err != nil {
+			refused = "users.invalidResetLink"
+			return false
+		}
+		if tk, ok := data.(string); !ok || tk != token {
+			refused = "users.invalidResetLink"
+			return false
+		}
 
-	user.Password = null.NewString(password, true)
-	if _, err := a.core.UpdateUserProfile(user.ID, user); err != nil {
-		a.log.Printf("error updating user password: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("globals.messages.internalError"))
+		// Password login is disabled for the user.
+		if !user.PasswordLogin {
+			refused = "public.invalidFeature"
+			return false
+		}
+		return true
+	})
+	if errMsg != "" {
+		return a.renderResetPasswordPage(c, token, email, user.PasswordChangeRequired, errMsg)
 	}
-
-	// Invalidate all existing sessions for the user after password reset.
-	if err := a.core.DeleteUserSessions(user.ID, ""); err != nil {
-		a.log.Printf("error destroying sessions after password reset for user_id=%d: %v", user.ID, err)
+	if err == errTokenRefused {
+		return refuse(refused)
+	}
+	if err != nil {
+		return err
 	}
 
 	// Fork (two-factor, integrations PASSKEY-2FA-SPEC D9) -- the reset link only resets the

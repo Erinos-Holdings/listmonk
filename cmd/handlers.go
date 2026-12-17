@@ -484,6 +484,10 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST(path.Join(uriAdmin, "/login/enroll"), a.EnrollPage)
 		g.POST(path.Join(uriAdmin, "/login/enroll/passkey/begin"), a.EnrollPasskeyBegin)
 		g.POST(path.Join(uriAdmin, "/login/enroll/passkey/finish"), a.EnrollPasskeyFinish)
+		// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3) -- under
+		// /admin/login/ like the pages above, so the edge login rate limit covers it.
+		g.GET(path.Join(uriAdmin, "/login/password"), a.PasswordPage)
+		g.POST(path.Join(uriAdmin, "/login/password"), a.PasswordPage)
 		g.GET(path.Join(uriAdmin, "/forgot"), a.ForgotPage)
 		g.POST(path.Join(uriAdmin, "/forgot"), a.ForgotPage)
 		g.GET(path.Join(uriAdmin, "/reset"), a.ResetPage)

@@ -81,6 +81,11 @@
                 </b-field>
               </div>
             </div>
+            <!-- Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D5) -- a
+              password set here for someone else must be replaced at their first sign-in with it. -->
+            <p v-if="form.passwordLogin && !isOwnRow" class="help" data-cy="password-change-help">
+              {{ $t('users.passwordChangeHelp') }}
+            </p>
           </div>
         </template>
 
@@ -256,6 +261,11 @@ export default Vue.extend({
 
   computed: {
     ...mapState(['loading', 'userRoles', 'listRoles', 'profile']),
+
+    // Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D5) -- the manager editing their own row.
+    isOwnRow() {
+      return this.isEditing && !!this.profile && this.data.id === this.profile.id;
+    },
 
     canResetTwofa() {
       const d = this.data;

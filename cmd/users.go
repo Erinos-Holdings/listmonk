@@ -97,6 +97,11 @@ func (a *App) CreateUser(c echo.Context) error {
 		u.Name = u.Username
 	}
 
+	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- a
+	// password a manager types is somebody else's: the person replaces it at the first sign-in.
+	// The body's value is overwritten; create-user stores it only for a password user.
+	u.PasswordChangeRequired = true
+
 	// Create the user in the DB.
 	user, err := a.core.CreateUser(u)
 	if err != nil {
@@ -185,6 +190,12 @@ func (a *App) UpdateUser(c echo.Context) error {
 	if u.Name == "" {
 		u.Name = u.Username
 	}
+
+	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- a sent
+	// password on another user's row must be replaced at their next sign-in; on the manager's own
+	// row it is their own choice. The body's value is never used; update-user applies this only
+	// with a password (and stores FALSE for password login off or an api row).
+	u.PasswordChangeRequired = id != auth.GetUser(c).ID
 
 	// Update the user in the DB.
 	user, err := a.core.UpdateUser(id, u, req.ConnectorAccess)

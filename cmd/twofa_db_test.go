@@ -274,11 +274,14 @@ func (cl *twofaClient) stepUpTOTP() *httptest.ResponseRecorder {
 }
 
 // mint issues a challenge or enrol token for the user as doLogin would, and gives this client the
-// matching nonce cookie.
+// matching nonce cookie. FIRST-LOGIN-PASSWORD-SPEC D6 -- like doLogin's, the token carries the
+// user's stored password hash.
 func (cl *twofaClient) mint(userID int, purpose string, ttl time.Duration) string {
 	token, _ := generateRandomString(tmpAuthTokenLen)
 	nonce, _ := generateRandomString(32)
-	tmptokens.Set(token, ttl, twofaToken{UserID: userID, Purpose: purpose, Nonce: nonce})
+	var hash string
+	cl.h.db.Get(&hash, `SELECT COALESCE(password, '') FROM users WHERE id = $1`, userID)
+	tmptokens.Set(token, ttl, twofaToken{UserID: userID, Purpose: purpose, Nonce: nonce, PasswordHash: hash})
 	cl.jar[twofaNonceCookie] = nonce
 	return token
 }

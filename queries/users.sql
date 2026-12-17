@@ -1,7 +1,9 @@
 -- name: create-user
 -- Fork (Claude connector access, integrations listmonk/CONNECTOR-ACCESS-SPEC D2) -- $10 sets
 -- connector_access; an API user is always false.
-INSERT INTO users (username, password_login, password, email, name, type, user_role_id, list_role_id, status, connector_access)
+-- Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- $11 sets
+-- password_change_required, stored only for a user type with password login and a password.
+INSERT INTO users (username, password_login, password, email, name, type, user_role_id, list_role_id, status, connector_access, password_change_required)
     VALUES($1, $2, (
         CASE
             -- For user types with password_login enabled, bcrypt and store the hash of the password.
@@ -14,7 +16,8 @@ INSERT INTO users (username, password_login, password, email, name, type, user_r
             ELSE NULL
         END
     ), $4, $5, $6, (SELECT id FROM roles WHERE id = $7 AND type = 'user'), (SELECT id FROM roles WHERE id = $8 AND type = 'list'), $9,
-    $6::user_type != 'api' AND COALESCE($10::BOOLEAN, FALSE)) RETURNING id;
+    $6::user_type != 'api' AND COALESCE($10::BOOLEAN, FALSE),
+    $6::user_type != 'api' AND $2 AND COALESCE($3, '') != '' AND COALESCE($11::BOOLEAN, FALSE)) RETURNING id;
 
 -- name: update-user
 WITH u AS (
@@ -55,6 +58,16 @@ UPDATE users SET
         CASE
             WHEN (CASE WHEN $7 != '' THEN $7::user_type ELSE type END) = 'api' THEN FALSE
             ELSE COALESCE($11::BOOLEAN, connector_access)
+        END
+    ),
+    -- Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- a sent
+    -- password stores $12 (TRUE for another user's row, FALSE for the manager's own); no password
+    -- keeps the stored value; password login off or a resulting api type is always FALSE.
+    password_change_required=(
+        CASE
+            WHEN (CASE WHEN $7 != '' THEN $7::user_type ELSE type END) = 'api' OR $3 = FALSE THEN FALSE
+            WHEN $4 != '' THEN COALESCE($12::BOOLEAN, FALSE)
+            ELSE password_change_required
         END
     ),
     updated_at=NOW()
@@ -153,7 +166,10 @@ UPDATE users SET loggedin_at = NOW() WHERE id = (SELECT id FROM u) RETURNING *;
 -- name: update-user-profile
 -- Fork (password policy, PASSWORD-POLICY-SPEC D8) -- bcrypt cost 12 (upstream 6).
 UPDATE users SET name=$2, email=(CASE WHEN password_login THEN $3 ELSE email END),
-    password=(CASE WHEN $4 = TRUE THEN (CASE WHEN $5 != '' THEN CRYPT($5, GEN_SALT('bf', 12)) ELSE password END) ELSE NULL END)
+    password=(CASE WHEN $4 = TRUE THEN (CASE WHEN $5 != '' THEN CRYPT($5, GEN_SALT('bf', 12)) ELSE password END) ELSE NULL END),
+    -- Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- the
+    -- person's own password: a sent one clears the flag. No input can set it.
+    password_change_required=(CASE WHEN $5 != '' THEN FALSE ELSE password_change_required END)
     WHERE id=$1;
 
 -- name: update-user-login

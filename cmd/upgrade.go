@@ -161,6 +161,8 @@ var migList = []migFunc{
 	{"v6.2.57", migrations.V6_2_57},
 	// Fork migration (erinos): SMS Admin read -- sms:get (opens SMS Admin and its two reads, never a write) granted to role 1 only; no DDL (integrations listmonk/SMS-READ-SPEC D4) — see internal/migrations/v6.2.58.go.
 	{"v6.2.58", migrations.V6_2_58},
+	// Fork migration (erinos): first sign-in password -- users.password_change_required (BOOLEAN NOT NULL DEFAULT FALSE; the current password was set by somebody else and must be replaced at the next sign-in; written only by create-user, update-user and update-user-profile), set TRUE only by the run that adds the column for password users who have never signed in (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D1/D7) — see internal/migrations/v6.2.59.go.
+	{"v6.2.59", migrations.V6_2_59},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

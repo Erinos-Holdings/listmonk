@@ -117,6 +117,66 @@ func TestTwofaTemplatesRender(t *testing.T) {
 			t.Errorf("admin-enroll lacks %s", want)
 		}
 	}
+
+	// Fork (first sign-in password) -- integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC I10:
+	// reset-password.html renders the reset page and the password page from the handlers' own
+	// data (renderResetPasswordPage, renderPasswordPage): the D5 text present or absent, the form
+	// action and the hidden fields.
+	app := &App{i18n: i}
+	pageData := func(render func(echo.Context) error) resetPasswordTpl {
+		t.Helper()
+		cr := &capturingRenderer{}
+		e := echo.New()
+		e.Renderer = cr
+		if err := render(e.NewContext(httptest.NewRequest("GET", "/", nil), httptest.NewRecorder())); err != nil {
+			t.Fatal(err)
+		}
+		d, ok := cr.data.(resetPasswordTpl)
+		if !ok || cr.name != "admin-reset-password" {
+			t.Fatalf("rendered %q with %#v", cr.name, cr.data)
+		}
+		return d
+	}
+	notice := i.T("users.passwordChangeRequired")
+	for _, c := range []struct {
+		name   string
+		data   resetPasswordTpl
+		notice bool
+		want   []string
+		hidden bool
+	}{
+		{"reset page, not flagged", pageData(func(c echo.Context) error {
+			return app.renderResetPasswordPage(c, tok, "a@example.test", false, "")
+		}), false, []string{`action="/admin/reset?token=` + tok + `&amp;email=a%40example.test"`}, false},
+		{"reset page, flagged", pageData(func(c echo.Context) error {
+			return app.renderResetPasswordPage(c, tok, "a@example.test", true, "")
+		}), true, []string{`action="/admin/reset?token=` + tok + `&amp;email=a%40example.test"`}, false},
+		{"password page", pageData(func(c echo.Context) error {
+			return app.renderPasswordPage(c, tok, "/admin/campaigns", "")
+		}), true, []string{
+			`action="/admin/login/password"`,
+			`<input type="hidden" name="token" value="` + tok + `" />`,
+			`<input type="hidden" name="next" value="/admin/campaigns" />`,
+		}, true},
+	} {
+		html := render("admin-reset-password", c.data)
+		if got := strings.Contains(html, notice); got != c.notice {
+			t.Errorf("%s: users.passwordChangeRequired present %v, want %v", c.name, got, c.notice)
+		}
+		if got := strings.Contains(html, `type="hidden"`); got != c.hidden {
+			t.Errorf("%s: hidden fields present %v, want %v", c.name, got, c.hidden)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(html, w) {
+				t.Errorf("%s lacks %s", c.name, w)
+			}
+		}
+		// The same data with the flag off renders no notice.
+		c.data.ChangeRequired = false
+		if strings.Contains(render("admin-reset-password", c.data), notice) {
+			t.Errorf("%s, flag off: the notice is shown", c.name)
+		}
+	}
 }
 
 // permissionKeys reads every permission key from the repo's permissions.json (the file the app

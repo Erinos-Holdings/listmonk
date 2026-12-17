@@ -36,9 +36,14 @@ import (
 const (
 	twofaPurposeChallenge = "challenge"
 	twofaPurposeEnroll    = "enroll"
+	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3) -- a
+	// flagged user's token for the password page (/admin/login/password).
+	twofaPurposePassword = "password"
 
 	// enrollTokenTTL is the enrol token's lifetime (twofaTokenTTL, 5 minutes, is the challenge's).
 	enrollTokenTTL = 15 * time.Minute
+	// passwordTokenTTL is the password token's lifetime (FIRST-LOGIN-PASSWORD-SPEC D3).
+	passwordTokenTTL = 15 * time.Minute
 
 	// ceremonyTTL is the lifetime of a WebAuthn ceremony's state between begin and finish.
 	ceremonyTTL = 5 * time.Minute
@@ -59,12 +64,17 @@ const (
 	uriLogin = uriAdmin + "/login"
 )
 
-// twofaToken is the payload of a challenge or enrol temp token. Any other payload (a reset entry,
-// a ceremony entry) is refused on both kinds of route.
+// twofaToken is the payload of a challenge, enrol or password temp token. Any other payload (a
+// reset entry, a ceremony entry) is refused on every kind of route.
 type twofaToken struct {
 	UserID  int
 	Purpose string
 	Nonce   string
+
+	// Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6) -- the user's stored password hash
+	// at issue. In memory only: never logged or sent. twofaUser refuses the token once the stored
+	// hash differs, so a login token dies with the password that earned it.
+	PasswordHash string
 }
 
 type enrollTpl struct {
@@ -391,9 +401,11 @@ func (a *App) cleanPasskeyName(name string) (string, error) {
 // =================================================================
 // Login: temp tokens bound to the browser.
 
-// issueTwofaToken creates a challenge or enrol token for the user, sets the browser-binding nonce
-// cookie, and redirects to the challenge or enrol page.
-func (a *App) issueTwofaToken(c echo.Context, userID int, purpose string) error {
+// issueTwofaToken creates a challenge, enrol or password token for the user, sets the
+// browser-binding nonce cookie, and redirects to the challenge, enrol or password page. Fork
+// (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6) -- it takes the loaded user (core.GetUser,
+// which carries the password hash the token is bound to).
+func (a *App) issueTwofaToken(c echo.Context, user auth.User, purpose string) error {
 	token, err := generateRandomString(tmpAuthTokenLen)
 	if err != nil {
 		a.log.Printf("error generating 2FA token: %v", err)
@@ -406,10 +418,13 @@ func (a *App) issueTwofaToken(c echo.Context, userID int, purpose string) error 
 	}
 
 	ttl, page := twofaTokenTTL, "/login/twofa"
-	if purpose == twofaPurposeEnroll {
+	switch purpose {
+	case twofaPurposeEnroll:
 		ttl, page = enrollTokenTTL, "/login/enroll"
+	case twofaPurposePassword:
+		ttl, page = passwordTokenTTL, "/login/password"
 	}
-	tmptokens.Set(token, ttl, twofaToken{UserID: userID, Purpose: purpose, Nonce: nonce})
+	tmptokens.Set(token, ttl, twofaToken{UserID: user.ID, Purpose: purpose, Nonce: nonce, PasswordHash: user.Password.String})
 	a.setTwofaNonce(c, nonce, int(ttl.Seconds()))
 
 	next := utils.SanitizeURI(c.FormValue("next"))
@@ -450,13 +465,18 @@ func (a *App) checkTwofaToken(c echo.Context, token, purpose string) (twofaToken
 	return tk, true
 }
 
-// twofaUser reloads the token's user for a finish step and refuses a disabled one.
-func (a *App) twofaUser(userID int) (auth.User, error) {
-	u, err := a.core.GetUser(userID, "", "")
+// twofaUser reloads the token's user for a finish step and refuses a disabled one. Fork
+// (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6) -- and refuses the token when the user's
+// stored password hash is no longer the one it was issued with (a password set since, by anyone).
+func (a *App) twofaUser(tk twofaToken) (auth.User, error) {
+	u, err := a.core.GetUser(tk.UserID, "", "")
 	if err != nil {
 		return auth.User{}, echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
 	}
 	if u.Status == auth.UserStatusDisabled {
+		return auth.User{}, echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidLogin"))
+	}
+	if tk.PasswordHash == "" || subtle.ConstantTimeCompare([]byte(tk.PasswordHash), []byte(u.Password.String)) != 1 {
 		return auth.User{}, echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidLogin"))
 	}
 	return u, nil
@@ -518,7 +538,7 @@ func (a *App) TwofaPasskeyBegin(c echo.Context) error {
 	if !ok {
 		return a.twofaJSONErr()
 	}
-	u, err := a.twofaUser(tk.UserID)
+	u, err := a.twofaUser(tk)
 	if err != nil {
 		return err
 	}
@@ -545,7 +565,7 @@ func (a *App) TwofaPasskeyFinish(c echo.Context) error {
 	if !ok {
 		return a.twofaJSONErr()
 	}
-	u, err := a.twofaUser(tk.UserID)
+	u, err := a.twofaUser(tk)
 	if err != nil {
 		return err
 	}
@@ -574,7 +594,7 @@ func (a *App) EnrollPage(c echo.Context) error {
 	if !ok {
 		return c.Redirect(http.StatusFound, uriLogin)
 	}
-	u, err := a.twofaUser(tk.UserID)
+	u, err := a.twofaUser(tk)
 	if err != nil {
 		return c.Redirect(http.StatusFound, uriLogin)
 	}
@@ -667,7 +687,7 @@ func (a *App) EnrollPasskeyBegin(c echo.Context) error {
 	if !ok {
 		return a.twofaJSONErr()
 	}
-	u, err := a.twofaUser(tk.UserID)
+	u, err := a.twofaUser(tk)
 	if err != nil {
 		return err
 	}
@@ -695,7 +715,7 @@ func (a *App) EnrollPasskeyFinish(c echo.Context) error {
 	if !ok {
 		return a.twofaJSONErr()
 	}
-	u, err := a.twofaUser(tk.UserID)
+	u, err := a.twofaUser(tk)
 	if err != nil {
 		return err
 	}
