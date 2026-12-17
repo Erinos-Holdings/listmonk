@@ -1844,9 +1844,12 @@ const rEnt = (id, bubble, lang, campaignBubble) => ({ ...cEnt(id, bubble, lang ?
 // on an INACTIVE row (the lib's D13 mapping); otherwise its bubble's own status.
 const RAW_OF = { green: 'running', amber: 'paused', grey: 'draft' };
 const rawOf = (e) => ({ id: e.id, status: e.campaignBubble === 'green' ? 'running' : RAW_OF[e.bubble], lang: e.lang });
-// Every leaf kind's counted set: a language-less green, an `es` amber, an `fr` grey and a
-// language-less amber that is a running automation on an inactive list (ringed green).
-const entriesAt = (base) => [rEnt(base + 1, 'green'), rEnt(base + 2, 'amber', 'es'), rEnt(base + 3, 'grey', 'fr'), rEnt(base + 4, 'amber', null, 'green')];
+// Every leaf kind's counted set: a language-less green, an `es` amber, an `fr` grey, a
+// language-less amber that is a running automation on an inactive list (ringed green), and a `pt`
+// grey covering no usage language (counted, and linked, under All only -- stage 4 S4).
+const entriesAt = (base) => [
+  rEnt(base + 1, 'green'), rEnt(base + 2, 'amber', 'es'), rEnt(base + 3, 'grey', 'fr'), rEnt(base + 4, 'amber', null, 'green'), rEnt(base + 5, 'grey', 'pt'),
+];
 const ringUsage = (entriesOf = entriesAt) => {
   let n = 0;
   const leafFor = (listId) => {
@@ -1906,6 +1909,13 @@ test('USAGE-STATUS-RING I4 / D5 / D6: every shown non-red circle on every leaf k
       const want = lo.counted.filter((e) => e.bubble === c).map((e) => String(e.id));
       assert.ok(cell(row, f, t).circles.some((ci) => ci.color === c), `${f} ${c} shown under All`);
       assert.deepEqual(circleLink(row, f, c), { id: want, evergreen: 'all' }, `${f} ${c} All`);
+    });
+    // Stage 4 S4: the `pt` grey (covers []) is in the All grey link, and in no language's.
+    const pt = String(lo.counted.find((e) => e.lang === 'pt').id);
+    assert.ok(circleLink(row, f, 'grey').id.includes(pt), `${f} pt under All`);
+    U_LANGS.forEach((L) => {
+      const g = circleLink(row, f, 'grey', L);
+      assert.ok(!g || !g.id || !g.id.includes(pt), `${f} pt not under ${L}`);
     });
     // Each language: every shown circle links the entries covering L with that bubble; none is dead.
     U_LANGS.forEach((L) => {
@@ -1985,6 +1995,11 @@ test('USAGE-STATUS-RING I2: a circle is ringed in Y iff an entry it counts carri
   // The row component draws the ring class from ci.ring only.
   const vue = readFileSync(new URL('./components/BrandUsageRow.vue', import.meta.url), 'utf8');
   assert.match(vue, /ci\.ring \? \['bu-ring', `bu-ring-\$\{ci\.ring\}`\] : \[\]/);
+  // Stage 4 S4: the stylesheet draws the ring heavier than today's 1px border, in each of the three colours.
+  const scss = readFileSync(new URL('./assets/style.scss', import.meta.url), 'utf8');
+  const width = scss.match(/&\.bu-ring\s*\{\s*border-width:\s*(\d+(?:\.\d+)?)px/);
+  assert.ok(width && Number(width[1]) > 1, 'bu-ring border-width > 1px');
+  ['green', 'amber', 'grey'].forEach((c) => assert.match(scss, new RegExp(`&\\.bu-ring\\.bu-ring-${c}\\s*\\{\\s*border-color:`), c));
 });
 
 test('USAGE-STATUS-RING I3: a ringed circle\'s title and name = the cell tooltip + one line per ringed entry; unringed unchanged', () => {
@@ -1994,27 +2009,36 @@ test('USAGE-STATUS-RING I3: a ringed circle\'s title and name = the cell tooltip
     const amber = c.circles.find((ci) => ci.color === 'amber');
     const lo = leafAt(row.usage, f);
     const [e2, e3] = lo.counted.filter((e) => e.campaignBubble).sort((a, b) => a.id - b.id);
-    assert.equal(amber.ringTitle, [
-      c.tooltip,
+    const lines = [
       t('dashboard.usage.ringLine', { id: e2.id, status: 'draft' }),
       t('dashboard.usage.ringLine', { id: e3.id, status: 'running' }),
-    ].join('\n'), f);
-    // The unringed green keeps the cell's tooltip (no ringTitle).
-    assert.equal('ringTitle' in c.circles.find((ci) => ci.color === 'green'), false, f);
+    ];
+    assert.equal(amber.ringTitle, [c.tooltip, ...lines].join('\n'), f);
+    // Stage 4 S1: the accessible name is the circle's OWN name + the lines (never the cell tooltip).
+    const own = amber.name || circleName('amber', amber.n, t);
+    assert.equal(amber.ringName, [own, ...lines].join('\n'), f);
+    // The unringed green keeps the cell's tooltip and its own name (no ringTitle, no ringName).
+    const green = c.circles.find((ci) => ci.color === 'green');
+    assert.equal('ringTitle' in green, false, f);
+    assert.equal('ringName' in green, false, f);
   });
-  // The row component uses ringTitle for both the title and the accessible name, else today's.
+  // The row component: ringTitle for the title, ringName for the accessible name, else today's.
   const vue = readFileSync(new URL('./components/BrandUsageRow.vue', import.meta.url), 'utf8');
   assert.match(vue, /:title="ci\.ringTitle \|\| cell\(c\.field\)\.tooltip"/);
-  assert.match(vue, /:aria-label="ci\.ringTitle \|\| circleAria\(ci\)"/);
+  assert.match(vue, /:aria-label="ci\.ringName \|\| circleAria\(ci\)"/);
   const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
   assert.equal(en['dashboard.usage.ringLine'], '#{id} is {status}, but its list is not Active — nobody joins until the list is switched on');
 });
 
+// The stored thirstygirl entries (stage 4 S2): ~5d 250 en running on inactive list 77 + drafts
+// 358 es, 359 fr, 360 de, 361 it; ~14d 251 en paused on inactive list 78 + drafts 362-365.
 test('USAGE-STATUS-RING I5: Thirsty Girl Post-purchase ~5d (list 77 inactive, 250 running + 4 drafts) and ~14d (251 paused)', () => {
   const tg = langUsage(false);
-  const drafts = [252, 253, 254, 255];
-  const counted5 = [rEnt(250, 'amber', null, 'green'), ...drafts.map((id) => rEnt(id, 'grey'))];
-  const counted14 = [rEnt(251, 'amber')];
+  const DRAFT_LANGS = ['es', 'fr', 'de', 'it'];
+  const drafts = [358, 359, 360, 361];
+  const drafts14 = [362, 363, 364, 365];
+  const counted5 = [rEnt(250, 'amber', 'en', 'green'), ...drafts.map((id, i) => rEnt(id, 'grey', DRAFT_LANGS[i]))];
+  const counted14 = [rEnt(251, 'amber', 'en'), ...drafts14.map((id, i) => rEnt(id, 'grey', DRAFT_LANGS[i]))];
   tg.series.postPurchase.steps[1] = {
     days: 5,
     rows: [{
@@ -2023,14 +2047,19 @@ test('USAGE-STATUS-RING I5: Thirsty Girl Post-purchase ~5d (list 77 inactive, 25
       evergreen: 'running',
       days: 5,
       inactive: true,
-      campaigns: [{ id: 250, status: 'running', lang: null }, ...drafts.map((id) => ({ id, status: 'draft', lang: null }))],
+      campaigns: [{ id: 250, status: 'running', lang: 'en' }, ...drafts.map((id, i) => ({ id, status: 'draft', lang: DRAFT_LANGS[i] }))],
     }],
     ...langLeafObj(counted5),
   };
   tg.series.postPurchase.steps[2] = {
     days: 14,
     rows: [{
-      slug: 'thirstygirl-post-purchase-78', listId: 78, evergreen: 'idle', days: 14, inactive: true, campaigns: [{ id: 251, status: 'paused', lang: null }],
+      slug: 'thirstygirl-post-purchase-78',
+      listId: 78,
+      evergreen: 'idle',
+      days: 14,
+      inactive: true,
+      campaigns: [{ id: 251, status: 'paused', lang: 'en' }, ...drafts14.map((id, i) => ({ id, status: 'draft', lang: DRAFT_LANGS[i] }))],
     }],
     ...langLeafObj(counted14),
   };
@@ -2040,9 +2069,19 @@ test('USAGE-STATUS-RING I5: Thirsty Girl Post-purchase ~5d (list 77 inactive, 25
   assert.match(cell(row, 'postPurchase:5', t).circles.find((ci) => ci.color === 'amber').ringTitle, /"id":250,"status":"running"/);
   assert.deepEqual(circleLink(row, 'postPurchase:5', 'grey'), { id: drafts.map(String), evergreen: 'all' });
   assert.equal(cell(row, 'postPurchase:5', t).circles.find((ci) => ci.color === 'grey').ring, undefined);
-  // ~14d: amber, no ring, opens 251.
+  // Under EN: the ~5d amber is ringed green and opens 250.
+  const en5 = cell(row, 'postPurchase:5', t, 'en').circles;
+  assert.equal(en5.find((ci) => ci.color === 'amber').ring, 'green');
+  assert.deepEqual(circleLink(row, 'postPurchase:5', 'amber', 'en'), { id: ['250'], evergreen: 'all' });
+  // Under ES: no amber circle; the grey opens the es draft 358.
+  const es5 = cell(row, 'postPurchase:5', t, 'es').circles;
+  assert.equal(es5.some((ci) => ci.color === 'amber'), false);
+  assert.equal(circleLink(row, 'postPurchase:5', 'amber', 'es'), null);
+  assert.deepEqual(circleLink(row, 'postPurchase:5', 'grey', 'es'), { id: ['358'], evergreen: 'all' });
+  // ~14d: amber, no ring, opens 251; its grey the four drafts.
   assert.deepEqual(circleLink(row, 'postPurchase:14', 'amber'), { id: ['251'], evergreen: 'all' });
-  assert.equal(cell(row, 'postPurchase:14', t).circles[0].ring, undefined);
+  assert.equal(cell(row, 'postPurchase:14', t).circles.find((ci) => ci.color === 'amber').ring, undefined);
+  assert.deepEqual(circleLink(row, 'postPurchase:14', 'grey'), { id: drafts14.map(String), evergreen: 'all' });
 });
 
 test('USAGE-STATUS-RING I6: the legend shows the ringed sample (amber, green ring) and D4\'s text', () => {

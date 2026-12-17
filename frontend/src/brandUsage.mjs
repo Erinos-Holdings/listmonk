@@ -943,9 +943,9 @@ export function circleRing(row, field, color, lang = 'all') {
   return entries.length ? { ring: entries[0].campaignBubble, entries } : null;
 }
 
-// USAGE-STATUS-RING-SPEC D3 -- a ringed circle's title (and accessible name): the cell's tooltip,
-// then one line per ringed entry in id order. Every circle of `circles` without a ring is returned
-// unchanged.
+// USAGE-STATUS-RING-SPEC D3 -- a ringed circle's title: the cell's tooltip, then one line per ringed
+// entry in id order; its accessible name: its own circle name, then the same lines. Every circle of
+// `circles` without a ring is returned unchanged.
 function withRings(circles, row, field, lang, tooltip, t) {
   return circles.map((ci) => {
     const r = circleRing(row, field, ci.color, lang);
@@ -953,7 +953,14 @@ function withRings(circles, row, field, lang, tooltip, t) {
       return ci;
     }
     const lines = r.entries.map((e) => t('dashboard.usage.ringLine', { id: e.id, status: RING_STATUS_WORD[e.campaignBubble] }));
-    return { ...ci, ring: r.ring, ringTitle: [tooltip, ...lines].filter(Boolean).join('\n') };
+    // Stage 4 S1: the title is the cell tooltip + the lines; the accessible name stays the circle's
+    // OWN name (two links in a cell never share one) + the lines.
+    return {
+      ...ci,
+      ring: r.ring,
+      ringTitle: [tooltip, ...lines].filter(Boolean).join('\n'),
+      ringName: [ci.name || circleName(ci.color, ci.n, t), ...lines].join('\n'),
+    };
   });
 }
 
@@ -971,12 +978,15 @@ function lastIdsOf(u) {
 // circleLink below adds USAGE-PREVIEW-LANG D4's language pick.) `forceShown`: the circle is shown
 // under the selected language, so the All-counts shown check is skipped (D4's red).
 function circleLinkAll(u, field, color, forceShown) {
-  // Integrations DOC-ALIGNMENT-SPEC D9 (e): on a three-key doc each circle opens the automations of
-  // its own colour -- grey links like amber. Day 0 and Re-engagement by their stored campaign ids
-  // ({ id, evergreen: 'all' }); a row-backed leaf (series step, SKU) by the lists of its VALID rows
-  // holding such an automation ({ list_id, evergreen: 'true' }). Red: a Re-engagement step opens
-  // every campaign on its queue list (as before), a row-backed leaf the lists of its valid rows
-  // ({ list_id, evergreen: 'all' }, stage 4b W6), No-purchase Day 0 never. Integrations
+  // Integrations USAGE-STATUS-RING-SPEC D5 (superseding DOC-ALIGNMENT-SPEC D9 (e)'s list link and
+  // USAGE-PREVIEW-LANG D4's "under All nothing changes"): on a leaf that stores `counted`, a
+  // green/amber/grey circle links exactly its counted ids of that bubble, every language
+  // ({ id, evergreen: 'all' }), on every leaf kind. Only a doc WITHOUT `counted` keeps the older
+  // D9 (e) rule: Day 0 and Re-engagement by their stored campaigns' raw status ({ id, evergreen:
+  // 'all' }); a row-backed leaf (series step, SKU) by the lists of its VALID rows holding such an
+  // automation ({ list_id, evergreen: 'true' }). Red (every doc): a Re-engagement step opens every
+  // campaign on its queue list, a row-backed leaf the lists of its valid rows ({ list_id,
+  // evergreen: 'all' }, stage 4b W6), No-purchase Day 0 never. Integrations
   // USAGE-LEGACY-REMOVAL-SPEC D3: a leaf without three-key counts links nothing.
   const counts = leafCounts(u, field);
   if (counts) {
@@ -1035,7 +1045,8 @@ function circleLinkAll(u, field, color, forceShown) {
 // under an effective language L with the leaf's stored `langCounts`, a green/amber/grey circle
 // links the counted entries covering L with that bubble ({ id, evergreen: 'all' }); red keeps
 // today's link (the leaf's own red rule, whatever the All counts show). A doc without `langCounts`
-// links as under All.
+// links as under All. Under All (USAGE-STATUS-RING D5) a leaf with `counted` links its counted ids
+// of that bubble, every language; the list rule is only for a doc without `counted`.
 export function circleLink(row, field, color, lang = 'all') {
   const u = row && row.usage;
   // A ZMA brand's circles are shown (dimmed with the row — ZMA_DIMMED's rule) but never link: the

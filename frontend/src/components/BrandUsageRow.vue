@@ -20,14 +20,15 @@
            steps, amber the rest; red never links; each carries its own accessible name.
            Integrations USAGE-STATUS-RING-SPEC D2/D3: a circle counting an automation whose own
            status differs from the bubble (ci.ring, lib-decided) wears a thicker ring in that
-           status's colour, its title and name gaining one line per such automation. -->
+           status's colour; its title (the cell tooltip) and its own name each gain one line per
+           such automation. -->
       <span v-if="cell(c.field).circles.length" class="bu-circles" :data-cy="`usage-${c.field}-${row.brand}`">
         <component v-for="ci in cell(c.field).circles" :key="ci.color"
           :is="circleTo(c.field, ci.color) ? 'router-link' : 'span'"
           :to="circleTo(c.field, ci.color) ? { name: 'campaigns', query: circleTo(c.field, ci.color) } : null"
           :class="['bu-circle', `bu-${ci.color}`, ci.ring ? ['bu-ring', `bu-ring-${ci.ring}`] : []]"
           :title="ci.ringTitle || cell(c.field).tooltip"
-          :aria-label="ci.ringTitle || circleAria(ci)" :data-cy="`usage-${c.field}-${row.brand}-${ci.color}`">{{ ci.n }}</component>
+          :aria-label="ci.ringName || circleAria(ci)" :data-cy="`usage-${c.field}-${row.brand}-${ci.color}`">{{ ci.n }}</component>
       </span>
       <!-- DASHBOARDS-POLISH2-SPEC D2: the Cadence / Last broadcast text links the brand's
            lists in the Broadcasts scope (brandUsage.mjs::cellLink); '—' never links.
