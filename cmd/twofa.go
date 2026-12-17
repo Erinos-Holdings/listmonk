@@ -620,7 +620,7 @@ func (a *App) EnrollPage(c echo.Context) error {
 	if !strHasLen(code, 6, 6) || !totp.Validate(code, secret) {
 		return a.renderEnrollPage(c, u, token, next, secret, a.i18n.T("users.invalidTOTPCode"))
 	}
-	if err := a.core.EnableTOTPFactor(u.ID, secret, core.FactorRule{Enrol: true}); err != nil {
+	if err := a.core.EnableTOTPFactor(u.ID, secret, core.FactorRule{Enrol: true, IfHash: u.Password.String}); err != nil {
 		tmptokens.Delete(token)
 		return c.Redirect(http.StatusFound, uriLogin)
 	}
@@ -726,7 +726,7 @@ func (a *App) EnrollPasskeyFinish(c echo.Context) error {
 	if u.HasTwofaFactor() {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.twoFAHasFactor"))
 	}
-	if _, err := a.finishPasskeyRegistration(u, "wa:"+token, name, req.Credential, core.FactorRule{Enrol: true}); err != nil {
+	if _, err := a.finishPasskeyRegistration(u, "wa:"+token, name, req.Credential, core.FactorRule{Enrol: true, IfHash: u.Password.String}); err != nil {
 		return err
 	}
 	a.endOtherSessions(u.ID, "")

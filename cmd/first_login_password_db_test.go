@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/knadh/listmonk/internal/auth"
+	"github.com/knadh/listmonk/internal/core"
 	"github.com/knadh/listmonk/internal/notifs"
 	"github.com/knadh/listmonk/internal/tmptokens"
 	"github.com/knadh/listmonk/models"
@@ -437,8 +438,8 @@ func (h *twofaHarness) duringReset(id int, password string, request func() *http
 	return <-done
 }
 
-// I13 -- a manager's reset that lands while a login, a password page save or an emailed-link save is
-// running wins: the login is refused with no token and no session, the save writes nothing.
+// I13 -- a manager's reset that lands while a login, a password page save, an emailed-link save or a
+// two-factor enrolment is running wins: no token, no session, no factor, nothing saved.
 func TestResetDuringRequest(t *testing.T) {
 	h := newTwofaHarness(t)
 	const reset = "Manager-Reset-2026"
@@ -484,6 +485,31 @@ func TestResetDuringRequest(t *testing.T) {
 		t.Fatalf("emailed link during a reset: want 400, got %d %q", rec.Code, location(rec))
 	}
 	resetWon("emailed link", ln)
+
+	// The TOTP enrolment (switch on, an enforced user with no factor): no factor, no session.
+	h.setSwitch(true)
+	en := h.user("enrolling", h.writerRole)
+	cl = h.client()
+	tk = cl.mint(en, twofaPurposeEnroll, enrollTokenTTL)
+	code, _ := totp.GenerateCode(twofaSecret, time.Now())
+	if rec := h.duringReset(en, reset, func() *httptest.ResponseRecorder {
+		return cl.form(http.MethodPost, "/admin/login/enroll", url.Values{"token": {tk}, "next": {twofaNextURI}, "secret": {twofaSecret}, "totp_code": {code}})
+	}); rec.Code != http.StatusFound || location(rec) != uriLogin || cl.jar["session"] != "" {
+		t.Fatalf("enrolment during a reset: want 302 to %s, got %d %q", uriLogin, rec.Code, location(rec))
+	}
+	if typ, key := h.twofaType(en); typ != "none" || key {
+		t.Fatalf("enrolment during a reset stored a factor: %q key %v", typ, key)
+	}
+	resetWon("enrolment", en)
+
+	// The passkey enrolment's write takes the same rule: refused over another hash, stored over the
+	// current one.
+	if _, err := h.app.core.AddPasskey(en, []byte{1}, []byte(`{}`), "x", core.FactorRule{Enrol: true, IfHash: "stale"}); err == nil {
+		t.Fatal("a passkey was stored over a changed password")
+	}
+	if _, err := h.app.core.AddPasskey(en, []byte{1}, []byte(`{}`), "x", core.FactorRule{Enrol: true, IfHash: h.hashOf(en)}); err != nil {
+		t.Fatalf("a passkey over the current password: %v", err)
+	}
 }
 
 // I4 + I5 -- every row of D2's table, read from the column after the real handler or query; a

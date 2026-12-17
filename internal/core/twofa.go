@@ -25,6 +25,10 @@ type FactorRule struct {
 	// account that already has one).
 	Enrol bool
 
+	// IfHash: when not empty, the password hash the caller checked; a factor is added only while it
+	// is still the stored one (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6).
+	IfHash string
+
 	// KeepLast: a removal that would leave the user with no factor is refused (switch ON and the
 	// user is enforced, D7).
 	KeepLast bool
@@ -33,6 +37,12 @@ type FactorRule struct {
 type userFactors struct {
 	TwofaType    string `db:"twofa_type"`
 	PasskeyCount int    `db:"passkey_count"`
+	Password     string `db:"password"`
+}
+
+// stale says whether the password changed since the caller checked it (FactorRule.IfHash).
+func (r FactorRule) stale(f userFactors) bool {
+	return r.IfHash != "" && r.IfHash != f.Password
 }
 
 func (f userFactors) count() int {
@@ -94,6 +104,9 @@ func (c *Core) GetPasskeys(userID int) ([]auth.Passkey, error) {
 func (c *Core) AddPasskey(userID int, credID, credJSON []byte, name string, rule FactorRule) (int, error) {
 	var id int
 	err := c.factorTx(userID, func(tx *sqlx.Tx, f userFactors) error {
+		if rule.stale(f) {
+			return echo.NewHTTPError(http.StatusForbidden, c.i18n.T("users.invalidLogin"))
+		}
 		if rule.Enrol && f.count() > 0 {
 			return echo.NewHTTPError(http.StatusBadRequest, c.i18n.T("users.twoFAHasFactor"))
 		}
@@ -138,6 +151,9 @@ func (c *Core) DeletePasskey(userID, passkeyID int, rule FactorRule) error {
 // already holds any factor.
 func (c *Core) EnableTOTPFactor(userID int, secret string, rule FactorRule) error {
 	return c.factorTx(userID, func(tx *sqlx.Tx, f userFactors) error {
+		if rule.stale(f) {
+			return echo.NewHTTPError(http.StatusForbidden, c.i18n.T("users.invalidLogin"))
+		}
 		if rule.Enrol && f.count() > 0 {
 			return echo.NewHTTPError(http.StatusBadRequest, c.i18n.T("users.twoFAHasFactor"))
 		}

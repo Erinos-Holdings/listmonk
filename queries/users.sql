@@ -195,7 +195,7 @@ DELETE FROM sessions WHERE data->>'user_id' = $1 AND ($2 = '' OR id != $2);
 SELECT id FROM users WHERE id = $1 FOR UPDATE;
 
 -- name: get-user-factors
-SELECT twofa_type, (SELECT COUNT(*) FROM user_passkeys WHERE user_id = $1) AS passkey_count FROM users WHERE id = $1;
+SELECT twofa_type, (SELECT COUNT(*) FROM user_passkeys WHERE user_id = $1) AS passkey_count, COALESCE(password, '') AS password FROM users WHERE id = $1;
 
 -- name: get-user-passkeys
 SELECT * FROM user_passkeys WHERE user_id = $1 ORDER BY id;
