@@ -117,8 +117,10 @@ func (c *Core) UpdateUser(id int, u auth.User, connectorAccess *bool) (auth.User
 }
 
 // UpdateUserProfile updates the basic fields of a given uesr (name, email, password).
-func (c *Core) UpdateUserProfile(id int, u auth.User) (auth.User, error) {
-	res, err := c.q.UpdateUserProfile.Exec(id, u.Name, u.Email, u.PasswordLogin, u.Password)
+// Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6) -- a non-empty ifHash saves only while it
+// is still the stored password hash; otherwise nothing is written and the answer is a 400.
+func (c *Core) UpdateUserProfile(id int, u auth.User, ifHash string) (auth.User, error) {
+	res, err := c.q.UpdateUserProfile.Exec(id, u.Name, u.Email, u.PasswordLogin, u.Password, ifHash)
 	if err != nil {
 		return auth.User{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.user}", "error", pqErrMsg(err)))

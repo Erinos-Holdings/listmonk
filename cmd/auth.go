@@ -555,6 +555,12 @@ func (a *App) doLogin(c echo.Context) error {
 		return err
 	}
 
+	// Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6) -- a password set between the two
+	// reads above: the one that was verified is no longer the user's, so this login is refused.
+	if user.Password != login.Password {
+		return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidLogin"))
+	}
+
 	// Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D3) -- a password
 	// somebody else set gets no session, challenge or enrolment token, only the password page.
 	// This stays BEFORE every factor question (runbook upgrade-table row 13).
@@ -681,7 +687,7 @@ func (a *App) renderPasswordPage(c echo.Context, token, next, errMsg string) err
 // current one; only then does consume check and use up the caller's token. It saves through
 // update-user-profile (which clears the flag) and ends all of the user's sessions. A non-empty
 // formErr means re-render the form: nothing was used up or saved. errTokenRefused means consume
-// refused.
+// refused, or the password changed since u was loaded (D6); nothing was saved.
 func (a *App) setOwnPassword(c echo.Context, u auth.User, consume func() bool) (string, error) {
 	var (
 		password  = c.FormValue("password")
@@ -711,8 +717,12 @@ func (a *App) setOwnPassword(c echo.Context, u auth.User, consume func() bool) (
 		return "", errTokenRefused
 	}
 
+	hash := u.Password.String
 	u.Password = null.NewString(password, true)
-	if _, err := a.core.UpdateUserProfile(u.ID, u); err != nil {
+	if _, err := a.core.UpdateUserProfile(u.ID, u, hash); err != nil {
+		if he, ok := err.(*echo.HTTPError); ok && he.Code == http.StatusBadRequest {
+			return "", errTokenRefused
+		}
 		a.log.Printf("error updating user password: %v", err)
 		return "", echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("globals.messages.internalError"))
 	}
@@ -804,16 +814,14 @@ func (a *App) doResetPassword(c echo.Context, token, email string) error {
 		return refuse("users.invalidResetLink")
 	}
 
-	refused := ""
+	refused := "users.invalidResetLink"
 	errMsg, err := a.setOwnPassword(c, user, func() bool {
 		// Validate and consume the token (this deletes it).
 		data, err := tmptokens.Get(email)
 		if err != nil {
-			refused = "users.invalidResetLink"
 			return false
 		}
 		if tk, ok := data.(string); !ok || tk != token {
-			refused = "users.invalidResetLink"
 			return false
 		}
 

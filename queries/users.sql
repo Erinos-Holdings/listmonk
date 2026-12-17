@@ -161,7 +161,9 @@ WITH u AS (
     WHERE username = $1 AND status != 'disabled' AND password_login = TRUE
     AND CRYPT($2, password) = password
 )
-UPDATE users SET loggedin_at = NOW() WHERE id = (SELECT id FROM u) RETURNING *;
+-- Fork (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D6) -- the row must still hold the password
+-- verified above: a password set while CRYPT ran (or held the row) refuses the login.
+UPDATE users SET loggedin_at = NOW() WHERE id = (SELECT id FROM u) AND password = (SELECT password FROM u) RETURNING *;
 
 -- name: update-user-profile
 -- Fork (password policy, PASSWORD-POLICY-SPEC D8) -- bcrypt cost 12 (upstream 6).
@@ -170,7 +172,9 @@ UPDATE users SET name=$2, email=(CASE WHEN password_login THEN $3 ELSE email END
     -- Fork (first sign-in password, integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D2) -- the
     -- person's own password: a sent one clears the flag. No input can set it.
     password_change_required=(CASE WHEN $5 != '' THEN FALSE ELSE password_change_required END)
-    WHERE id=$1;
+    -- Fork (FIRST-LOGIN-PASSWORD-SPEC D6) -- $6, when not empty, is the password hash the caller
+    -- checked: a password set by anyone since then is never overwritten.
+    WHERE id=$1 AND ($6 = '' OR password = $6);
 
 -- name: update-user-login
 UPDATE users SET loggedin_at=NOW(), avatar=(CASE WHEN $2 != '' THEN $2 ELSE avatar END) WHERE id=$1;

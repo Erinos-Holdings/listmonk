@@ -317,7 +317,7 @@ func (a *App) UpdateUserProfile(c echo.Context) error {
 	}
 
 	// Update the user in the DB.
-	out, err := a.core.UpdateUserProfile(user.ID, u)
+	out, err := a.core.UpdateUserProfile(user.ID, u, "")
 	if err != nil {
 		return err
 	}

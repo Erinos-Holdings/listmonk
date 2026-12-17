@@ -241,8 +241,11 @@ func TestFirstLoginPassword(t *testing.T) {
 	refused("a challenge token", cl, page(cl.mint(victim, twofaPurposeChallenge, twofaTokenTTL)))
 	refused("an enrolment token", cl, page(cl.mint(victim, twofaPurposeEnroll, enrollTokenTTL)))
 	ptk := cl.mint(victim, twofaPurposePassword, passwordTokenTTL)
-	refused("a password token at the challenge page", cl, "/admin/login/twofa?token="+ptk)
 	refused("a password token at the enrolment page", cl, "/admin/login/enroll?token="+ptk)
+	// The challenge page turns away anyone without a factor, so this user holds one.
+	holder := h.flagged("holder", h.writerRole)
+	h.setTOTP(holder)
+	refused("a password token at the challenge page", cl, "/admin/login/twofa?token="+cl.mint(holder, twofaPurposePassword, passwordTokenTTL))
 	ptk = cl.mint(victim, twofaPurposePassword, passwordTokenTTL)
 	h.db.MustExec(`UPDATE users SET status = 'disabled' WHERE id = $1`, victim)
 	refused("a disabled user", cl, page(ptk))
@@ -395,6 +398,92 @@ func TestLoginTokenDiesWithPassword(t *testing.T) {
 	if typ, key := h.twofaType(en); typ != "none" || key {
 		t.Fatalf("stale enrolment token stored a factor: %q key %v", typ, key)
 	}
+}
+
+// duringReset runs request while a password reset of user id holds the row and has not committed,
+// then commits the reset and returns the request's answer. It waits until the request is blocked on
+// the reset, so the overlap is certain: the request read the old password before the reset landed.
+func (h *twofaHarness) duringReset(id int, password string, request func() *httptest.ResponseRecorder) *httptest.ResponseRecorder {
+	h.t.Helper()
+	tx, err := h.db.Beginx()
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var pid int
+	if err := tx.Get(&pid, `SELECT pg_backend_pid()`); err != nil {
+		h.t.Fatal(err)
+	}
+	if _, err := tx.Exec(`UPDATE users SET password = CRYPT($2, GEN_SALT('bf')), password_change_required = TRUE WHERE id = $1`, id, password); err != nil {
+		h.t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- request() }()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var blocked int
+		if err := h.db.Get(&blocked, `SELECT COUNT(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`, pid); err != nil {
+			h.t.Fatal(err)
+		}
+		if blocked > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatal("the request never waited for the reset")
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		h.t.Fatal(err)
+	}
+	return <-done
+}
+
+// I13 -- a manager's reset that lands while a login, a password page save or an emailed-link save is
+// running wins: the login is refused with no token and no session, the save writes nothing.
+func TestResetDuringRequest(t *testing.T) {
+	h := newTwofaHarness(t)
+	const reset = "Manager-Reset-2026"
+	resetWon := func(what string, id int) {
+		t.Helper()
+		if ok, _ := h.app.core.VerifyUserPassword(id, reset); !ok || !h.flagOf(id) {
+			t.Fatalf("%s: the manager's password or flag was lost (flag %v)", what, h.flagOf(id))
+		}
+		if n := h.sessionsOf(id); n != 0 {
+			t.Fatalf("%s: %d sessions", what, n)
+		}
+	}
+
+	// A login with the old password, for a user who would otherwise get a session at once.
+	in := h.flagged("loggingin", h.writerRole)
+	h.db.MustExec(`UPDATE users SET password_change_required = FALSE WHERE id = $1`, in)
+	cl := h.client()
+	rec := h.duringReset(in, reset, func() *httptest.ResponseRecorder { return cl.loginWith("loggingin", flpGiven) })
+	if page, _ := h.render.data.(loginTpl); rec.Code != http.StatusOK || location(rec) != "" || page.Error != h.app.i18n.T("users.invalidLogin") {
+		t.Fatalf("login during a reset: want the invalid-login page, got %d %q %+v", rec.Code, location(rec), h.render.data)
+	}
+	if cl.jar[twofaNonceCookie] != "" || cl.jar["session"] != "" {
+		t.Fatal("login during a reset: a token or a session cookie")
+	}
+	resetWon("login", in)
+
+	// The password page.
+	pw := h.flagged("choosing", h.writerRole)
+	cl = h.client()
+	tk := cl.passwordToken(t, cl.loginWith("choosing", flpGiven), pw, "password page login")
+	if rec := h.duringReset(pw, reset, func() *httptest.ResponseRecorder { return cl.choose(tk, flpOwn) }); rec.Code != http.StatusFound || location(rec) != uriLogin {
+		t.Fatalf("password page during a reset: want 302 to %s, got %d %q", uriLogin, rec.Code, location(rec))
+	}
+	resetWon("password page", pw)
+
+	// The emailed link: the ordinary invalid-link answer.
+	ln := h.flagged("linking", h.writerRole)
+	const linkToken = "reset-token-for-the-overlap-test"
+	tmptokens.Set("linking@example.test", passwordResetTTL, linkToken)
+	if rec := h.duringReset(ln, reset, func() *httptest.ResponseRecorder {
+		return cl.form(http.MethodPost, "/admin/reset?token="+linkToken+"&email=linking%40example.test", url.Values{"password": {flpOwn}, "password2": {flpOwn}})
+	}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("emailed link during a reset: want 400, got %d %q", rec.Code, location(rec))
+	}
+	resetWon("emailed link", ln)
 }
 
 // I4 + I5 -- every row of D2's table, read from the column after the real handler or query; a
