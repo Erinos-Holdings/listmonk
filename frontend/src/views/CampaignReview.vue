@@ -452,7 +452,7 @@ import {
 } from '../logoApproval.mjs'; // eslint-disable-line import/extensions
 import {
   ACK_TIMEOUT_MS, RESULT_TIMEOUT_MS, RUN_FALLBACK_MS, acceptAck, acceptOpener, acceptRun, afterAckWait, campaignUrl, clickDecision, fallbackUrl,
-  fallbackWindowName, isFinalResult, newToken, referenceLine, resultToast, runBaseFromQuery, runFromQuery, runView, selectMessage, standardLinks,
+  fallbackWindowName, isFinalResult, newToken, raiseOpener, referenceLine, resultToast, runBaseFromQuery, runFromQuery, runView, selectMessage, standardLinks,
 } from '../reviewNavigate.mjs'; // eslint-disable-line import/extensions
 
 const BUILDER_CACHE_BUST = Date.now();
@@ -978,14 +978,18 @@ export default Vue.extend({
       this.nav = nav;
       try {
         opener.postMessage(selectMessage(this.id, blockId, token, place), origin);
-        // Raise the editor tab NOW, inside the click: Chrome lets a window with the user's click
-        // focus its opener, but ignores the receiver's own window.focus() after the async select
-        // (no click in that tab), which left the selection behind this window (2026-12-17).
-        opener.focus();
       } catch (e) {
         this.clearNav();
         this.openFallback(blockId, place);
         return;
+      }
+      // Raise the editor tab NOW, inside the click (reviewNavigate.mjs::raiseOpener): Chrome ignores
+      // opener.focus() here and the receiver's own window.focus() after the async select, which
+      // left the selection behind this window (2026-12-17). Never fails the click: the select is sent.
+      try {
+        raiseOpener(opener, (u, n) => window.open(u, n));
+      } catch (e) {
+        // The tab stays where it is; the toast still reports the result.
       }
       nav.ackTimer = setTimeout(() => {
         if (this.nav === nav && afterAckWait(nav.received ? 'received' : null) === 'newTab') {

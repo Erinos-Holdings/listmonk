@@ -12,8 +12,22 @@ import {
   fallbackUrl, fallbackWindowName, isFinalResult, isImageUrl, isValidBlockId, newToken, openerMessage, openerReachable,
   pushFailureResult, receiverRoute, referenceLine, resultToast, selectFromQuery, selectMessage,
   standardLinks, thumbnailUrl, TARGETS, campaignUrl, focusControl, isValidTarget, locationRef, navRef, sameRef, targetOf,
-  OPENER_POST_SCHEDULE_MS, postOpenerHandshake, reviewWindowName,
+  OPENER_POST_SCHEDULE_MS, postOpenerHandshake, raiseOpener, reviewWindowName,
 } from './reviewNavigate.mjs'; // eslint-disable-line import/extensions
+
+test('raiseOpener: names an unnamed opener once (lm-admin-*), keeps an existing name, opens that name with an empty URL (no navigation)', () => {
+  const opens = [];
+  const open = (u, n) => opens.push([u, n]);
+  const unnamed = { name: '' };
+  const n1 = raiseOpener(unnamed, open, () => 0.5);
+  assert.match(n1, /^lm-admin-/);
+  assert.equal(unnamed.name, n1);
+  assert.equal(raiseOpener(unnamed, open), n1, 'a second click reuses the name');
+  const named = { name: 'lm-review-editor-7' };
+  raiseOpener(named, open);
+  assert.equal(named.name, 'lm-review-editor-7');
+  assert.deepEqual(opens, [['', n1], ['', n1], ['', 'lm-review-editor-7']]);
+});
 
 test('the Inspect window: one name per campaign; the handshake posts the opener message on the schedule, same origin, skipping a closed window', () => {
   assert.equal(reviewWindowName(7), 'lm-review-7');

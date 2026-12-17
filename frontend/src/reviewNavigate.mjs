@@ -350,6 +350,19 @@ export function postOpenerHandshake(win, campaignId, ourOrigin, schedule = setTi
   OPENER_POST_SCHEDULE_MS.forEach((ms) => schedule(post, ms));
 }
 
+// Brings the editor tab (the Inspect window's opener) to the front -- call inside the click. Chrome
+// ignores opener.focus() from a child window, but a click's window.open('', <name>) on an EXISTING
+// named tab switches to it without navigating it. So the opener gets a name if it has none (a
+// random one, never another tab's), then the click opens that name. Same origin only (the caller
+// checked openerReachable). `open` is window.open (injectable for tests). Returns the name used.
+export function raiseOpener(opener, open, rand = Math.random) {
+  if (!opener.name) {
+    opener.name = `lm-admin-${newToken(rand)}`; // eslint-disable-line no-param-reassign -- naming that window is the point
+  }
+  open('', opener.name);
+  return opener.name;
+}
+
 // The window the new-tab fallback opens into: one per campaign, so a second fallback navigates
 // the first tab instead of opening another.
 export function fallbackWindowName(campaignId) {
