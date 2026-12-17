@@ -17,13 +17,17 @@
       :class="[buTd(c.field), `bu-band-${c.band}`, padClass(c), { 'bu-start': c.first, 'bu-substart': c.divide, 'bu-sk': isSkipped(c.field) }]">
       <!-- V2 D3: one circle per state, the stored count inside. 2026-10-30: EACH circle links
            what it counts (brandUsage.mjs::circleLink) -- green the running campaigns / clean
-           steps, amber the rest; red never links; each carries its own accessible name. -->
+           steps, amber the rest; red never links; each carries its own accessible name.
+           Integrations USAGE-STATUS-RING-SPEC D2/D3: a circle counting an automation whose own
+           status differs from the bubble (ci.ring, lib-decided) wears a thicker ring in that
+           status's colour, its title and name gaining one line per such automation. -->
       <span v-if="cell(c.field).circles.length" class="bu-circles" :data-cy="`usage-${c.field}-${row.brand}`">
         <component v-for="ci in cell(c.field).circles" :key="ci.color"
           :is="circleTo(c.field, ci.color) ? 'router-link' : 'span'"
           :to="circleTo(c.field, ci.color) ? { name: 'campaigns', query: circleTo(c.field, ci.color) } : null"
-          :class="['bu-circle', `bu-${ci.color}`]" :title="cell(c.field).tooltip"
-          :aria-label="circleAria(ci)" :data-cy="`usage-${c.field}-${row.brand}-${ci.color}`">{{ ci.n }}</component>
+          :class="['bu-circle', `bu-${ci.color}`, ci.ring ? ['bu-ring', `bu-ring-${ci.ring}`] : []]"
+          :title="ci.ringTitle || cell(c.field).tooltip"
+          :aria-label="ci.ringTitle || circleAria(ci)" :data-cy="`usage-${c.field}-${row.brand}-${ci.color}`">{{ ci.n }}</component>
       </span>
       <!-- DASHBOARDS-POLISH2-SPEC D2: the Cadence / Last broadcast text links the brand's
            lists in the Broadcasts scope (brandUsage.mjs::cellLink); '—' never links.

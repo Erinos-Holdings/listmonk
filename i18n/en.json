@@ -995,6 +995,8 @@
     "dashboard.usage.legendDraft": "draft or scheduled",
     "dashboard.usage.legendNone": "none",
     "dashboard.usage.legendRunning": "running",
+    "dashboard.usage.legendRing": "ring = the campaign's own status, when its list's switch changes the bubble (e.g. a running campaign on a list that is not Active)",
+    "dashboard.usage.ringLine": "#{id} is {status}, but its list is not Active — nobody joins until the list is switched on",
     "dashboard.usage.listEvergreen": "list {list} evergreen {state}",
     "dashboard.usage.never": "never",
     "dashboard.usage.noEvergreen": "No evergreen campaign on the brand list",

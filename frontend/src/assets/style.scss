@@ -2790,6 +2790,20 @@ section.dashboard (which reopens after them). */
       border-color: #b5b5b5;
       color: #363636;
     }
+    /* Integrations USAGE-STATUS-RING-SPEC D2: the campaign's own status, when the list switch changes
+    the bubble -- a heavier border in that status's colour (declared after the fills so it wins). */
+    &.bu-ring {
+      border-width: 3px;
+    }
+    &.bu-ring.bu-ring-green {
+      border-color: #2e7d32;
+    }
+    &.bu-ring.bu-ring-amber {
+      border-color: #e0a100;
+    }
+    &.bu-ring.bu-ring-grey {
+      border-color: #7a7a7a;
+    }
   }
   /* 2026-10-30: the journey guide below the Usage table -- each series a timeline of day badges on
   a connecting rail, NEUTRAL like the table (the stoplight circles stay the pane's only chroma).

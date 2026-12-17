@@ -123,6 +123,9 @@
       <span class="bu-circle bu-amber">1</span> {{ $t('dashboard.usage.legendIdle') }}
       <span class="bu-circle bu-grey">1</span> {{ $t('dashboard.usage.legendDraft') }}
       <span class="bu-circle bu-red">0</span> {{ $t('dashboard.usage.legendNone') }}
+      <!-- Integrations USAGE-STATUS-RING-SPEC D4: the ringed sample (amber, green ring). -->
+      <span class="bu-circle bu-amber bu-ring bu-ring-green" data-cy="usage-legend-ring">1</span>
+      {{ $t('dashboard.usage.legendRing') }}
       · {{ $t('dashboard.usage.legendConfig') }}
     </p>
     <p class="is-size-7 has-text-grey" data-cy="usage-note">

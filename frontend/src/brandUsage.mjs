@@ -908,6 +908,55 @@ function langIds(leafObj, lang, color) {
     .map((e) => e.id).filter(posInt))].sort((a, b) => a - b);
 }
 
+// Integrations USAGE-STATUS-RING-SPEC D5 -- the ids of ALL a leaf's counted entries with the
+// circle's bubble (every language), ascending; null on a leaf that stores no `counted` array (a doc
+// written before USAGE-PREVIEW-LANG keeps circleLinkAll's older rule).
+function countedIds(leafObj, color) {
+  if (!isObj(leafObj) || !Array.isArray(leafObj.counted)) {
+    return null;
+  }
+  return [...new Set(leafObj.counted.filter((e) => isObj(e) && e.bubble === color).map((e) => e.id).filter(posInt))]
+    .sort((a, b) => a - b);
+}
+
+// USAGE-STATUS-RING-SPEC D3 -- a campaign's own status word, from its stored `campaignBubble`.
+const RING_STATUS_WORD = Object.freeze({ green: 'running', amber: 'paused', grey: 'draft' });
+const RING_COLORS = Object.freeze(Object.keys(RING_STATUS_WORD));
+
+// USAGE-STATUS-RING-SPEC D2 -- the ring of ONE circle: the counted entries of the leaf this circle
+// counts (bubble = color; under a language L whose langCounts the cell renders, covering L -- the
+// entries langIds selects; else every language) that carry a `campaignBubble`, ascending id. Returns
+// { ring, entries: [{ id, campaignBubble }] } -- ring the lowest-id entry's campaignBubble -- or null
+// (no such entry: the circle is drawn exactly as today). The lib decides "differs"; the fork draws.
+export function circleRing(row, field, color, lang = 'all') {
+  const u = row && row.usage;
+  const lo = u ? leafObjOf(u, field) : null;
+  if (!isObj(lo) || !Array.isArray(lo.counted) || color === 'red') {
+    return null;
+  }
+  const L = langLeaf(lo, lang) ? usageLang(lang) : null;
+  const entries = lo.counted
+    .filter((e) => isObj(e) && e.bubble === color && posInt(e.id) && RING_COLORS.includes(e.campaignBubble))
+    .filter((e) => L === null || (Array.isArray(e.covers) && e.covers.includes(L)))
+    .map((e) => ({ id: e.id, campaignBubble: e.campaignBubble }))
+    .sort((a, b) => a.id - b.id);
+  return entries.length ? { ring: entries[0].campaignBubble, entries } : null;
+}
+
+// USAGE-STATUS-RING-SPEC D3 -- a ringed circle's title (and accessible name): the cell's tooltip,
+// then one line per ringed entry in id order. Every circle of `circles` without a ring is returned
+// unchanged.
+function withRings(circles, row, field, lang, tooltip, t) {
+  return circles.map((ci) => {
+    const r = circleRing(row, field, ci.color, lang);
+    if (!r) {
+      return ci;
+    }
+    const lines = r.entries.map((e) => t('dashboard.usage.ringLine', { id: e.id, status: RING_STATUS_WORD[e.campaignBubble] }));
+    return { ...ci, ring: r.ring, ringTitle: [tooltip, ...lines].filter(Boolean).join('\n') };
+  });
+}
+
 // MATRIX-POLISH-SPEC D10.3: the usage doc's broadcasts.lastIds (the newest send event's campaign
 // ids, written by the BrandHealth Lambda) when it is a non-empty array of positive integers, else
 // null (absent on a doc written before the field, or malformed).
@@ -937,6 +986,14 @@ function circleLinkAll(u, field, color, forceShown) {
     const shown = forceShown || circlesOf(counts).some((c) => c.color === color);
     if (!shown) {
       return null;
+    }
+    // Integrations USAGE-STATUS-RING-SPEC D5: a leaf that stores `counted` links a non-red circle to
+    // exactly the automations it counts -- the counted entries of that bubble ({ id, evergreen:
+    // 'all' }, langIds' shape) -- on every leaf kind, so a mapped colour (D13's inactive running →
+    // amber) never strands a link. The raw-status rules below are for a doc without `counted`.
+    const cIds = color === 'red' ? null : countedIds(lo, color);
+    if (cIds !== null) {
+      return cIds.length ? { id: cIds.map(String), evergreen: 'all' } : null;
     }
     const idsOf = (camps) => [...new Set((Array.isArray(camps) ? camps : []).filter(isObj)
       .filter((x) => bubbleOf(x.status) === color).map((x) => x.id).filter(posInt))].sort((a, b) => a - b);
@@ -1137,11 +1194,13 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
       if (unc3.length) {
         lines3.push(t('dashboard.usage.reUncovered', { langs: unc3.map((l) => l.toUpperCase()).join(', ') }));
       }
+      const tip3 = lines3.join('\n');
       return {
         text: '',
         cls: '',
-        tooltip: lines3.join('\n'),
-        circles: circlesOf(c3).map((ci) => ({ ...ci, name: ci.color === 'red' ? reCircleName('red', 0, t) : circleName(ci.color, ci.n, t) })),
+        tooltip: tip3,
+        // USAGE-STATUS-RING-SPEC D2/D3: a circle counting an entry with a campaignBubble is ringed.
+        circles: withRings(circlesOf(c3).map((ci) => ({ ...ci, name: ci.color === 'red' ? reCircleName('red', 0, t) : circleName(ci.color, ci.n, t) })), row, field, lang, tip3, t),
       };
     }
     const none = reCircleName(NONE_CIRCLE.color, NONE_CIRCLE.n, t);
@@ -1173,13 +1232,15 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
       const detail = leaf.family === SERIES_WELCOME && leaf.days === 0
         ? welcomeTip(isObj(u.welcome) ? u.welcome : {}, t)
         : triggerTip({ rows: stepRows(stepAt(u, leaf.family, leaf.days)) }, t);
+      // Stage 4 F2: under a language the detail line (every campaign / row, all languages) is
+      // dropped -- it would list a running campaign under a red 0.
+      const tip3 = (ll3 ? [desc, circleWords(c3, t), langCountedLine(lang, t)] : [desc, circleWords(c3, t), detail]).filter(Boolean).join('\n');
       return {
         text: '',
         cls: '',
-        // Stage 4 F2: under a language the detail line (every campaign / row, all languages) is
-        // dropped -- it would list a running campaign under a red 0.
-        tooltip: (ll3 ? [desc, circleWords(c3, t), langCountedLine(lang, t)] : [desc, circleWords(c3, t), detail]).filter(Boolean).join('\n'),
-        circles: circlesOf(c3),
+        tooltip: tip3,
+        // USAGE-STATUS-RING-SPEC D2/D3: a circle counting an entry with a campaignBubble is ringed.
+        circles: withRings(circlesOf(c3), row, field, lang, tip3, t),
       };
     }
     return noneCell('dashboard.usage.countsMissing');
@@ -1208,12 +1269,14 @@ export function cell(row, field, t = (k) => k, lang = 'all') {
       const ll3 = all3 ? langLeaf(leafObjOf(u, field), lang) : null;
       const c3 = ll3 ? ll3.counts : all3;
       if (c3 && skuRows(u).length) {
+        // Stage 4 F2: under a language the rows' detail line is dropped.
+        const tip3 = (ll3 ? [circleWords(c3, t), langCountedLine(lang, t)] : [circleWords(c3, t), triggerTip({ rows: skuRows(u) }, t)]).filter(Boolean).join('\n');
         return {
           text: '',
           cls: '',
-          // Stage 4 F2: under a language the rows' detail line is dropped.
-          tooltip: (ll3 ? [circleWords(c3, t), langCountedLine(lang, t)] : [circleWords(c3, t), triggerTip({ rows: skuRows(u) }, t)]).filter(Boolean).join('\n'),
-          circles: circlesOf(c3),
+          tooltip: tip3,
+          // USAGE-STATUS-RING-SPEC D2/D3: a circle counting an entry with a campaignBubble is ringed.
+          circles: withRings(circlesOf(c3), row, field, lang, tip3, t),
         };
       }
       if (c3) {

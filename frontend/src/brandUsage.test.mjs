@@ -10,7 +10,7 @@ import {
   skippedLangOf, sortRows, sortValue, triggerTip, linkTip, brandListIds,
   GUIDE_COLUMN_REM, GUIDE_MIN_COLUMN, GUIDE_SERIES, guideColumnsFit, linePad, pageWidth, parseStepText, seriesGuide, bodyColumns, circleLink, circleName,
   REENGAGEMENT_DAYS, REENGAGEMENT_FIELDS, reengagementLeafOf, reCircleName, approxClock, hoverText, splitStepTitle, stepDetail,
-  narrowSkipped, LANG_NA_FIELDS, LANG_NA_SECTIONS, USAGE_LANGS, langLeaf, langNotApplicable, previewGlyph,
+  narrowSkipped, LANG_NA_FIELDS, LANG_NA_SECTIONS, USAGE_LANGS, langLeaf, langNotApplicable, previewGlyph, circleRing,
 } from './brandUsage.mjs'; // eslint-disable-line import/extensions
 import { seriesStepKey } from './listTrigger.mjs'; // eslint-disable-line import/extensions
 import { PANES, initialPane, sessionStore } from './brandMatrix.mjs'; // eslint-disable-line import/extensions
@@ -1834,4 +1834,225 @@ test('USAGE-LEGACY-REMOVAL I5: a leaf without three-key counts renders the missi
     assert.equal(sortValue(oddRow, f), null, f);
     colors.forEach((color) => assert.equal(circleLink(oddRow, f, color), null, `${f} ${color}`));
   });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Integrations USAGE-STATUS-RING-SPEC I2-I6 -- the ring (a counted entry's stored campaignBubble),
+// its tooltip lines, the legend sample, and every shown circle linking what it counts (D5/D6).
+const rEnt = (id, bubble, lang, campaignBubble) => ({ ...cEnt(id, bubble, lang ?? null), ...(campaignBubble ? { campaignBubble } : {}) });
+// A raw stored row's campaign for an entry: an entry with campaignBubble green is a RUNNING automation
+// on an INACTIVE row (the lib's D13 mapping); otherwise its bubble's own status.
+const RAW_OF = { green: 'running', amber: 'paused', grey: 'draft' };
+const rawOf = (e) => ({ id: e.id, status: e.campaignBubble === 'green' ? 'running' : RAW_OF[e.bubble], lang: e.lang });
+// Every leaf kind's counted set: a language-less green, an `es` amber, an `fr` grey and a
+// language-less amber that is a running automation on an inactive list (ringed green).
+const entriesAt = (base) => [rEnt(base + 1, 'green'), rEnt(base + 2, 'amber', 'es'), rEnt(base + 3, 'grey', 'fr'), rEnt(base + 4, 'amber', null, 'green')];
+const ringUsage = (entriesOf = entriesAt) => {
+  let n = 0;
+  const leafFor = (listId) => {
+    n += 100;
+    const counted = entriesOf(n);
+    const rows = listId === null ? [] : [{ ...stepRow(listId, counted.map(rawOf)), inactive: true }];
+    return { rows, ...langLeafObj(counted) };
+  };
+  const w0 = leafFor(null);
+  return {
+    channel: 'listmonk',
+    welcome: { state: w0.state, listId: 7, campaigns: w0.counted.map(rawOf) },
+    series: {
+      welcome: { steps: [{ days: 0, ...w0 }, { days: 2, ...leafFor(21) }, { days: 5, ...leafFor(22) }], legacy: [] },
+      postPurchase: {
+        steps: [{ days: 0, ...leafFor(30) }, { days: 5, ...leafFor(31) }, { days: 14, ...leafFor(32) }, { days: 30, ...leafFor(33) }],
+        legacy: [],
+      },
+    },
+    reengagement: {
+      steps: [180, 270, 360, 365].map((days, i) => {
+        const lf = leafFor(null);
+        return {
+          days, queue: i + 1, listId: 48 + i, campaigns: lf.counted.map(rawOf), waiting: null, byLang: {}, uncovered: [], ...lf, rows: undefined,
+        };
+      }),
+    },
+    sku: (() => {
+      const lf = leafFor(60);
+      const { rows, ...leaf } = lf;
+      return { rows, leaf };
+    })(),
+    sunset: true,
+    attribution: true,
+    managePreferences: true,
+    broadcasts: {
+      lastAt: null, windowCount: 0, cadenceDays: null, daysSince: null, ratio: null, state: 'none', lastIds: [],
+    },
+    score: score(50, parts(0, 5, 0, 0, 10)),
+  };
+};
+const ringRow = (u = ringUsage()) => shapeRows([{ brand: 'tg', usage: u }])[0];
+const leafAt = (u, f) => {
+  if (f === 'sku') return u.sku.leaf;
+  const [fam, d] = f.split(':');
+  if (fam === 'reengagement') return u.reengagement.steps.find((s) => s.days === Number(d));
+  return u.series[fam].steps.find((s) => s.days === Number(d));
+};
+
+test('USAGE-STATUS-RING I4 / D5 / D6: every shown non-red circle on every leaf kind links exactly its counted entries, All and each language', () => {
+  const row = ringRow();
+  const colors3 = ['green', 'amber', 'grey'];
+  CIRCLE_FIELDS.forEach((f) => {
+    const lo = leafAt(row.usage, f);
+    // All: the counted entries of that bubble, every language.
+    colors3.forEach((c) => {
+      const want = lo.counted.filter((e) => e.bubble === c).map((e) => String(e.id));
+      assert.ok(cell(row, f, t).circles.some((ci) => ci.color === c), `${f} ${c} shown under All`);
+      assert.deepEqual(circleLink(row, f, c), { id: want, evergreen: 'all' }, `${f} ${c} All`);
+    });
+    // Each language: every shown circle links the entries covering L with that bubble; none is dead.
+    U_LANGS.forEach((L) => {
+      cell(row, f, t, L).circles.filter((ci) => ci.color !== 'red').forEach((ci) => {
+        const want = lo.counted.filter((e) => e.bubble === ci.color && e.covers.includes(L)).map((e) => String(e.id));
+        assert.ok(want.length, `${f} ${ci.color} ${L} counts something`);
+        assert.deepEqual(circleLink(row, f, ci.color, L), { id: want, evergreen: 'all' }, `${f} ${ci.color} ${L}`);
+      });
+    });
+  });
+  // The inactive row's running automation (raw status running) links from its amber circle under
+  // All -- the dead-circle defect -- on every row-backed leaf.
+  ['welcome:2', 'welcome:5', 'postPurchase:0', 'postPurchase:5', 'postPurchase:14', 'postPurchase:30', 'sku'].forEach((f) => {
+    const ringed = leafAt(row.usage, f).counted.find((e) => e.campaignBubble === 'green');
+    assert.ok(circleLink(row, f, 'amber').id.includes(String(ringed.id)), f);
+  });
+});
+
+test('USAGE-STATUS-RING I4 / D6: red circles keep their documented per-leaf links; a ZMA row never links', () => {
+  const row = ringRow(ringUsage(() => []));
+  CIRCLE_FIELDS.forEach((f) => assert.deepEqual(cell(row, f, t).circles.map((ci) => ci.color), ['red'], f));
+  // A No-purchase day-0 red never links.
+  assert.equal(circleLink(row, 'welcome:0', 'red'), null);
+  // A row-backed red with a valid listed row opens that list (every kind); Re-engagement its queue list.
+  assert.deepEqual(circleLink(row, 'welcome:2', 'red'), { list_id: ['21'], evergreen: 'all' });
+  assert.deepEqual(circleLink(row, 'postPurchase:0', 'red'), { list_id: ['30'], evergreen: 'all' });
+  assert.deepEqual(circleLink(row, 'postPurchase:14', 'red'), { list_id: ['32'], evergreen: 'all' });
+  assert.deepEqual(circleLink(row, 'sku', 'red'), { list_id: ['60'], evergreen: 'all' });
+  assert.deepEqual(circleLink(row, 'reengagement:180', 'red'), { list_id: ['48'], evergreen: 'all' });
+  U_LANGS.forEach((L) => assert.deepEqual(circleLink(row, 'welcome:2', 'red', L), { list_id: ['21'], evergreen: 'all' }, L));
+  // ZMA: shown, never linked, whatever the colour.
+  const zma = shapeRows([{ brand: 'tg', usage: { ...ringUsage(), channel: 'zma' } }])[0];
+  if (zma.zma) {
+    CIRCLE_FIELDS.forEach((f) => ['green', 'amber', 'grey', 'red'].forEach((c) => assert.equal(circleLink(zma, f, c), null, `${f} ${c}`)));
+  }
+  assert.equal(circleLink({ ...ringRow(), zma: true }, 'postPurchase:5', 'amber'), null);
+});
+
+test('USAGE-STATUS-RING I2: a circle is ringed in Y iff an entry it counts carries campaignBubble Y; lowest id wins; none otherwise', () => {
+  const row = ringRow();
+  CIRCLE_FIELDS.forEach((f) => {
+    const lo = leafAt(row.usage, f);
+    const ringedId = lo.counted.find((e) => e.campaignBubble).id;
+    // All: the amber circle counts the ringed entry -> ringed green; green and grey are not.
+    const { circles } = cell(row, f, t);
+    assert.equal(circles.find((ci) => ci.color === 'amber').ring, 'green', f);
+    assert.deepEqual(circleRing(row, f, 'amber'), { ring: 'green', entries: [{ id: ringedId, campaignBubble: 'green' }] }, f);
+    ['green', 'grey'].forEach((c) => {
+      assert.equal(circles.find((ci) => ci.color === c).ring, undefined, `${f} ${c}`);
+      assert.equal(circleRing(row, f, c), null, `${f} ${c}`);
+    });
+    // A language: the ringed entry is language-less, so it covers every L -- the amber is ringed
+    // under each language (under ES it counts the es amber too, and stays ringed).
+    U_LANGS.forEach((L) => {
+      const a = cell(row, f, t, L).circles.find((ci) => ci.color === 'amber');
+      assert.equal(a.ring, 'green', `${f} ${L}`);
+    });
+  });
+  // A ringed entry in one language rings only under that language (and All).
+  const esOnly = ringRow(ringUsage((b) => [rEnt(b + 1, 'amber', 'es', 'green'), rEnt(b + 2, 'amber', 'fr')]));
+  assert.equal(cell(esOnly, 'postPurchase:5', t, 'es').circles[0].ring, 'green');
+  assert.equal(cell(esOnly, 'postPurchase:5', t, 'fr').circles[0].ring, undefined);
+  assert.equal(cell(esOnly, 'postPurchase:5', t).circles[0].ring, 'green');
+  // A mix: the lowest-id entry's campaignBubble.
+  const mix = ringRow(ringUsage((b) => [rEnt(b + 2, 'amber', null, 'green'), rEnt(b + 1, 'amber', null, 'grey')]));
+  assert.equal(circleRing(mix, 'postPurchase:5', 'amber').ring, 'grey');
+  assert.equal(cell(mix, 'postPurchase:5', t).circles[0].ring, 'grey');
+  // No campaignBubble anywhere -> no ring on any circle (the cell is exactly as before).
+  const plainRow = langRow(false);
+  CIRCLE_FIELDS.forEach((f) => ['all', ...U_LANGS].forEach((L) => cell(plainRow, f, t, L).circles.forEach((ci) => {
+    assert.equal('ring' in ci, false, `${f} ${L}`);
+    assert.equal('ringTitle' in ci, false, `${f} ${L}`);
+  })));
+  // A red never rings; a doc without `counted` never rings.
+  assert.equal(circleRing(row, 'postPurchase:5', 'red'), null);
+  assert.equal(circleRing(langRow(true), 'welcome:2', 'green'), null);
+  // The row component draws the ring class from ci.ring only.
+  const vue = readFileSync(new URL('./components/BrandUsageRow.vue', import.meta.url), 'utf8');
+  assert.match(vue, /ci\.ring \? \['bu-ring', `bu-ring-\$\{ci\.ring\}`\] : \[\]/);
+});
+
+test('USAGE-STATUS-RING I3: a ringed circle\'s title and name = the cell tooltip + one line per ringed entry; unringed unchanged', () => {
+  const row = ringRow(ringUsage((b) => [rEnt(b + 1, 'green'), rEnt(b + 3, 'amber', null, 'green'), rEnt(b + 2, 'amber', null, 'grey'), rEnt(b + 4, 'amber')]));
+  ['postPurchase:5', 'welcome:0', 'reengagement:180', 'sku'].forEach((f) => {
+    const c = cell(row, f, t);
+    const amber = c.circles.find((ci) => ci.color === 'amber');
+    const lo = leafAt(row.usage, f);
+    const [e2, e3] = lo.counted.filter((e) => e.campaignBubble).sort((a, b) => a.id - b.id);
+    assert.equal(amber.ringTitle, [
+      c.tooltip,
+      t('dashboard.usage.ringLine', { id: e2.id, status: 'draft' }),
+      t('dashboard.usage.ringLine', { id: e3.id, status: 'running' }),
+    ].join('\n'), f);
+    // The unringed green keeps the cell's tooltip (no ringTitle).
+    assert.equal('ringTitle' in c.circles.find((ci) => ci.color === 'green'), false, f);
+  });
+  // The row component uses ringTitle for both the title and the accessible name, else today's.
+  const vue = readFileSync(new URL('./components/BrandUsageRow.vue', import.meta.url), 'utf8');
+  assert.match(vue, /:title="ci\.ringTitle \|\| cell\(c\.field\)\.tooltip"/);
+  assert.match(vue, /:aria-label="ci\.ringTitle \|\| circleAria\(ci\)"/);
+  const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
+  assert.equal(en['dashboard.usage.ringLine'], '#{id} is {status}, but its list is not Active — nobody joins until the list is switched on');
+});
+
+test('USAGE-STATUS-RING I5: Thirsty Girl Post-purchase ~5d (list 77 inactive, 250 running + 4 drafts) and ~14d (251 paused)', () => {
+  const tg = langUsage(false);
+  const drafts = [252, 253, 254, 255];
+  const counted5 = [rEnt(250, 'amber', null, 'green'), ...drafts.map((id) => rEnt(id, 'grey'))];
+  const counted14 = [rEnt(251, 'amber')];
+  tg.series.postPurchase.steps[1] = {
+    days: 5,
+    rows: [{
+      slug: 'thirstygirl-post-purchase-77',
+      listId: 77,
+      evergreen: 'running',
+      days: 5,
+      inactive: true,
+      campaigns: [{ id: 250, status: 'running', lang: null }, ...drafts.map((id) => ({ id, status: 'draft', lang: null }))],
+    }],
+    ...langLeafObj(counted5),
+  };
+  tg.series.postPurchase.steps[2] = {
+    days: 14,
+    rows: [{
+      slug: 'thirstygirl-post-purchase-78', listId: 78, evergreen: 'idle', days: 14, inactive: true, campaigns: [{ id: 251, status: 'paused', lang: null }],
+    }],
+    ...langLeafObj(counted14),
+  };
+  const row = shapeRows([{ brand: 'thirstygirl', usage: tg }])[0];
+  assert.deepEqual(circleLink(row, 'postPurchase:5', 'amber'), { id: ['250'], evergreen: 'all' });
+  assert.equal(cell(row, 'postPurchase:5', t).circles.find((ci) => ci.color === 'amber').ring, 'green');
+  assert.match(cell(row, 'postPurchase:5', t).circles.find((ci) => ci.color === 'amber').ringTitle, /"id":250,"status":"running"/);
+  assert.deepEqual(circleLink(row, 'postPurchase:5', 'grey'), { id: drafts.map(String), evergreen: 'all' });
+  assert.equal(cell(row, 'postPurchase:5', t).circles.find((ci) => ci.color === 'grey').ring, undefined);
+  // ~14d: amber, no ring, opens 251.
+  assert.deepEqual(circleLink(row, 'postPurchase:14', 'amber'), { id: ['251'], evergreen: 'all' });
+  assert.equal(cell(row, 'postPurchase:14', t).circles[0].ring, undefined);
+});
+
+test('USAGE-STATUS-RING I6: the legend shows the ringed sample (amber, green ring) and D4\'s text', () => {
+  const vue = readFileSync(new URL('./components/BrandUsage.vue', import.meta.url), 'utf8');
+  const legend = vue.slice(vue.indexOf('data-cy="usage-legend"'), vue.indexOf('</p>', vue.indexOf('data-cy="usage-legend"')));
+  assert.match(legend, /class="bu-circle bu-amber bu-ring bu-ring-green"/);
+  assert.match(legend, /\$t\('dashboard\.usage\.legendRing'\)/);
+  // The four colour samples are unchanged and come first.
+  assert.ok(legend.indexOf('bu-red') < legend.indexOf('bu-ring'));
+  ['bu-green">1', 'bu-amber">1', 'bu-grey">1', 'bu-red">0'].forEach((s) => assert.ok(legend.includes(`class="bu-circle ${s}`), s));
+  const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'));
+  assert.equal(en['dashboard.usage.legendRing'], 'ring = the campaign\'s own status, when its list\'s switch changes the bubble (e.g. a running campaign on a list that is not Active)');
 });
