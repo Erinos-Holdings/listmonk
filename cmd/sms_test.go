@@ -150,17 +150,19 @@ func jsonMap(t *testing.T, b []byte) map[string]any {
 	return m
 }
 
+// integrations SMS-READ-SPEC I4 -- the two GETs carry exactly sms:get and sms:manage, the five
+// writes exactly sms:manage; seven routes.
 func TestSMSRoutes(t *testing.T) {
 	b, err := os.ReadFile("handlers.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, re := range []string{
-		`g\.GET\("/api/sms/links", pm\(a\.GetSMSLinks, "sms:manage"\)\)`,
+		`g\.GET\("/api/sms/links", pm\(a\.GetSMSLinks, "sms:get", "sms:manage"\)\)`,
 		`g\.POST\("/api/sms/links", pm\(a\.CreateSMSLink, "sms:manage"\)\)`,
 		`g\.PUT\("/api/sms/links/:slug", pm\(a\.UpdateSMSLink, "sms:manage"\)\)`,
 		`g\.DELETE\("/api/sms/links/:slug", pm\(a\.DeleteSMSLink, "sms:manage"\)\)`,
-		`g\.GET\("/api/sms/promo-codes", pm\(a\.GetSMSPromoCodes, "sms:manage"\)\)`,
+		`g\.GET\("/api/sms/promo-codes", pm\(a\.GetSMSPromoCodes, "sms:get", "sms:manage"\)\)`,
 		`g\.POST\("/api/sms/promo-codes", pm\(a\.CreateSMSPromoCode, "sms:manage"\)\)`,
 		`g\.DELETE\("/api/sms/promo-codes/:id", pm\(hasID\(a\.DeleteSMSPromoCode\), "sms:manage"\)\)`,
 	} {

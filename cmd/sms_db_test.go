@@ -1,8 +1,9 @@
 package main
 
-// Fork (SMS Admin) -- integrations listmonk/SMS-LINKS-ADMIN-SPEC I3 (every /api/sms/* route requires
-// sms:manage), the promo half of I6 (the promo routes work while the link proxy is off), I8 (the
-// report) and I9 (marking), against a real database through the real router (twofaHarness, built by
+// Fork (SMS Admin) -- integrations listmonk/SMS-LINKS-ADMIN-SPEC I3 as amended by SMS-READ-SPEC I1-I3
+// (the two GETs need sms:get or sms:manage, every write sms:manage), the promo half of I6 (the promo
+// routes work while the link proxy is off), I8 (the report) and I9 (marking), against a real
+// database through the real router (twofaHarness, built by
 // initHTTPHandlers: the session middleware and pm are the production ones). LISTMONK_TEST_PG opt-in.
 // Fixture names are example.test only.
 
@@ -18,7 +19,7 @@ import (
 	"github.com/lib/pq"
 )
 
-// smsEveryOtherPermission is every key of permissions.json except sms:manage.
+// smsEveryOtherPermission is every key of permissions.json except sms:get and sms:manage.
 func smsEveryOtherPermission(t *testing.T) []string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "permissions.json"))
@@ -33,29 +34,30 @@ func smsEveryOtherPermission(t *testing.T) []string {
 		t.Fatal(err)
 	}
 	out := []string{}
-	seenSMS := false
+	seen := map[string]bool{}
 	for _, g := range groups {
 		for _, p := range g.Permissions {
-			if p == "sms:manage" {
-				seenSMS = true
+			if p == "sms:get" || p == "sms:manage" {
+				seen[p] = true
 				if g.Group != "sms" {
-					t.Fatalf("sms:manage is in group %q, want sms", g.Group)
+					t.Fatalf("%s is in group %q, want sms", p, g.Group)
 				}
 				continue
 			}
 			out = append(out, p)
 		}
 	}
-	if !seenSMS {
-		t.Fatal("permissions.json has no sms:manage")
+	if !seen["sms:get"] || !seen["sms:manage"] {
+		t.Fatalf("permissions.json lacks an SMS permission: %v", seen)
 	}
 	return out
 }
 
 type smsDBFixture struct {
 	h      *twofaHarness
-	other  *twofaClient // every permission but sms:manage
+	other  *twofaClient // every permission but sms:get and sms:manage
 	sms    *twofaClient // sms:manage only
+	read   *twofaClient // sms:get only
 	anon   *twofaClient // no session
 	smsWho string
 }
@@ -63,7 +65,7 @@ type smsDBFixture struct {
 func newSMSDBFixture(t *testing.T) *smsDBFixture {
 	t.Helper()
 	h := newTwofaHarness(t)
-	var otherRole, smsRole int
+	var otherRole, smsRole, readRole int
 	if err := h.db.Get(&otherRole, `INSERT INTO roles (type, name, permissions) VALUES ('user', 'Everything but SMS', $1) RETURNING id`,
 		pq.StringArray(smsEveryOtherPermission(t))); err != nil {
 		t.Fatal(err)
@@ -71,13 +73,18 @@ func newSMSDBFixture(t *testing.T) *smsDBFixture {
 	if err := h.db.Get(&smsRole, `INSERT INTO roles (type, name, permissions) VALUES ('user', 'SMS', '{sms:manage}') RETURNING id`); err != nil {
 		t.Fatal(err)
 	}
+	if err := h.db.Get(&readRole, `INSERT INTO roles (type, name, permissions) VALUES ('user', 'SMS read', '{sms:get}') RETURNING id`); err != nil {
+		t.Fatal(err)
+	}
 	otherID := h.user("allbutsms", otherRole)
 	smsID := h.user("marketing", smsRole)
+	readID := h.user("staff", readRole)
 	if _, err := cacheUsers(h.app.core, h.app.auth); err != nil {
 		t.Fatal(err)
 	}
 	h.db.MustExec(`INSERT INTO brands (slug, from_email) VALUES ('thirstygirl', 'hello@example.test'), ('ruze', 'hello@example.test')`)
-	return &smsDBFixture{h: h, other: h.sessionClient(otherID), sms: h.sessionClient(smsID), anon: h.client(), smsWho: "listmonk:marketing"}
+	return &smsDBFixture{h: h, other: h.sessionClient(otherID), sms: h.sessionClient(smsID), read: h.sessionClient(readID),
+		anon: h.client(), smsWho: "listmonk:marketing"}
 }
 
 var smsRouteTable = []struct{ method, path, body string }{
@@ -90,8 +97,10 @@ var smsRouteTable = []struct{ method, path, body string }{
 	{http.MethodDelete, "/api/sms/promo-codes/1", ""},
 }
 
-// I3 -- a user holding every other permission (campaigns:get_analytics and campaigns:manage
-// included) is refused 403 on every route; no session is refused; nothing is written.
+// I3 (SMS-READ-SPEC I1-I3) -- a user holding every other permission (campaigns:get_analytics and
+// campaigns:manage included) is refused 403 on every route; no session is refused; an sms:get-only
+// user reaches both GETs and is refused 403 on every write; nothing is written. An sms:manage-only
+// user reaches every route.
 func TestSMSRoutePermissions(t *testing.T) {
 	f := newSMSDBFixture(t)
 	other := smsEveryOtherPermission(t)
@@ -110,6 +119,21 @@ func TestSMSRoutePermissions(t *testing.T) {
 		rec = f.anon.do(r.method, r.path, "application/json", r.body)
 		if rec.Code < 400 || rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed {
 			t.Errorf("no session %s %s: %d, want refused", r.method, r.path, rec.Code)
+		}
+	}
+
+	// The sms:get holder reaches the two GETs (the links GET answers 503 here, the proxy being off)
+	// and is refused every write.
+	for _, r := range smsRouteTable {
+		rec := f.read.do(r.method, r.path, "application/json", r.body)
+		isLink := strings.HasPrefix(r.path, "/api/sms/links")
+		switch {
+		case r.method != http.MethodGet && rec.Code != http.StatusForbidden:
+			t.Errorf("sms:get %s %s: %d %s, want 403", r.method, r.path, rec.Code, rec.Body.String())
+		case r.method == http.MethodGet && isLink && rec.Code != http.StatusServiceUnavailable:
+			t.Errorf("sms:get %s %s: %d %s, want 503 (not configured)", r.method, r.path, rec.Code, rec.Body.String())
+		case r.method == http.MethodGet && !isLink && rec.Code != http.StatusOK:
+			t.Errorf("sms:get %s %s: %d %s, want 200", r.method, r.path, rec.Code, rec.Body.String())
 		}
 	}
 	var n int

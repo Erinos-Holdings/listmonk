@@ -645,7 +645,8 @@ export const getCampaignPromoAudience = async (id, params) => http.get(`/api/cam
   params, camelCase: false, disableToast: true,
 });
 
-// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D6/D9/D10) -- sms:manage. Raw keys throughout
+// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D6/D9/D10) -- the two reads are sms:get or
+// sms:manage, every write sms:manage (SMS-READ-SPEC D2). Raw keys throughout
 // (the admin API's field names; the report's snake_case). The link list and the report are quiet
 // (the page shows the not-configured / unavailable notice in place); the link writes are quiet too:
 // the page keys its message on the HTTP status (smsAdmin.mjs linkErrorMessage). The promo marking

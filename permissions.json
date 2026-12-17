@@ -75,6 +75,7 @@
         "group": "sms",
         "permissions":
         [
+            "sms:get",
             "sms:manage"
         ]
     },

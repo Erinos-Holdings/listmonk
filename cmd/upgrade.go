@@ -159,6 +159,8 @@ var migList = []migFunc{
 	{"v6.2.56", migrations.V6_2_56},
 	// Fork migration (erinos): full-mailbox retry -- campaign_resends (one row per person a finished transactional campaign was re-sent to once by POST /api/campaigns/:id/resend; the primary key is the never-twice rule; sent_at / error stamped by the send worker; never retried or deleted by code) and campaigns:resend granted to role 13 (Sunset API) only (integrations listmonk/MAILBOX-FULL-RETRY-SPEC D6) — see internal/migrations/v6.2.57.go.
 	{"v6.2.57", migrations.V6_2_57},
+	// Fork migration (erinos): SMS Admin read -- sms:get (opens SMS Admin and its two reads, never a write) granted to role 1 only; no DDL (integrations listmonk/SMS-READ-SPEC D4) — see internal/migrations/v6.2.58.go.
+	{"v6.2.58", migrations.V6_2_58},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

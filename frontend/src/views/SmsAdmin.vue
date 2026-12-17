@@ -1,15 +1,17 @@
 <template>
   <!-- Fork (SMS Admin, integrations listmonk/SMS-LINKS-ADMIN-SPEC D1/D7/D9/D10). Two tabs: the yq.link
-  short links (through the sms:manage proxy to the ShortlinksProd admin API) and the SMS promo code
+  short links (through the host's proxy to the ShortlinksProd admin API) and the SMS promo code
   report over the purchase feed. The page reads counts, never computes them; its pure logic is
-  smsAdmin.mjs. Disposable at upstream v7 (the API half in cmd/sms.go survives). -->
+  smsAdmin.mjs. Disposable at upstream v7 (the API half in cmd/sms.go survives). sms:get or
+  sms:manage opens it; every write control is under canManage (sms:manage) and absent without it
+  (integrations SMS-READ-SPEC D3). -->
   <section class="sms-admin">
     <!-- Fork (page model 2, the user 2026-12-02) -- the page header: the title, the tabs right of it,
          New link and the documentation link (user 2026-11-29: how the page works) at the far right,
          the Short links filter under it. -->
     <page-head :title="$t('sms.title')" v-model="tab" :tabs="smsTabs" data-cy="sms-tabs">
       <template #end>
-        <b-button v-if="tab === 'links'" class="page-action" icon-left="plus" :disabled="linksErrorStatus === 503"
+        <b-button v-if="canManage && tab === 'links'" class="page-action" icon-left="plus" :disabled="linksErrorStatus === 503"
           @click="showNewLink" data-cy="btn-new-link">
           {{ $t('sms.newLink') }}
         </b-button>
@@ -63,7 +65,7 @@
           <b-table-column v-slot="props" field="updated_at" :label="$t('sms.updated')" sortable>
             {{ time(props.row.updated_at) }}
           </b-table-column>
-          <b-table-column v-slot="props" cell-class="actions" align="right">
+          <b-table-column v-if="canManage" v-slot="props" cell-class="actions" align="right">
             <div>
               <a href="#" @click.prevent="showEditLink(props.row)" data-cy="btn-edit-link" :aria-label="$t('sms.edit')">
                 <b-tooltip :label="$t('sms.edit')" type="is-dark">
@@ -103,7 +105,7 @@
           <template v-else>{{ $t('sms.feedEmpty') }}</template>
         </p>
 
-        <form class="box" @submit.prevent="addCode" data-cy="add-code">
+        <form v-if="canManage" class="box" @submit.prevent="addCode" data-cy="add-code">
           <div class="columns">
             <div class="column is-6">
               <b-field :label="$t('sms.code')" label-position="on-border" :message="$t('sms.codeHelp')">
@@ -156,7 +158,7 @@
             {{ props.row.created_by }}
             <div class="is-size-7 has-text-grey">{{ time(props.row.created_at) }}</div>
           </b-table-column>
-          <b-table-column v-slot="props" cell-class="actions" align="right">
+          <b-table-column v-if="canManage" v-slot="props" cell-class="actions" align="right">
             <a href="#" @click.prevent="unmark(props.row)" data-cy="btn-unmark" :aria-label="$t('sms.unmark')">
               <b-tooltip :label="$t('sms.unmark')" type="is-dark">
                 <b-icon icon="trash-can-outline" size="is-small" />
@@ -170,7 +172,7 @@
       </div>
 
     <!-- New / edit link modal -->
-    <b-modal scroll="keep" :aria-modal="true" :active.sync="isLinkFormVisible" :width="640">
+    <b-modal v-if="canManage" scroll="keep" :aria-modal="true" :active.sync="isLinkFormVisible" :width="640">
       <form @submit.prevent="saveLink">
         <div class="modal-card content" style="width: auto">
           <header class="modal-card-head">
@@ -276,6 +278,11 @@ export default Vue.extend({
   },
 
   computed: {
+    // Fork (SMS-READ-SPEC D3) -- sms:manage; without it every write control is absent.
+    canManage() {
+      return this.$can('sms:manage');
+    },
+
     shownLinks() {
       return filterLinks(this.links, this.filter);
     },
@@ -438,7 +445,7 @@ export default Vue.extend({
   },
 
   mounted() {
-    if (!this.$can('sms:manage')) {
+    if (!this.$can('sms:get', 'sms:manage')) {
       this.$router.replace({ name: 'dashboard' });
       return;
     }

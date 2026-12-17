@@ -31,8 +31,9 @@ func permissionsJSON(t *testing.T) []string {
 	return out
 }
 
-// I1 -- every key in permissions.json is classified, and the read set is exactly the 13
-// get/get_all/get_analytics keys; subscribers:sql_query and an unknown action are not read.
+// I1 -- every key in permissions.json is classified, and the read set is exactly the 14
+// get/get_all/get_analytics keys (sms:get: integrations SMS-READ-SPEC D1); subscribers:sql_query and
+// an unknown action are not read.
 func TestIsReadPermClassifiesEveryPermission(t *testing.T) {
 	want := map[string]bool{
 		"lists:get_all": true, "brands:get": true,
@@ -40,9 +41,10 @@ func TestIsReadPermClassifiesEveryPermission(t *testing.T) {
 		"campaigns:get": true, "campaigns:get_all": true, "campaigns:get_analytics": true,
 		"bounces:get": true, "media:get": true, "templates:get": true,
 		"users:get": true, "roles:get": true, "settings:get": true,
+		"sms:get": true,
 	}
-	if len(want) != 13 {
-		t.Fatalf("fixture: %d read keys, want 13", len(want))
+	if len(want) != 14 {
+		t.Fatalf("fixture: %d read keys, want 14", len(want))
 	}
 
 	var reads []string
@@ -55,8 +57,8 @@ func TestIsReadPermClassifiesEveryPermission(t *testing.T) {
 			reads = append(reads, p)
 		}
 	}
-	if len(reads) != 13 {
-		t.Fatalf("permissions.json read set = %v (%d), want exactly the 13 get/get_all/get_analytics keys -- a new permission must be classified here", reads, len(reads))
+	if len(reads) != 14 {
+		t.Fatalf("permissions.json read set = %v (%d), want exactly the 14 get/get_all/get_analytics keys -- a new permission must be classified here", reads, len(reads))
 	}
 
 	for _, p := range []string{"subscribers:sql_query", "subscribers:get_some", "foo:bar", "nocolon", "", "list:manage", "campaigns:review_structure"} {

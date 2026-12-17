@@ -59,8 +59,8 @@
       :label="$t('globals.terms.analytics')" /><!-- analytics -->
 
     <!-- Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D1/D2) -- short links and SMS promo
-    codes; sms:manage only. The icon is from the fontello subset. -->
-    <b-menu-item v-if="$can('sms:manage')" :to="{ name: 'smsAdmin' }" tag="router-link"
+    codes; sms:get or sms:manage (integrations SMS-READ-SPEC D3). The icon is from the fontello subset. -->
+    <b-menu-item v-if="$can('sms:get', 'sms:manage')" :to="{ name: 'smsAdmin' }" tag="router-link"
       :active="activeItem.smsAdmin" data-cy="sms-admin" icon="link-variant"
       :label="$t('sms.title')" /><!-- sms admin -->
 

@@ -59,7 +59,8 @@ const routes = [
     component: () => import('../views/Brands.vue'),
   },
   // Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D1) -- short links and SMS promo codes;
-  // sms:manage (the sidebar item and every /api/sms/* route).
+  // sms:get or sms:manage opens the page and its two reads; every write is sms:manage (integrations
+  // SMS-READ-SPEC D2/D3).
   {
     path: '/sms',
     name: 'smsAdmin',

@@ -133,6 +133,8 @@ func TestSuperAdminHoldsEveryPermission(t *testing.T) {
 		{"v6.2.44", func() error { return V6_2_44(h.db, nil, nil, lo) }},
 		// Fork (approved brand logos, integrations LOGO-APPROVAL-SPEC D4) -- brands:logos.
 		{"v6.2.47", func() error { return V6_2_47(h.db, nil, nil, lo) }},
+		// Fork (SMS Admin read, integrations SMS-READ-SPEC D4) -- sms:get.
+		{"v6.2.58", func() error { return V6_2_58(h.db, nil, nil, lo) }},
 	}
 	for _, g := range granting {
 		if err := g.run(); err != nil {

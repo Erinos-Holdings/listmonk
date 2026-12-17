@@ -287,13 +287,14 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.PUT("/api/curated-creators", pm(a.PutCuratedCreators, "subscribers:manage"))
 		g.GET("/api/curated-creators", pm(a.GetCuratedCreators, "subscribers:get_all"))
 		// Fork (SMS Admin, integrations SMS-LINKS-ADMIN-SPEC D2/D6/D9/D10, sms.go) -- the short-link
-		// proxy to the ShortlinksProd admin API and the SMS promo code report and marking. One
-		// permission for every route: sms:manage (not campaigns:get_analytics, not campaigns:manage).
-		g.GET("/api/sms/links", pm(a.GetSMSLinks, "sms:manage"))
+		// proxy to the ShortlinksProd admin API and the SMS promo code report and marking. The two
+		// reads accept sms:get or sms:manage; every write is sms:manage alone (integrations
+		// SMS-READ-SPEC D2). Neither is campaigns:get_analytics or campaigns:manage.
+		g.GET("/api/sms/links", pm(a.GetSMSLinks, "sms:get", "sms:manage"))
 		g.POST("/api/sms/links", pm(a.CreateSMSLink, "sms:manage"))
 		g.PUT("/api/sms/links/:slug", pm(a.UpdateSMSLink, "sms:manage"))
 		g.DELETE("/api/sms/links/:slug", pm(a.DeleteSMSLink, "sms:manage"))
-		g.GET("/api/sms/promo-codes", pm(a.GetSMSPromoCodes, "sms:manage"))
+		g.GET("/api/sms/promo-codes", pm(a.GetSMSPromoCodes, "sms:get", "sms:manage"))
 		g.POST("/api/sms/promo-codes", pm(a.CreateSMSPromoCode, "sms:manage"))
 		g.DELETE("/api/sms/promo-codes/:id", pm(hasID(a.DeleteSMSPromoCode), "sms:manage"))
 		// Fork (brand analytics, BRAND-ANALYTICS-SPEC D3) -- the Campaign Analytics picker, list-scoped.

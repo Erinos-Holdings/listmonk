@@ -142,3 +142,36 @@ test('I3 — New uses newLinkForm, Edit formFromLink; the watcher writes only on
   assert.match(vue, /<b-input v-model="linkForm\[k\]"[^>]*@input="onUtmInput\(k\)"/);
   assert.doesNotMatch(vue, /followUtmCampaign/);
 });
+
+// Fork (integrations listmonk/SMS-READ-SPEC I6, the source half; behaviour is G2) -- every write
+// control is under canManage (sms:manage), checked control by control so one left out fails; the
+// sidebar item and the page guard accept sms:get or sms:manage.
+test('SMS-READ I6 — every write control is under canManage; the sidebar and the guard accept either permission', () => {
+  const vue = readFileSync(new URL('./views/SmsAdmin.vue', import.meta.url), 'utf8');
+  const tpl = vue.slice(0, vue.indexOf('<script>'));
+  // The start tag of the nearest <tag …> opened before anchor, checked to still be open at the anchor.
+  const enclosing = (tag, anchor) => {
+    const at = tpl.indexOf(anchor);
+    assert.ok(at >= 0, `anchor ${anchor}`);
+    const start = tpl.lastIndexOf(`<${tag} `, at);
+    assert.ok(start >= 0, `<${tag}> before ${anchor}`);
+    const close = tpl.indexOf(`</${tag}>`, start);
+    assert.ok(close < 0 || close > at, `${anchor} is not inside the nearest <${tag}>`);
+    return tpl.slice(start, tpl.indexOf('>', start) + 1);
+  };
+  const guarded = (name, startTag) => assert.match(startTag, /\sv-if="canManage(\s&&\s[^"]*)?"/, `${name} is not under canManage: ${startTag}`);
+
+  guarded('New link', enclosing('b-button', 'data-cy="btn-new-link"'));
+  ['btn-edit-link', 'btn-deactivate-link', 'btn-reactivate-link'].forEach((cy) => {
+    guarded(`the links actions column (${cy})`, enclosing('b-table-column', `data-cy="${cy}"`));
+  });
+  guarded('Add SMS code', enclosing('form', 'data-cy="add-code"'));
+  guarded('the promo actions column (Unmark)', enclosing('b-table-column', 'data-cy="btn-unmark"'));
+  guarded('the link modal', enclosing('b-modal', 'data-cy="btn-save-link"'));
+
+  assert.match(vue, /\n {4}canManage\(\) \{\n {6}return this\.\$can\('sms:manage'\);\n {4}\},/);
+  assert.match(vue, /mounted\(\) \{\n {4}if \(!this\.\$can\('sms:get', 'sms:manage'\)\) \{/);
+
+  const nav = readFileSync(new URL('./components/Navigation.vue', import.meta.url), 'utf8');
+  assert.match(nav, /<b-menu-item v-if="\$can\('sms:get', 'sms:manage'\)" :to="\{ name: 'smsAdmin' \}"/);
+});

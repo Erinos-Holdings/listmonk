@@ -45,7 +45,8 @@ import (
 //     POST   /api/sms/promo-codes      {code, brand?} -> 201 the row; 409 duplicate; 400 invalid
 //     DELETE /api/sms/promo-codes/:id  unmark; 404 when absent
 //
-// Every route is sms:manage (handlers.go).
+// The two GETs accept sms:get or sms:manage; every write is sms:manage alone (handlers.go,
+// integrations SMS-READ-SPEC D2).
 
 // lambdaURLRe is the accepted Function URL shape (SMS Admin D3; the SKU count's
 // lists.sku_count_url, integrations SKU-LIVE-COUNT-SPEC D5); group 1 is the region.
