@@ -978,6 +978,10 @@ export default Vue.extend({
       this.nav = nav;
       try {
         opener.postMessage(selectMessage(this.id, blockId, token, place), origin);
+        // Raise the editor tab NOW, inside the click: Chrome lets a window with the user's click
+        // focus its opener, but ignores the receiver's own window.focus() after the async select
+        // (no click in that tab), which left the selection behind this window (2026-12-17).
+        opener.focus();
       } catch (e) {
         this.clearNav();
         this.openFallback(blockId, place);
