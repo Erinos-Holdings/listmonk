@@ -163,7 +163,8 @@ type CampaignSetWrite struct {
 // evaluated (status), else 409 campaigns.group.changed and nothing is written -- then each write's
 // statements. beforeLock (nil in production) runs just before the lock (the E11 test hook). Any
 // other error rolls back with a 500.
-// Fork (campaign action log) -- actor is recorded for each member the write unschedules.
+// Fork (campaign action log) -- actor is recorded for each member the write unschedules or
+// reschedules.
 func (c *Core) WriteCampaignSet(ids []int, status map[int]string, writes []CampaignSetWrite, beforeLock func(), actor models.CampaignActor) error {
 	fail := func(err error) error {
 		c.log.Printf("error writing campaign set: %v", err)

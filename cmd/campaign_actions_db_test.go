@@ -8,9 +8,12 @@ package main
 // Fixture names are acme.test / example.test only.
 //
 //   I1  every user route records exactly one row per affected campaign with D2's action, the
-//       stored from/to and the session's user; a refused or same-status request records none.
+//       stored from/to and the session's user -- including `reschedule` for a moved send time on a
+//       scheduled campaign (update route and group Edit, stage-4 S1); a refused or same-status
+//       request, or a save that leaves the send time, records none.
 //   I2  with a test-only BEFORE INSERT trigger on campaign_actions that raises, the status route,
-//       the update route's unschedule, the group Edit and both deletes error and change nothing.
+//       the update route's unschedule and reschedule, the group Edit (both) and both deletes error
+//       and change nothing.
 //   I3  a request refused by a guard (the language refusal) records nothing.
 //   I4  a body naming another actor is ignored.
 //   I5b a system row carries the current name and no from_status; a campaign gone gets none.
@@ -342,6 +345,20 @@ func TestCampaignActionsGroupEdit(t *testing.T) {
 	moved := time.Now().Add(96 * time.Hour).UTC().Truncate(time.Minute).Format(time.RFC3339)
 	if code, body := f.put(t, u, s1, []int{s1, s2}, false, map[string]any{"send_at": moved}); code != http.StatusOK {
 		t.Fatalf("move: %d %s", code, body)
+	}
+	// Stage-4b R1 -- a write on the scheduled member that leaves its send time (from_email, then
+	// smart_sending) is answered 200 and records nothing: the one reschedule row stays the only row.
+	// (The unchanged-send_at write above is answered 400 before WriteCampaignSet runs.)
+	for _, ch := range []map[string]any{{"from_email": setNatFrom}, {"smart_sending": false}} {
+		if code, body := f.put(t, u, s1, []int{s1, s2}, false, ch); code != http.StatusOK {
+			t.Fatalf("send-time-free write %v: %d %s", ch, code, body)
+		}
+		if n := caCount(t, f.h.db); n != 1 {
+			t.Fatalf("rows after send-time-free write %v: %d, want 1", ch, n)
+		}
+	}
+	if f.status(t, s1) != "scheduled" || f.row(t, s1)["from_email"] != setNatFrom {
+		t.Fatal("the send-time-free writes did not land on the scheduled member")
 	}
 	if code, body := f.put(t, u, s1, []int{s1, s2}, false, map[string]any{"send_at": nil}); code != http.StatusOK {
 		t.Fatalf("clear: %d %s", code, body)

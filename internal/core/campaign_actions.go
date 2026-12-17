@@ -2,8 +2,9 @@ package core
 
 // Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC) -- the insert-only
 // campaign_actions record (queries/campaign_actions.sql). User-initiated rows are written in the
-// same transaction as the change (D3: UpdateCampaignStatus, UpdateCampaign's implicit unschedule,
-// WriteCampaignSet's per-member unschedule, and the two delete statements); the sender's system
+// same transaction as the change (D3: UpdateCampaignStatus, UpdateCampaign's implicit unschedule or
+// reschedule, WriteCampaignSet's per-member unschedule or reschedule, and the two delete
+// statements); the sender's system
 // rows are best-effort (D5, RecordSystemCampaignAction). One log line per recorded row, after the
 // commit (D6).
 

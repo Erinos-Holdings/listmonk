@@ -6,8 +6,9 @@
 -- D3 -- a user status writer's first statement, in its transaction: the row's status, name and
 -- send_at, locked so from_status (and the send time, for a reschedule -- stage-4 S1) is what this
 -- write replaces. Read again after the write (the lock is already held) for what it stored.
--- FOR NO KEY UPDATE (stage-4 S2): the lock the UPDATE itself takes -- no key column changes, so a
--- foreign-key insert's FOR KEY SHARE on the campaign is not blocked.
+-- FOR NO KEY UPDATE (stage-4 S2): the status and group writes change no key column, so this is the
+-- lock their UPDATE takes anyway and a foreign-key insert's FOR KEY SHARE on the campaign is not
+-- blocked; a save that changes archive_slug (UNIQUE) upgrades the row lock in place.
 SELECT status, name, send_at FROM campaigns WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: insert-campaign-action

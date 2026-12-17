@@ -528,7 +528,8 @@ func (c *Core) CreateCampaign(o models.Campaign, listIDs []int, mediaIDs []int) 
 }
 
 // UpdateCampaign updates a campaign. Fork (campaign action log) -- actor is recorded when the save
-// unschedules the campaign (CAMPAIGN-ACTION-LOG-SPEC D3 (b)).
+// unschedules the campaign or moves a scheduled campaign's send time (a reschedule)
+// (CAMPAIGN-ACTION-LOG-SPEC D3 (b), stage-4 S1).
 func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs []int, actor models.CampaignActor) (models.Campaign, error) {
 	// Fork -- a nil Attribs means "not sent"; bind a driver NULL so update-campaign's
 	// COALESCE keeps the stored value. models.JSON(nil).Value() marshals to the BYTES
