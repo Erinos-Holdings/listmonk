@@ -326,6 +326,30 @@ export function fallbackUrl(base, campaignId, blockId, target = null) {
   return `${b}/campaigns/${campaignId}?select=${encodeURIComponent(blockId)}#content`;
 }
 
+// The Inspect window's name: one per campaign, shared by the campaign page's Inspect button and the
+// Campaigns list's Inspect controls, so either reuses the other's window. Never opened `noopener`:
+// a finding click reaches the admin tab that opened it through window.opener (2026-12-17 -- a
+// list-opened window had none, so every click fell back to a new tab).
+export function reviewWindowName(campaignId) {
+  return `lm-review-${campaignId}`;
+}
+
+// Tells an Inspect window that the calling admin tab is now its opener (a named window reused from
+// another tab keeps THAT tab as window.opener), on OPENER_POST_SCHEDULE_MS: window.open navigates the
+// window, so a message posted at once can land on the outgoing document. Same origin only; a closed
+// or navigated window is skipped. `schedule` is setTimeout (injectable for tests).
+export function postOpenerHandshake(win, campaignId, ourOrigin, schedule = setTimeout) {
+  const msg = openerMessage(campaignId);
+  const post = () => {
+    try {
+      if (win && !win.closed) win.postMessage(msg, ourOrigin);
+    } catch (e) {
+      // The window navigated elsewhere; nothing to tell.
+    }
+  };
+  OPENER_POST_SCHEDULE_MS.forEach((ms) => schedule(post, ms));
+}
+
 // The window the new-tab fallback opens into: one per campaign, so a second fallback navigates
 // the first tab instead of opening another.
 export function fallbackWindowName(campaignId) {

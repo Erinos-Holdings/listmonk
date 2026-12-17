@@ -12,7 +12,24 @@ import {
   fallbackUrl, fallbackWindowName, isFinalResult, isImageUrl, isValidBlockId, newToken, openerMessage, openerReachable,
   pushFailureResult, receiverRoute, referenceLine, resultToast, selectFromQuery, selectMessage,
   standardLinks, thumbnailUrl, TARGETS, campaignUrl, focusControl, isValidTarget, locationRef, navRef, sameRef, targetOf,
+  OPENER_POST_SCHEDULE_MS, postOpenerHandshake, reviewWindowName,
 } from './reviewNavigate.mjs'; // eslint-disable-line import/extensions
+
+test('the Inspect window: one name per campaign; the handshake posts the opener message on the schedule, same origin, skipping a closed window', () => {
+  assert.equal(reviewWindowName(7), 'lm-review-7');
+  const posts = [];
+  const timers = [];
+  const win = { closed: false, postMessage: (m, o) => posts.push([m, o]) };
+  postOpenerHandshake(win, 7, 'https://lm.test', (fn, ms) => timers.push([fn, ms]));
+  assert.deepEqual(timers.map(([, ms]) => ms), [...OPENER_POST_SCHEDULE_MS]);
+  timers[0][0]();
+  assert.deepEqual(posts, [[openerMessage(7), 'https://lm.test']]);
+  win.closed = true;
+  timers[1][0]();
+  assert.equal(posts.length, 1, 'a closed window is skipped');
+  const throwing = { closed: false, postMessage: () => { throw new Error('navigated'); } };
+  postOpenerHandshake(throwing, 7, 'https://lm.test', (fn) => fn());
+});
 
 const ORIGIN = 'https://email.curatedfor.you';
 // A script URL, built so the linter's no-script-url does not read it as code.

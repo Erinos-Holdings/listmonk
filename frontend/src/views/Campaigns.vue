@@ -298,7 +298,7 @@
       <b-table-column v-slot="props" cell-class="lists" field="lists" :label="$t('globals.terms.lists')" width="15%">
         <ul>
           <li v-for="l in props.row.lists" :key="l.id">
-            <router-link :to="{ name: 'subscribers_list', params: { listID: l.id } }">
+            <router-link :to="{ name: 'list', params: { id: l.id } }">
               {{ l.name }}
             </router-link>
           </li>
@@ -696,7 +696,7 @@ import {
   nameWarnings, showLangColumn,
 } from '../naming.mjs'; // eslint-disable-line import/extensions
 import { inspectClick, inspectLinkAttrs, listGlyph } from '../campaignGlyph.mjs'; // eslint-disable-line import/extensions
-import { newToken } from '../reviewNavigate.mjs'; // eslint-disable-line import/extensions
+import { newToken, postOpenerHandshake } from '../reviewNavigate.mjs'; // eslint-disable-line import/extensions
 import { findBrandRow } from '../personaFrom.mjs'; // eslint-disable-line import/extensions
 import {
   LEGACY_SCOPE_PREF, ROUTE_SCOPE_OPTION, SCOPE_KIND_PREF, afterBrandChange, afterScopeChange, campaignListOptions,
@@ -1031,7 +1031,7 @@ export default Vue.extend({
     },
 
     // The AI glyph's click: one checklist tab per member, every tab opened synchronously in the click
-    // (a never-inspected or edited member's on the run protocol, as D5), each without an opener; then the quiet
+    // (a never-inspected or edited member's on the run protocol, as D5), each the member's named Inspect window with this tab as its opener (openReviewWindow); then the quiet
     // starts. Opening several tabs from one click needs the site's pop-ups allowed: a blocked tab is
     // counted and the toast says how to allow them. A click while a previous group action on the row
     // is in flight does nothing (CAMPAIGN-GROUP-ACTIONS D6).
@@ -1047,14 +1047,7 @@ export default Vue.extend({
       let blocked = 0;
       plan.forEach(({ c, decision }) => {
         const attrs = inspectLinkAttrs(c, decision, this.$router, decision === 'start' ? newToken() : undefined);
-        const w = window.open(attrs.href, '_blank');
-        if (w) {
-          try {
-            w.opener = null;
-          } catch (e) {
-            // Same-origin; never expected.
-          }
-        } else {
+        if (!this.openReviewWindow(c, attrs)) {
           blocked += 1;
         }
       });
@@ -1125,6 +1118,13 @@ export default Vue.extend({
     onInspectClick(c, ev) {
       const d = this.inspectDecision(c);
       if (d === 'open') {
+        // A modified click (new tab/window) stays the browser's; a plain click opens the named
+        // Inspect window here so this tab can claim it as its opener.
+        if (ev && (ev.button > 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) {
+          return;
+        }
+        if (ev) ev.preventDefault();
+        this.openReviewWindow(c, inspectLinkAttrs(c, 'open', this.$router));
         return;
       }
       if (ev) ev.preventDefault();
@@ -1132,8 +1132,20 @@ export default Vue.extend({
         return;
       }
       const attrs = inspectLinkAttrs(c, 'start', this.$router, newToken());
-      window.open(attrs.href, attrs.target, attrs.rel);
+      this.openReviewWindow(c, attrs);
       this.startInspections([c]);
+    },
+
+    // The campaign's named Inspect window, opened WITH this tab as its opener and told so (a window
+    // reused from another tab keeps that tab as window.opener), so a finding click in it returns to
+    // this tab instead of a new one (reviewNavigate.mjs::reviewWindowName). Returns the window, or
+    // null when the browser blocked it.
+    openReviewWindow(c, attrs) {
+      const w = window.open(attrs.href, attrs.target);
+      if (w) {
+        postOpenerHandshake(w, c.id, window.location.origin);
+      }
+      return w;
     },
 
     // D4 -- a group's state (campaignGroups.mjs::groupInspectState over its members' displayed states).

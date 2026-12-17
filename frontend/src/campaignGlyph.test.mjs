@@ -212,8 +212,9 @@ test('F7 / E2: start carries a valid run token and base=<reviewJob> or none; ope
   };
   const token = newToken();
   const start = inspectLinkAttrs({ id: 42 }, 'start', router, token);
-  assert.equal(start.target, '_blank');
-  assert.equal(start.rel, 'noopener');
+  // The campaign's named Inspect window WITH an opener -- a finding click returns to this tab.
+  assert.equal(start.target, 'lm-review-42');
+  assert.equal(start.rel, undefined);
   assert.equal(seen[0].name, 'campaignReview');
   assert.equal(seen[0].params.id, '42');
   const q = Object.fromEntries(new URL(start.href, 'https://lm.test').searchParams);
@@ -222,7 +223,7 @@ test('F7 / E2: start carries a valid run token and base=<reviewJob> or none; ope
 
   const job = '3f2a9c1e-7b4d-4e8a-9c21-5d6e7f8a9b0c';
   const open = inspectLinkAttrs({ id: 42, reviewJob: job }, 'open', router, token);
-  assert.deepEqual(open, { href: '/admin/campaigns/42/review', target: '_blank', rel: 'noopener' });
+  assert.deepEqual(open, { href: '/admin/campaigns/42/review', target: 'lm-review-42' });
   assert.equal(seen[1].query, undefined);
   assert.ok(!/[?&](run|base)=/.test(open.href));
 

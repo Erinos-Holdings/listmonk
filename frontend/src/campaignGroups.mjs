@@ -17,6 +17,7 @@ import { langApplicability } from './langScope.mjs'; // eslint-disable-line impo
 import { pickerLabel as promoPickerLabel } from './promoSeries.mjs'; // eslint-disable-line import/extensions
 import { nameKey } from './nameKey.mjs'; // eslint-disable-line import/extensions
 import { isGated, isInspectableRow, inspectStateOf } from './campaignGlyph.mjs'; // eslint-disable-line import/extensions
+import { reviewWindowName } from './reviewNavigate.mjs'; // eslint-disable-line import/extensions
 import { toSendOf as audienceToSendOf } from './audience-box.mjs'; // eslint-disable-line import/extensions
 import { audienceState } from './audienceFill.mjs'; // eslint-disable-line import/extensions
 
@@ -954,10 +955,11 @@ export function resultWarnings(r) {
 }
 
 // D3 step 3 (I7) -- a checklist link (a Blocked row's): the member's checklist window with no
-// `run` or `base` (the window shows the latest report), in a new window with no opener.
+// `run` or `base` (the window shows the latest report), in the campaign's named Inspect window WITH
+// an opener, so a finding click returns to this tab (reviewNavigate.mjs::reviewWindowName).
 export function reviewLinkAttrs(id, router) {
   const { href } = router.resolve({ name: 'campaignReview', params: { id: String(id) } });
-  return { href, target: '_blank', rel: 'noopener' };
+  return { href, target: reviewWindowName(id) };
 }
 
 const memberLang = (c) => String((c && c.attribs && c.attribs.lang) || '').trim().toLowerCase();

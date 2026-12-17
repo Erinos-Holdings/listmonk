@@ -9,6 +9,8 @@
 // row: { status, type, send_at, review_passed } -- snake_case; the view maps its camelCased row.
 // Returns 'start' | 'resume' | 'schedule' | 'none'.
 
+import { reviewWindowName } from './reviewNavigate.mjs'; // eslint-disable-line import/extensions
+
 function ungated(row, canSend) {
   if (!canSend) return 'none';
   if (row.status === 'draft') return row.send_at ? 'schedule' : 'start';
@@ -96,5 +98,7 @@ export function inspectLinkAttrs(row, decision, router, token) {
     loc.query = { run: token, base };
   }
   const { href } = router.resolve(loc);
-  return { href, target: '_blank', rel: 'noopener' };
+  // The campaign's named Inspect window, WITH an opener (reviewNavigate.mjs::reviewWindowName) --
+  // a finding click returns to this tab instead of opening a new one.
+  return { href, target: reviewWindowName(row.id) };
 }

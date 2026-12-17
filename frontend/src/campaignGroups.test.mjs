@@ -862,7 +862,7 @@ test('I6: runGroupStatus -- the snapshotted ids, quiet, sequential, every one at
   assert.equal(p[0].ok, true);
 });
 
-test('I7: reviewLinkAttrs -- the campaignReview route, no run/base, a new window with no opener', () => {
+test('I7: reviewLinkAttrs -- the campaignReview route, no run/base, the named Inspect window with an opener', () => {
   const seen = [];
   const router = {
     resolve: (loc) => {
@@ -871,7 +871,7 @@ test('I7: reviewLinkAttrs -- the campaignReview route, no run/base, a new window
     },
   };
   const attrs = reviewLinkAttrs(42, router);
-  assert.deepEqual(attrs, { href: '/admin/campaigns/42/review', target: '_blank', rel: 'noopener' });
+  assert.deepEqual(attrs, { href: '/admin/campaigns/42/review', target: 'lm-review-42' });
   assert.equal(seen[0].name, 'campaignReview');
   assert.equal(seen[0].query, undefined);
   assert.ok(!/[?&](run|base)=/.test(attrs.href));

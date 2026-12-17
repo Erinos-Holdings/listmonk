@@ -836,7 +836,7 @@ import {
 } from '../promoSeries.mjs'; // eslint-disable-line import/extensions
 import {
   OPENER_POST_SCHEDULE_MS, SELECT_POLL_CAP_MS, SELECT_POLL_MS, focusControl, isValidBlockId, newToken, openerMessage, openerReachable, runMessage,
-  selectFromQuery, targetOf,
+  reviewWindowName, selectFromQuery, targetOf,
 } from '../reviewNavigate.mjs'; // eslint-disable-line import/extensions
 import { altsMessage, generateAndApply } from '../altGenerate.mjs'; // eslint-disable-line import/extensions
 import { createAltInsert } from '../altInsert.mjs'; // eslint-disable-line import/extensions
@@ -2845,7 +2845,7 @@ export default Vue.extend({
       // known here synchronously (reviewState) -- `none` when no review exists yet.
       const base = (this.reviewState && this.reviewState.review && this.reviewState.review.job_id) || 'none';
       const { href } = this.$router.resolve({ name: 'campaignReview', params: { id }, query: { run, base } });
-      const win = window.open(href, `lm-review-${id}`);
+      const win = window.open(href, reviewWindowName(id));
       if (!win) {
         this.$utils.toast(this.$t('campaigns.review.windowBlocked'), 'is-danger');
       } else {
