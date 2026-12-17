@@ -1031,7 +1031,7 @@ export default Vue.extend({
     },
 
     // The AI glyph's click: one checklist tab per member, every tab opened synchronously in the click
-    // (a never-inspected member's on the run protocol, as D5), each without an opener; then the quiet
+    // (a never-inspected or edited member's on the run protocol, as D5), each without an opener; then the quiet
     // starts. Opening several tabs from one click needs the site's pop-ups allowed: a blocked tab is
     // counted and the toast says how to allow them. A click while a previous group action on the row
     // is in flight does nothing (CAMPAIGN-GROUP-ACTIONS D6).
@@ -1188,7 +1188,7 @@ export default Vue.extend({
     // any run settles (review_state comes from the server; a failed refetch retries next tick), and
     // stop once nothing is polled or settled (Stage 4 R1). A failed read marks the id `failed`
     // (Stage 4 R2: it ends that id's poll and never leaves it blocking Start as "Inspecting"); its
-    // control still opens the checklist.
+    // control then clicks per its server state (INSPECT-EDITED-START D1: an edited row starts again).
     async pollInspect() {
       if (this.inspectPolling) {
         return;

@@ -443,7 +443,7 @@
     "campaigns.utmNotStarted": "The campaign has not been sent — its link tag is fixed at its first send.",
     "campaigns.utmInvalid": "Send utm_campaign as text of 1 to 200 characters with no control characters, or null.",
     "campaigns.group.inspectAll": "Inspect every member not yet accepted",
-    "campaigns.group.openAllChecklists": "Open every member's checklist in its own tab (inspecting any never inspected)",
+    "campaigns.group.openAllChecklists": "Open every member's checklist in its own tab (inspecting any never inspected or edited since)",
     "campaigns.group.noChecklists": "No checklist to open",
     "campaigns.group.popupsBlocked": "Your browser blocked {num} tab. Allow pop-ups for this site (the icon at the right of the address bar) to open every checklist. | Your browser blocked {num} tabs. Allow pop-ups for this site (the icon at the right of the address bar) to open every checklist.",
     "campaigns.group.changed": "This group changed — the list was reloaded. Click again on the updated row.",
