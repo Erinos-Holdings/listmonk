@@ -163,6 +163,8 @@ var migList = []migFunc{
 	{"v6.2.58", migrations.V6_2_58},
 	// Fork migration (erinos): first sign-in password -- users.password_change_required (BOOLEAN NOT NULL DEFAULT FALSE; the current password was set by somebody else and must be replaced at the next sign-in; written only by create-user, update-user and update-user-profile), set TRUE only by the run that adds the column for password users who have never signed in (integrations listmonk/FIRST-LOGIN-PASSWORD-SPEC D1/D7) — see internal/migrations/v6.2.59.go.
 	{"v6.2.59", migrations.V6_2_59},
+	// Fork migration (erinos): campaign action log -- campaign_actions (insert-only: one row per start, schedule, pause, resume, cancel, unschedule or delete with the acting user, plus best-effort system rows for auto-pause, auto-cancel and finish; no FK to campaigns or users, no retention) and its (campaign_id, created_at DESC) index (integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D1) — see internal/migrations/v6.2.60.go.
+	{"v6.2.60", migrations.V6_2_60},
 }
 
 // upgrade upgrades the database to the current version by running SQL migration files

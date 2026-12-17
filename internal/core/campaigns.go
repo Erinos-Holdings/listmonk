@@ -2,6 +2,7 @@ package core
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -526,8 +527,9 @@ func (c *Core) CreateCampaign(o models.Campaign, listIDs []int, mediaIDs []int) 
 	return out, nil
 }
 
-// UpdateCampaign updates a campaign.
-func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs []int) (models.Campaign, error) {
+// UpdateCampaign updates a campaign. Fork (campaign action log) -- actor is recorded when the save
+// unschedules the campaign (CAMPAIGN-ACTION-LOG-SPEC D3 (b)).
+func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs []int, actor models.CampaignActor) (models.Campaign, error) {
 	// Fork -- a nil Attribs means "not sent"; bind a driver NULL so update-campaign's
 	// COALESCE keeps the stored value. models.JSON(nil).Value() marshals to the BYTES
 	// `null`, a valid JSONB value that COALESCE would happily store (wiping preheader/lang).
@@ -553,6 +555,18 @@ func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 	}
 	defer tx.Rollback()
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (b)) -- the row lock first: the status
+	// update-campaign may replace (a scheduled campaign saved with no send_at stores draft -- an
+	// implicit unschedule, recorded below in this transaction).
+	prev, err := c.lockCampaignActionStateTx(tx, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.Campaign{}, echo.NewHTTPError(http.StatusBadRequest,
+				c.i18n.Ts("globals.messages.notFound", "name", "{globals.terms.campaign}"))
+		}
+		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
+	}
 	if err := c.recordFormerNameTx(tx, models.NameKindCampaign, id, o.Name); err != nil {
 		c.log.Printf("error recording a campaign's former name: %v", err)
 		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
@@ -585,9 +599,19 @@ func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs
 		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 	}
+	// Only scheduled -> draft is possible here; D2's rule names it unschedule.
+	row, err := c.recordTransitionTx(tx, id, prev.Status, actor)
+	if err != nil {
+		c.log.Printf("error recording campaign action: %v", err)
+		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
+	}
 	if err := tx.Commit(); err != nil {
 		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
+	}
+	if row != nil {
+		c.logCampaignActions(*row)
 	}
 
 	out, err := c.GetCampaign(id, "", "")
@@ -598,8 +622,10 @@ func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs
 	return out, nil
 }
 
-// UpdateCampaignStatus updates a campaign's status, eg: draft to running.
-func (c *Core) UpdateCampaignStatus(id int, status string) (models.Campaign, error) {
+// UpdateCampaignStatus updates a campaign's status, eg: draft to running. Fork (campaign action
+// log, CAMPAIGN-ACTION-LOG-SPEC D3/D4) -- actor (from the authenticated request only) is recorded
+// in campaign_actions atomically with the change.
+func (c *Core) UpdateCampaignStatus(id int, status string, actor models.CampaignActor) (models.Campaign, error) {
 	cm, err := c.GetCampaign(id, "", "")
 	if err != nil {
 		return models.Campaign{}, err
@@ -658,17 +684,49 @@ func (c *Core) UpdateCampaignStatus(id int, status string) (models.Campaign, err
 		}
 	}
 
-	res, err := c.q.UpdateCampaignStatus.Exec(cm.ID, status)
-	if err != nil {
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (a)) -- one transaction: the row lock
+	// (the status this write replaces), the existing statement (unchanged -- the sender shares it,
+	// hazard 1), then the action row. An insert failure rolls the status change back and errors.
+	errUpdating := func(err error) error {
 		c.log.Printf("error updating campaign status: %v", err)
-
-		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
+		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
+	}
+	notFound := echo.NewHTTPError(http.StatusBadRequest,
+		c.i18n.Ts("globals.messages.notFound", "name", "{globals.terms.campaign}", "error", ""))
+
+	tx, err := c.db.Beginx()
+	if err != nil {
+		return models.Campaign{}, errUpdating(err)
+	}
+	defer tx.Rollback()
+
+	prev, err := c.lockCampaignActionStateTx(tx, cm.ID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.Campaign{}, notFound
+		}
+		return models.Campaign{}, errUpdating(err)
+	}
+
+	res, err := tx.Stmtx(c.q.UpdateCampaignStatus).Exec(cm.ID, status)
+	if err != nil {
+		return models.Campaign{}, errUpdating(err)
 	}
 
 	if n, _ := res.RowsAffected(); n == 0 {
-		return models.Campaign{}, echo.NewHTTPError(http.StatusBadRequest,
-			c.i18n.Ts("globals.messages.notFound", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
+		return models.Campaign{}, notFound
+	}
+
+	row, err := c.recordTransitionTx(tx, cm.ID, prev.Status, actor)
+	if err != nil {
+		return models.Campaign{}, errUpdating(err)
+	}
+	if err := tx.Commit(); err != nil {
+		return models.Campaign{}, errUpdating(err)
+	}
+	if row != nil {
+		c.logCampaignActions(*row)
 	}
 
 	cm.Status = status
@@ -823,27 +881,30 @@ func (c *Core) UpdateCampaignArchive(id int, enabled bool, tplID int, meta model
 	return nil
 }
 
-// DeleteCampaign deletes a campaign.
-func (c *Core) DeleteCampaign(id int) error {
-	res, err := c.q.DeleteCampaign.Exec(id)
-	if err != nil {
+// DeleteCampaign deletes a campaign. Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (d)) --
+// delete-campaign records the `delete` row by actor in the same statement.
+func (c *Core) DeleteCampaign(id int, actor models.CampaignActor) error {
+	var rows []models.CampaignAction
+	if err := c.q.DeleteCampaign.Select(&rows, id, actor.Kind, actor.UserID, actor.UserName); err != nil {
 		c.log.Printf("error deleting campaign: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorDeleting", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 
 	}
 
-	if n, _ := res.RowsAffected(); n == 0 {
+	if len(rows) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest,
 			c.i18n.Ts("globals.messages.notFound", "name", "{globals.terms.campaign}"))
 	}
+	c.logCampaignActions(rows...)
 
 	return nil
 }
 
 // DeleteCampaigns deletes multiple campaigns by IDs or by query.
 // evergreen (fork) scopes a by-query delete to automations (true) or broadcasts (false); nil applies no filter.
-func (c *Core) DeleteCampaigns(ids []int, query string, hasAllPerm bool, permittedLists []int, evergreen *bool) error {
+// Fork (campaign action log, D3 (d)) -- one `delete` row per deleted campaign by actor, same statement.
+func (c *Core) DeleteCampaigns(ids []int, query string, hasAllPerm bool, permittedLists []int, evergreen *bool, actor models.CampaignActor) error {
 	var queryStr string
 
 	if len(ids) > 0 {
@@ -852,11 +913,14 @@ func (c *Core) DeleteCampaigns(ids []int, query string, hasAllPerm bool, permitt
 		queryStr = makeSearchString(query)
 	}
 
-	if _, err := c.q.DeleteCampaigns.Exec(pq.Array(ids), queryStr, hasAllPerm, pq.Array(permittedLists), evergreen); err != nil {
+	var rows []models.CampaignAction
+	if err := c.q.DeleteCampaigns.Select(&rows, pq.Array(ids), queryStr, hasAllPerm, pq.Array(permittedLists), evergreen,
+		actor.Kind, actor.UserID, actor.UserName); err != nil {
 		c.log.Printf("error deleting campaigns: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorDeleting", "name", "{globals.terms.campaigns}", "error", pqErrMsg(err)))
 	}
+	c.logCampaignActions(rows...)
 
 	return nil
 }

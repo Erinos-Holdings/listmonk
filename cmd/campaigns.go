@@ -609,7 +609,9 @@ func (a *App) UpdateCampaign(c echo.Context) error {
 		return err
 	}
 
-	out, err := a.core.UpdateCampaign(id, o.Campaign, o.ListIDs, o.MediaIDs)
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (b)/D4) -- an implicit unschedule is
+	// recorded by the session's user.
+	out, err := a.core.UpdateCampaign(id, o.Campaign, o.ListIDs, o.MediaIDs, campaignActor(c))
 	if err != nil {
 		return err
 	}
@@ -688,7 +690,9 @@ func (a *App) UpdateCampaignStatus(c echo.Context) error {
 	}
 
 	// Update the campaign status in the DB.
-	out, err := a.core.UpdateCampaignStatus(id, req.Status)
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (a)/D4) -- recorded by the session's
+	// user (never a request field), atomically with the change. Every guard above has run first.
+	out, err := a.core.UpdateCampaignStatus(id, req.Status, campaignActor(c))
 	if err != nil {
 		return err
 	}
@@ -803,7 +807,8 @@ func (a *App) DeleteCampaign(c echo.Context) error {
 	}
 
 	// Delete the campaign from the DB.
-	if err := a.core.DeleteCampaign(id); err != nil {
+	// Fork (campaign action log, D3 (d)) -- the delete and its row are one statement.
+	if err := a.core.DeleteCampaign(id, campaignActor(c)); err != nil {
 		return err
 	}
 
@@ -875,7 +880,8 @@ func (a *App) DeleteCampaigns(c echo.Context) error {
 	}
 
 	// Delete the campaigns from the DB.
-	if err := a.core.DeleteCampaigns(ids, query, hasAllPerm, permittedLists, evergreen); err != nil {
+	// Fork (campaign action log, D3 (d)) -- one `delete` row per deleted campaign, same statement.
+	if err := a.core.DeleteCampaigns(ids, query, hasAllPerm, permittedLists, evergreen, campaignActor(c)); err != nil {
 		return err
 	}
 

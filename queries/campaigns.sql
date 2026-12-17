@@ -2174,9 +2174,21 @@ WHERE c.id = ANY($1::INT[])
 ORDER BY t.tag;
 
 -- name: delete-campaign
-DELETE FROM campaigns WHERE id=$1;
+-- Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D3 (d)) -- ONE statement
+-- deletes the campaign and records its `delete` row (from_status = the deleted row's status,
+-- to_status NULL), so neither happens without the other. $2 actor_kind, $3 user_id, $4 user_name.
+-- No row returned = no campaign deleted.
+WITH gone AS (
+    DELETE FROM campaigns WHERE id=$1 RETURNING id, name, status
+)
+INSERT INTO campaign_actions (campaign_id, campaign_name, action, from_status, to_status, actor_kind, user_id, user_name)
+    SELECT id, name, 'delete', status::TEXT, NULL, $2, $3, $4 FROM gone
+    RETURNING *;
 
 -- name: delete-campaigns
+-- Fork (campaign action log, D3 (d)) -- the bulk delete records one `delete` row per deleted
+-- campaign in the same statement. $6 actor_kind, $7 user_id, $8 user_name.
+WITH gone AS (
 DELETE FROM campaigns c
 WHERE (
     CASE
@@ -2192,7 +2204,12 @@ AND (
 )
 -- Fork (evergreen). The by-query delete is scoped to automations (true) or broadcasts (false).
 -- NULL applies no filter, and an explicit id list is never scoped.
-AND (CARDINALITY($1::INT[]) > 0 OR $5::BOOLEAN IS NULL OR c.evergreen = $5);
+AND (CARDINALITY($1::INT[]) > 0 OR $5::BOOLEAN IS NULL OR c.evergreen = $5)
+RETURNING c.id, c.name, c.status
+)
+INSERT INTO campaign_actions (campaign_id, campaign_name, action, from_status, to_status, actor_kind, user_id, user_name)
+    SELECT id, name, 'delete', status::TEXT, NULL, $6, $7, $8 FROM gone
+    RETURNING *;
 
 -- name: register-campaign-view
 WITH view AS (

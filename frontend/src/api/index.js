@@ -580,6 +580,13 @@ export const getCampaign = async (id) => http.get(`/api/campaigns/${id}`, {
   camelCase: campaignCamel(''),
 });
 
+// Fork (integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D7/D8) -- who started, paused, cancelled...
+// the campaign, newest first (camelCased rows). Quiet: no loading model and no toast -- the campaign
+// page simply shows no line when the read fails.
+export const getCampaignActions = async (id) => http.get(`/api/campaigns/${id}/actions`, {
+  disableToast: true,
+});
+
 // Fork (integrations LIST-AUDIENCE-SPEED-SPEC D3/D4, stage-4 R1) -- the Campaigns page's deferred
 // To send: ONE list request for the pending ids (repeatable `id`, ANDed with the list's permission
 // scope; no other filter, so every id the user may see comes back), with the audience count (no

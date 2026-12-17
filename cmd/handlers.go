@@ -248,6 +248,11 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST("/api/campaigns/:id/reviews/dispositions", pm(hasID(a.PostReviewDispositions), "campaigns:manage_all", "campaigns:manage"))
 		g.PATCH("/api/campaigns/:id/reviews/:jobId", pm(hasID(a.PatchCampaignReview), "campaigns:review"))
 		g.GET("/api/campaigns/:id", pm(hasID(a.GetCampaign), "campaigns:get_all", "campaigns:get"))
+		// Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D7): read-only; the
+		// per-campaign rows behind exactly GET /api/campaigns/:id's permissions (+ checkCampaignPerm in
+		// the handler), every row (deleted campaigns' too) behind campaigns:get_all only. No write route.
+		g.GET("/api/campaigns/:id/actions", pm(hasID(a.GetCampaignActions), "campaigns:get_all", "campaigns:get"))
+		g.GET("/api/campaign-actions", pm(a.GetAllCampaignActions, "campaigns:get_all"))
 		// Fork (60-day opens, SIXTY-DAY-OPENS-SPEC D4): the switch's live preview, read-only, the campaign GET's permissions.
 		g.GET("/api/campaigns/:id/silent-audience", pm(hasID(a.GetCampaignSilentAudience), "campaigns:get_all", "campaigns:get"))
 		g.GET("/api/campaigns/analytics/:type", pm(a.GetCampaignViewAnalytics, "campaigns:get_analytics"))

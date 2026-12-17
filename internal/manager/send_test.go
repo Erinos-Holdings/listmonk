@@ -33,6 +33,19 @@ type sendStore struct {
 	statuses []string
 	failures []models.SendFailure
 	subs     []models.Subscriber
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D5) -- the system rows asked for, and an
+	// error every RecordCampaignAction returns (I5's failing store).
+	actions   []string
+	actionErr error
+	// statusErr fails every UpdateCampaignStatus (I5b's "only after a successful write").
+	statusErr error
+}
+
+func (s *sendStore) RecordCampaignAction(campID int, action, status, reason string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.actions = append(s.actions, action+" "+status+" "+reason)
+	return s.actionErr
 }
 
 func (s *sendStore) UpdateCampaignCounts(campID, toSend, sent, lastSubID int) error {
@@ -58,7 +71,7 @@ func (s *sendStore) UpdateCampaignStatus(campID int, status string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.statuses = append(s.statuses, status)
-	return nil
+	return s.statusErr
 }
 
 func (s *sendStore) RecordSendFailure(f models.SendFailure) error {

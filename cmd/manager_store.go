@@ -264,6 +264,13 @@ func (s *store) UpdateCampaignStatus(campID int, status string) error {
 	return err
 }
 
+// RecordCampaignAction (fork, campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D5)
+// writes the sender's best-effort system row after its own status write succeeded. Never touches
+// the claim (next-campaigns) or update-campaign-status (hazard 1).
+func (s *store) RecordCampaignAction(campID int, action, status, reason string) error {
+	return s.core.RecordSystemCampaignAction(campID, action, status, reason)
+}
+
 // UpdateCampaignCounts updates a campaign's status.
 func (s *store) UpdateCampaignCounts(campID int, toSend int, sent int, lastSubID int) error {
 	_, err := s.queries.UpdateCampaignCounts.Exec(campID, toSend, sent, lastSubID)

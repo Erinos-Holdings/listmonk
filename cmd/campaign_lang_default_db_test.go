@@ -104,7 +104,7 @@ func TestCampaignLangDefault(t *testing.T) {
 	// language rule is for regular campaigns), can start without one, and reaches every
 	// language: the unconfirmed en, fr, no-language and unrecognised rows of a double opt-in list.
 	optin.Attribs = models.JSON{"preheader": "p"}
-	upd, err := h.app.core.UpdateCampaign(optin.ID, optin, []int{list}, nil)
+	upd, err := h.app.core.UpdateCampaign(optin.ID, optin, []int{list}, nil, testActor)
 	if err != nil || (&upd).Lang() != "" {
 		t.Fatalf("optin update: lang %q, %v", (&upd).Lang(), err)
 	}
@@ -126,7 +126,7 @@ func TestCampaignLangDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.app.core.UpdateCampaignStatus(oc.ID, models.CampaignStatusRunning); err != nil {
+	if _, err := h.app.core.UpdateCampaignStatus(oc.ID, models.CampaignStatusRunning, testActor); err != nil {
 		t.Fatalf("a language-less OPT-IN campaign must start: %v", err)
 	}
 	h.db.MustExec(`UPDATE campaigns SET max_subscriber_id = (SELECT MAX(id) FROM subscribers) WHERE id = $1`, oc.ID)
@@ -171,7 +171,7 @@ func TestCampaignLangClearStoresNoKey(t *testing.T) {
 		t.Fatal("empty lang must validate")
 	}
 	c.Attribs = attribs
-	if _, err := h.app.core.UpdateCampaign(c.ID, c, []int{list}, nil); err != nil {
+	if _, err := h.app.core.UpdateCampaign(c.ID, c, []int{list}, nil, testActor); err != nil {
 		t.Fatalf("UpdateCampaign: %v", err)
 	}
 
@@ -290,7 +290,7 @@ func TestCampaignLangCannotBeCleared(t *testing.T) {
 	// Every other caller goes through core.UpdateCampaign, which applies the same rule.
 	cm, _ := h.app.core.GetCampaign(c.ID, "", "")
 	cm.Attribs = models.JSON{"preheader": "core"}
-	if out, err := h.app.core.UpdateCampaign(c.ID, cm, []int{list}, nil); err != nil || (&out).Lang() != "de" {
+	if out, err := h.app.core.UpdateCampaign(c.ID, cm, []int{list}, nil, testActor); err != nil || (&out).Lang() != "de" {
 		t.Fatalf("core.UpdateCampaign dropped the language: %q, %v", (&out).Lang(), err)
 	}
 }
@@ -333,7 +333,7 @@ func testLanglessRefused(t *testing.T, status string) {
 	if code != http.StatusBadRequest || !strings.Contains(strings.ToLower(msg), "language") {
 		t.Fatalf("language-less draft -> %s: want 400 naming the language, got %d %s", status, code, msg)
 	}
-	if _, err := h.app.core.UpdateCampaignStatus(id, status); err == nil {
+	if _, err := h.app.core.UpdateCampaignStatus(id, status, testActor); err == nil {
 		t.Fatalf("core: language-less draft -> %s must be refused", status)
 	} else if he, ok := err.(*echo.HTTPError); !ok || he.Code != http.StatusBadRequest {
 		t.Fatalf("core: want 400, got %v", err)
@@ -347,7 +347,7 @@ func testLanglessRefused(t *testing.T, status string) {
 	// Give it a language and the same transition goes through (core -- the handler's positive
 	// path renders the footer guard).
 	h.db.MustExec(`UPDATE campaigns SET attribs = attribs || '{"lang": "en"}' WHERE id = $1`, id)
-	if _, err := h.app.core.UpdateCampaignStatus(id, status); err != nil {
+	if _, err := h.app.core.UpdateCampaignStatus(id, status, testActor); err != nil {
 		t.Fatalf("with a language -> %s: %v", status, err)
 	}
 }

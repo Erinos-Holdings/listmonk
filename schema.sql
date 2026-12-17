@@ -2028,3 +2028,25 @@ CREATE TABLE IF NOT EXISTS campaign_resends (
     requested_by  TEXT NOT NULL,
     PRIMARY KEY (campaign_id, subscriber_id)
 );
+
+-- Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D1) -- v6.2.60. Mirrored
+-- in internal/migrations/v6.2.60.go (keep the two identical; v6_2_60_db_test.go asserts it
+-- verbatim). Who started, scheduled, paused, resumed, cancelled, unscheduled or deleted each
+-- campaign (user rows atomic with the change), plus best-effort system rows (auto_pause,
+-- auto_cancel, finish). Insert-only: no application query updates or deletes a row. No FK to
+-- campaigns or users -- rows outlive both; names are snapshots.
+DROP TABLE IF EXISTS campaign_actions CASCADE;
+CREATE TABLE IF NOT EXISTS campaign_actions (
+    id            BIGSERIAL PRIMARY KEY,
+    campaign_id   INTEGER NOT NULL,
+    campaign_name TEXT NOT NULL,
+    action        TEXT NOT NULL,
+    from_status   TEXT NULL,
+    to_status     TEXT NULL,
+    actor_kind    TEXT NOT NULL CHECK (actor_kind IN ('user', 'api', 'system')),
+    user_id       INTEGER NULL,
+    user_name     TEXT NULL,
+    reason        TEXT NULL,
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_campaign_actions_campaign ON campaign_actions (campaign_id, created_at DESC);

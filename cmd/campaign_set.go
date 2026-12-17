@@ -265,7 +265,9 @@ func (a *App) UpdateCampaignSet(c echo.Context) error {
 			writes = append(writes, setWriteOf(camps[i], m.Will, ch))
 		}
 	}
-	if err := a.core.WriteCampaignSet(ids, status, writes, campaignSetBeforeLock); err != nil {
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (c)) -- a member unscheduled by a cleared
+	// send time is recorded by the session's user in the same transaction.
+	if err := a.core.WriteCampaignSet(ids, status, writes, campaignSetBeforeLock, campaignActor(c)); err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, okResp{out})

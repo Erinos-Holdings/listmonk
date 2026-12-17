@@ -80,14 +80,15 @@ func TestEvergreenScopeQueries(t *testing.T) {
 
 	// delete-campaigns by query (no ids), scoped true, then false, then NULL.
 	execDel := func(name string, scope *bool, wantLeft []int) {
-		if _, err := del.Exec(pq.Array([]int{}), "", true, pq.Array([]int{}), scope); err != nil {
+		// $6-$8 (CAMPAIGN-ACTION-LOG-SPEC D3 (d)) -- the actor the statement's delete rows name.
+		if _, err := del.Exec(pq.Array([]int{}), "", true, pq.Array([]int{}), scope, "user", 1, "test"); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		ids, _ := list(nil)
 		eq(t, name, ids, wantLeft)
 	}
 	// An explicit id list is never scoped (the by-ids branch is unaffected by the param).
-	if _, err := del.Exec(pq.Array([]int{b2}), "", true, pq.Array([]int{}), bp(true)); err != nil {
+	if _, err := del.Exec(pq.Array([]int{b2}), "", true, pq.Array([]int{}), bp(true), "user", 1, "test"); err != nil {
 		t.Fatalf("delete by id with mismatched scope: %v", err)
 	}
 	ids, _ := list(nil)

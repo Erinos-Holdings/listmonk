@@ -257,6 +257,13 @@ type Queries struct {
 	RegisterCampaignView     *sqlx.Stmt `query:"register-campaign-view"`
 	DeleteCampaign           *sqlx.Stmt `query:"delete-campaign"`
 	DeleteCampaigns          *sqlx.Stmt `query:"delete-campaigns"`
+	// Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC) -- see
+	// queries/campaign_actions.sql. Insert-only: no statement updates or deletes a row.
+	LockCampaignActionState    *sqlx.Stmt `query:"lock-campaign-action-state"`
+	InsertCampaignAction       *sqlx.Stmt `query:"insert-campaign-action"`
+	InsertSystemCampaignAction *sqlx.Stmt `query:"insert-system-campaign-action"`
+	GetCampaignActions         *sqlx.Stmt `query:"get-campaign-actions"`
+	QueryCampaignActions       *sqlx.Stmt `query:"query-campaign-actions"`
 
 	InsertMedia *sqlx.Stmt `query:"insert-media"`
 	GetMedia    *sqlx.Stmt `query:"get-media"`

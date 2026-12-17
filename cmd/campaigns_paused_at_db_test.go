@@ -63,7 +63,7 @@ func TestCampaignPausedAtWriter(t *testing.T) {
 	// I1 -- running -> paused stamps; paused -> running keeps the value; draft -> running leaves NULL.
 	start := h.dbNow()
 	run := h.pausedAtCampaign("Paused via API", models.CampaignStatusRunning)
-	if _, err := h.app.core.UpdateCampaignStatus(run, models.CampaignStatusPaused); err != nil {
+	if _, err := h.app.core.UpdateCampaignStatus(run, models.CampaignStatusPaused, testActor); err != nil {
 		t.Fatalf("pause: %v", err)
 	}
 	if got := h.campaignStatus(run); got != models.CampaignStatusPaused {
@@ -74,7 +74,7 @@ func TestCampaignPausedAtWriter(t *testing.T) {
 		t.Fatalf("pause: paused_at %v, want non-null and >= %v", stamped, start)
 	}
 
-	if _, err := h.app.core.UpdateCampaignStatus(run, models.CampaignStatusRunning); err != nil {
+	if _, err := h.app.core.UpdateCampaignStatus(run, models.CampaignStatusRunning, testActor); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
 	if got := h.campaignStatus(run); got != models.CampaignStatusRunning {
@@ -85,7 +85,7 @@ func TestCampaignPausedAtWriter(t *testing.T) {
 	}
 
 	// Cancel (another non-paused transition) keeps it as well.
-	if _, err := h.app.core.UpdateCampaignStatus(run, models.CampaignStatusCancelled); err != nil {
+	if _, err := h.app.core.UpdateCampaignStatus(run, models.CampaignStatusCancelled, testActor); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	if kept := h.pausedAt(run); !kept.Valid || !kept.Time.Equal(stamped.Time) {
@@ -93,7 +93,7 @@ func TestCampaignPausedAtWriter(t *testing.T) {
 	}
 
 	draft := h.pausedAtCampaign("Started draft", models.CampaignStatusDraft)
-	if _, err := h.app.core.UpdateCampaignStatus(draft, models.CampaignStatusRunning); err != nil {
+	if _, err := h.app.core.UpdateCampaignStatus(draft, models.CampaignStatusRunning, testActor); err != nil {
 		t.Fatalf("start: %v", err)
 	}
 	if got := h.campaignStatus(draft); got != models.CampaignStatusRunning {

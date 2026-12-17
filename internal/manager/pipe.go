@@ -28,7 +28,11 @@ type pipe struct {
 func (m *Manager) newPipe(c *models.Campaign) (*pipe, error) {
 	// Validate messenger.
 	if _, ok := m.messengers[c.Messenger]; !ok {
-		m.store.UpdateCampaignStatus(c.ID, models.CampaignStatusCancelled)
+		// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D5) -- the system row only after the
+		// status write returned no error; best-effort.
+		if err := m.store.UpdateCampaignStatus(c.ID, models.CampaignStatusCancelled); err == nil {
+			m.recordSystemAction(c, models.CampaignActionAutoCancel, models.CampaignStatusCancelled, models.CampaignActionReasonUnknownMessenger)
+		}
 		return nil, fmt.Errorf("unknown messenger %s on campaign %s", c.Messenger, c.Name)
 	}
 
@@ -282,6 +286,7 @@ func (p *pipe) cleanup() {
 			p.m.log.Printf("error updating campaign (%s) status to %s: %v", p.camp.Name, models.CampaignStatusPaused, err)
 		} else {
 			p.m.log.Printf("set campaign (%s) to %s", p.camp.Name, models.CampaignStatusPaused)
+			p.m.recordSystemAction(p.camp, models.CampaignActionAutoPause, models.CampaignStatusPaused, models.CampaignActionReasonTooManyErrors)
 		}
 
 		_ = p.m.sendNotif(p.camp, models.CampaignStatusPaused, "Too many errors")
@@ -318,6 +323,7 @@ func (p *pipe) cleanup() {
 			p.m.log.Printf("error finishing campaign (%s): %v", p.camp.Name, err)
 		} else {
 			p.m.log.Printf("campaign (%s) finished", p.camp.Name)
+			p.m.recordSystemAction(p.camp, models.CampaignActionFinish, models.CampaignStatusFinished, "")
 		}
 
 		// Fork (send retry, SEND-RETRY-SPEC D6) -- a finish that did not reach every

@@ -66,6 +66,10 @@ type Store interface {
 	GetAttachment(mediaID int) (models.Attachment, error)
 	GetInlineAttachmentByFilename(filename string) (models.Attachment, string, error)
 	UpdateCampaignStatus(campID int, status string) error
+	// Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D5) -- the
+	// best-effort system row (auto_pause, auto_cancel, finish), called only after
+	// UpdateCampaignStatus succeeded; an error is logged and never stops the sender (pipe.go).
+	RecordCampaignAction(campID int, action, status, reason string) error
 	UpdateCampaignCounts(campID int, toSend int, sent int, lastSubID int) error
 	CreateLink(url string) (string, error)
 	BlocklistSubscriber(id int64) error

@@ -163,7 +163,8 @@ type CampaignSetWrite struct {
 // evaluated (status), else 409 campaigns.group.changed and nothing is written -- then each write's
 // statements. beforeLock (nil in production) runs just before the lock (the E11 test hook). Any
 // other error rolls back with a 500.
-func (c *Core) WriteCampaignSet(ids []int, status map[int]string, writes []CampaignSetWrite, beforeLock func()) error {
+// Fork (campaign action log) -- actor is recorded for each member the write unschedules.
+func (c *Core) WriteCampaignSet(ids []int, status map[int]string, writes []CampaignSetWrite, beforeLock func(), actor models.CampaignActor) error {
 	fail := func(err error) error {
 		c.log.Printf("error writing campaign set: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
@@ -239,8 +240,31 @@ func (c *Core) WriteCampaignSet(ids []int, status map[int]string, writes []Campa
 		}
 	}
 
+	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (c)) -- one row per member whose
+	// fields write changed its status (only a cleared send time on a scheduled member does: an
+	// unschedule), against the status locked above, in this transaction. After every write, so the
+	// row carries the member's name as this write leaves it.
+	lockedStatus := map[int]string{}
+	for _, l := range locked {
+		lockedStatus[l.ID] = l.Status
+	}
+	var recorded []models.CampaignAction
+	for _, w := range writes {
+		if !w.Fields {
+			continue
+		}
+		row, err := c.recordTransitionTx(tx, w.ID, lockedStatus[w.ID], actor)
+		if err != nil {
+			return fail(err)
+		}
+		if row != nil {
+			recorded = append(recorded, *row)
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return fail(err)
 	}
+	c.logCampaignActions(recorded...)
 	return nil
 }

@@ -29,6 +29,26 @@
             {{ $t('globals.fields.uuid') }}: <copy-text :text="data.uuid" />
           </span>
         </p>
+        <!-- Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D8) -- who last changed the status, and
+             every recorded action under History (campaignActions.mjs). Nothing without rows. -->
+        <div v-if="isEditing && actionView" class="campaign-actions is-size-7" data-cy="campaign-actions">
+          <p class="has-text-grey" data-cy="campaign-actions-latest">{{ actionView.latest }}</p>
+          <b-collapse :open="false" class="campaign-history" data-cy="campaign-history">
+            <template #trigger="props">
+              <a :aria-expanded="props.open ? 'true' : 'false'">
+                <b-icon :icon="props.open ? 'minus' : 'plus'" size="is-small" />
+                {{ $t('campaigns.actionLog.history') }} ({{ actionView.items.length }})
+              </a>
+            </template>
+            <ul>
+              <li v-for="item in actionView.items" :key="item.key">
+                {{ item.action }} · {{ item.fromTo }} · {{ item.who }}
+                <span v-if="item.reason">({{ item.reason }})</span>
+                · {{ item.when }}
+              </li>
+            </ul>
+          </b-collapse>
+        </div>
         <h4 v-if="isEditing" class="title is-4">
           {{ data.name }}
         </h4>
@@ -851,6 +871,7 @@ import {
 import { frozenUTM } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
 // Fork -- a send date's minute (shared with the group Edit form, CAMPAIGN-GROUP-EDIT-SPEC D11).
 import { toSendAtMinute } from '../sendAtMinute.mjs'; // eslint-disable-line import/extensions
+import { campaignActionView } from '../campaignActions.mjs'; // eslint-disable-line import/extensions
 import { campaignLinkDefault } from '../linkDefaults.mjs'; // eslint-disable-line import/extensions
 import brandScopeMixin from '../brandScopeMixin';
 import BrandContextNotice from '../components/BrandContextNotice.vue';
@@ -947,6 +968,9 @@ export default Vue.extend({
       isAttachModalOpen: false,
       isPreviewingArchive: false,
       activeTab: 'campaign',
+
+      // Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D8): GET /api/campaigns/:id/actions rows.
+      campaignActions: [],
 
       // Fork (emoji picker, EMOJI-PICKER-SPEC D2/D6): which field opened the shared picker and
       // that field's selection when it opened.
@@ -2270,6 +2294,23 @@ export default Vue.extend({
       return this.$api.getCampaign(id).then((data) => this.applyCampaign(data));
     },
 
+    // Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D8) -- re-read on every load and status
+    // change (actionsKey). A failed read shows nothing.
+    loadActions() {
+      const { id } = this.data;
+      if (!this.isEditing || !id) {
+        this.campaignActions = [];
+        return;
+      }
+      this.$api.getCampaignActions(id).then((rows) => {
+        if (this.data.id === id) {
+          this.campaignActions = rows;
+        }
+      }).catch(() => {
+        this.campaignActions = [];
+      });
+    },
+
     // Load a campaign read into the page (data + form). integrations EDITOR-SYNC-SPEC D1 "Timing":
     // extracted from getCampaign so an adopt applies the pre-save read's OWN response in the same
     // tick -- no second read.
@@ -2922,6 +2963,20 @@ export default Vue.extend({
 
   computed: {
     ...mapState(['serverConfig', 'loading', 'lists', 'templates', 'profile']),
+
+    // Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D8/I9) -- the latest line and the History
+    // items, from the pure module (null = nothing shown).
+    actionView() {
+      return campaignActionView(this.campaignActions, {
+        t: (key, params) => this.$t(key, params),
+        when: (iso) => this.$utils.niceDate(iso, true),
+      });
+    },
+
+    // Changes on the campaign's load and on every status change -- the History re-reads then.
+    actionsKey() {
+      return this.isEditing && this.data.id ? `${this.data.id}:${this.data.status}` : '';
+    },
 
     // Fork (global brand, GLOBAL-BRAND-SPEC D10/I6) -- the list selector's options: the scope
     // united with the campaign's SAVED lists, so an existing campaign outside the scope keeps its
@@ -3827,6 +3882,11 @@ export default Vue.extend({
   },
 
   watch: {
+    // Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D8).
+    actionsKey() {
+      this.loadActions();
+    },
+
     // Fork (60-day opens, SIXTY-DAY-OPENS-SPEC D4) -- the live preview: fetched when the form's switch
     // is on for a draft or scheduled broadcast (over a stored off for the count, over a stored on for
     // the hover's Gmail / Yahoo split), once per campaign load; re-fetched after a save (the lists or
