@@ -83,8 +83,16 @@ test('I9: a delete row reads its from status and no to status', () => {
   assert.equal(v.items[0].fromTo, `${en['campaigns.status.draft']} → —`);
 });
 
+test('stage-4 S1: a reschedule row -- "Rescheduled by kaylinn", scheduled → scheduled', () => {
+  const v = view([{
+    ...userRow, action: 'reschedule', fromStatus: 'scheduled', toStatus: 'scheduled',
+  }]);
+  assert.equal(v.latest, 'Rescheduled by kaylinn · @2026-12-17T15:31:00Z');
+  assert.equal(v.items[0].fromTo, `${en['campaigns.status.scheduled']} → ${en['campaigns.status.scheduled']}`);
+});
+
 test('I9: every action of the vocabulary has a label', () => {
-  ['start', 'schedule', 'pause', 'resume', 'cancel', 'unschedule', 'delete', 'auto_pause', 'auto_cancel', 'finish']
+  ['start', 'schedule', 'reschedule', 'pause', 'resume', 'cancel', 'unschedule', 'delete', 'auto_pause', 'auto_cancel', 'finish']
     .forEach((a) => assert.ok(`campaigns.actionLog.action.${a}` in en, a));
 });
 

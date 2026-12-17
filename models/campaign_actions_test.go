@@ -19,6 +19,9 @@ func TestCampaignActionFor(t *testing.T) {
 		{CampaignStatusRunning, CampaignStatusPaused, CampaignActionPause},
 		{CampaignStatusRunning, CampaignStatusCancelled, CampaignActionCancel},
 		{CampaignStatusPaused, CampaignStatusCancelled, CampaignActionCancel},
+		// Stage-4 S3: a `finished` status request is a finish (actor_kind tells user from sender).
+		{CampaignStatusRunning, CampaignStatusFinished, CampaignActionFinish},
+		{CampaignStatusDraft, CampaignStatusFinished, CampaignActionFinish},
 		// Same stored status: nothing recorded.
 		{CampaignStatusPaused, CampaignStatusPaused, ""},
 		{CampaignStatusDraft, CampaignStatusDraft, ""},
@@ -26,6 +29,26 @@ func TestCampaignActionFor(t *testing.T) {
 	} {
 		if got := CampaignActionFor(c.from, c.to); got != c.want {
 			t.Errorf("CampaignActionFor(%s, %s) = %q, want %q", c.from, c.to, got, c.want)
+		}
+	}
+}
+
+// Stage-4 S1 -- a save that keeps `scheduled` and moves the send time is a reschedule; an unchanged
+// send time, or any other status pair, is CampaignActionFor's answer.
+func TestCampaignActionForSave(t *testing.T) {
+	for _, c := range []struct {
+		from, to string
+		moved    bool
+		want     string
+	}{
+		{CampaignStatusScheduled, CampaignStatusScheduled, true, CampaignActionReschedule},
+		{CampaignStatusScheduled, CampaignStatusScheduled, false, ""},
+		{CampaignStatusScheduled, CampaignStatusDraft, true, CampaignActionUnschedule},
+		{CampaignStatusDraft, CampaignStatusDraft, true, ""},
+		{CampaignStatusPaused, CampaignStatusPaused, true, ""},
+	} {
+		if got := CampaignActionForSave(c.from, c.to, c.moved); got != c.want {
+			t.Errorf("CampaignActionForSave(%s, %s, %v) = %q, want %q", c.from, c.to, c.moved, got, c.want)
 		}
 	}
 }

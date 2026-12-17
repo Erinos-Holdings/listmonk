@@ -3,10 +3,12 @@
 -- INSERT-ONLY: no statement here or anywhere else updates or deletes a row (LISTMONK-HAZARDS;
 -- cmd/campaign_actions_test.go greps every query file for it). The two deletes that record their
 -- own rows are delete-campaign and delete-campaigns (queries/campaigns.sql).
--- D3 -- a user status writer's first statement, in its transaction: the row's status and name,
--- locked (FOR UPDATE) so from_status is the status this write replaces. Read again after the
--- write (the lock is already held) for the status it stored.
-SELECT status, name FROM campaigns WHERE id = $1 FOR UPDATE;
+-- D3 -- a user status writer's first statement, in its transaction: the row's status, name and
+-- send_at, locked so from_status (and the send time, for a reschedule -- stage-4 S1) is what this
+-- write replaces. Read again after the write (the lock is already held) for what it stored.
+-- FOR NO KEY UPDATE (stage-4 S2): the lock the UPDATE itself takes -- no key column changes, so a
+-- foreign-key insert's FOR KEY SHARE on the campaign is not blocked.
+SELECT status, name, send_at FROM campaigns WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: insert-campaign-action
 -- D3 -- a user-initiated row, in the same transaction as the change. $1 campaign id, $2 its name,

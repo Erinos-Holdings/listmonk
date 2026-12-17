@@ -599,8 +599,9 @@ func (c *Core) UpdateCampaign(id int, o models.Campaign, listIDs []int, mediaIDs
 		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 	}
-	// Only scheduled -> draft is possible here; D2's rule names it unschedule.
-	row, err := c.recordTransitionTx(tx, id, prev.Status, actor)
+	// scheduled -> draft (a cleared send time) is an unschedule; scheduled -> scheduled with a moved
+	// send time is a reschedule (stage-4 S1); any other save records nothing.
+	row, err := c.recordTransitionTx(tx, id, prev, actor)
 	if err != nil {
 		c.log.Printf("error recording campaign action: %v", err)
 		return models.Campaign{}, echo.NewHTTPError(http.StatusInternalServerError,
@@ -718,7 +719,7 @@ func (c *Core) UpdateCampaignStatus(id int, status string, actor models.Campaign
 		return models.Campaign{}, notFound
 	}
 
-	row, err := c.recordTransitionTx(tx, cm.ID, prev.Status, actor)
+	row, err := c.recordTransitionTx(tx, cm.ID, prev, actor)
 	if err != nil {
 		return models.Campaign{}, errUpdating(err)
 	}

@@ -200,6 +200,20 @@ func (c *Core) WriteCampaignSet(ids []int, status map[int]string, writes []Campa
 		}
 	}
 
+	// Fork (campaign action log, stage-4 S1) -- each fields write's member as locked: its status and
+	// send time before the write (the rows are already locked above), for the action rows below.
+	prev := map[int]campaignActionState{}
+	for _, w := range writes {
+		if !w.Fields {
+			continue
+		}
+		st, err := c.lockCampaignActionStateTx(tx, w.ID)
+		if err != nil {
+			return fail(err)
+		}
+		prev[w.ID] = st
+	}
+
 	for _, w := range writes {
 		if w.Name != nil {
 			if _, err := tx.Stmtx(c.q.RecordFormerName).Exec(models.NameKindCampaign, w.ID, *w.Name); err != nil {
@@ -241,19 +255,16 @@ func (c *Core) WriteCampaignSet(ids []int, status map[int]string, writes []Campa
 	}
 
 	// Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (c)) -- one row per member whose
-	// fields write changed its status (only a cleared send time on a scheduled member does: an
-	// unschedule), against the status locked above, in this transaction. After every write, so the
-	// row carries the member's name as this write leaves it.
-	lockedStatus := map[int]string{}
-	for _, l := range locked {
-		lockedStatus[l.ID] = l.Status
-	}
+	// fields write changed its status (a cleared send time on a scheduled member: an unschedule) or
+	// moved a scheduled member's send time (a reschedule, stage-4 S1), against the state read above,
+	// in this transaction. After every write, so the row carries the member's name as this write
+	// leaves it.
 	var recorded []models.CampaignAction
 	for _, w := range writes {
 		if !w.Fields {
 			continue
 		}
-		row, err := c.recordTransitionTx(tx, w.ID, lockedStatus[w.ID], actor)
+		row, err := c.recordTransitionTx(tx, w.ID, prev[w.ID], actor)
 		if err != nil {
 			return fail(err)
 		}

@@ -157,17 +157,22 @@ func TestCampaignActionsUpdateAndDelete(t *testing.T) {
 	f, list, boss := newActionFixture(t)
 	db := f.h.db
 
-	s := f.caCampaign("Sched", list, map[string]any{"send_at": caSendAt()})
+	at1 := time.Now().Add(72 * time.Hour).UTC().Truncate(time.Minute).Format(time.RFC3339)
+	at2 := time.Now().Add(96 * time.Hour).UTC().Truncate(time.Minute).Format(time.RFC3339)
+	s := f.caCampaign("Sched", list, map[string]any{"send_at": at1})
 	f.ok("schedule", f.putStatus(s, "scheduled"))
 	// A save that keeps the send time (scheduled stays scheduled) records nothing.
-	f.campaignOf("save scheduled", f.putCampaign(s, list, "", map[string]any{"body": caBody, "name": "Sched", "send_at": caSendAt()}))
+	f.campaignOf("save scheduled", f.putCampaign(s, list, "", map[string]any{"body": caBody, "name": "Sched", "send_at": at1}))
+	// Stage-4 S1 -- a save that moves the send time of a scheduled campaign is a reschedule.
+	f.campaignOf("move send_at", f.putCampaign(s, list, "", map[string]any{"body": caBody, "name": "Sched", "send_at": at2}))
 	f.campaignOf("save without send_at", f.putCampaign(s, list, "", map[string]any{"body": caBody, "name": "Sched", "send_at": nil}))
 	if st := f.campaignStatus(s); st != "draft" {
 		t.Fatalf("stored %s", st)
 	}
 	// A draft save records nothing.
 	f.campaignOf("save draft", f.putCampaign(s, list, "", map[string]any{"body": caBody, "name": "Sched"}))
-	caWant(t, "update", caRows(t, db, s), "schedule draft>scheduled "+boss, "unschedule scheduled>draft "+boss)
+	caWant(t, "update", caRows(t, db, s), "schedule draft>scheduled "+boss, "reschedule scheduled>scheduled "+boss,
+		"unschedule scheduled>draft "+boss)
 
 	// Single delete: the row's from_status is the deleted row's status; the earlier rows remain.
 	f.ok("delete", f.admin.json(http.MethodDelete, "/api/campaigns/"+itoa(s), nil))
@@ -175,7 +180,8 @@ func TestCampaignActionsUpdateAndDelete(t *testing.T) {
 		t.Fatal("not deleted")
 	}
 	caWant(t, "after delete", caRows(t, db, s),
-		"schedule draft>scheduled "+boss, "unschedule scheduled>draft "+boss, "delete draft>- "+boss)
+		"schedule draft>scheduled "+boss, "reschedule scheduled>scheduled "+boss, "unschedule scheduled>draft "+boss,
+		"delete draft>- "+boss)
 	var name string
 	db.Get(&name, `SELECT campaign_name FROM campaign_actions WHERE campaign_id = $1 AND action = 'delete'`, s)
 	if name != "Sched" {
@@ -261,6 +267,18 @@ func TestCampaignActionsAtomic(t *testing.T) {
 	if f.campaignStatus(sched) != "scheduled" || f.count(`SELECT COUNT(*) FROM campaigns WHERE id = $1 AND send_at IS NOT NULL`, sched) != 1 {
 		t.Fatal("update unschedule was not rolled back")
 	}
+	// Stage-4 S1 -- a refused reschedule leaves the send time as it was.
+	var sendAt0 string
+	db.Get(&sendAt0, `SELECT send_at::TEXT FROM campaigns WHERE id = $1`, sched)
+	moved := time.Now().Add(120 * time.Hour).UTC().Truncate(time.Minute).Format(time.RFC3339)
+	if rec := f.putCampaign(sched, list, "", map[string]any{"body": caBody, "name": "Scheduled", "send_at": moved}); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("update reschedule with the insert refused: %d %s", rec.Code, rec.Body.String())
+	}
+	var sendAt1 string
+	db.Get(&sendAt1, `SELECT send_at::TEXT FROM campaigns WHERE id = $1`, sched)
+	if sendAt1 != sendAt0 || f.campaignStatus(sched) != "scheduled" {
+		t.Fatalf("update reschedule was not rolled back: %s -> %s", sendAt0, sendAt1)
+	}
 	if rec := f.admin.json(http.MethodDelete, "/api/campaigns/"+itoa(del), nil); rec.Code != http.StatusInternalServerError {
 		t.Fatalf("delete: %d %s", rec.Code, rec.Body.String())
 	}
@@ -310,33 +328,50 @@ func TestCampaignActionsGroupEdit(t *testing.T) {
 	u := setEditor
 	u.ID = 77
 	u.Type = auth.UserTypeUser
-	sAt := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	sAt := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Minute).Format(time.RFC3339)
 
 	s1 := f.add(sc{name: "Clear Sale", status: "scheduled", sendAt: sAt})
 	s2 := f.add(sc{name: "Clear Sale", lang: "es", sendAt: sAt})
+	// Stage-4 S1 -- the same send time again moves nothing and records nothing (whether the set
+	// write answers 200 or "nothing to do").
+	f.put(t, u, s1, []int{s1, s2}, false, map[string]any{"send_at": sAt})
+	if n := caCount(t, f.h.db); n != 0 {
+		t.Fatalf("rows after an unchanged send time: %d", n)
+	}
+	// A moved send time: one reschedule for the scheduled member, nothing for the draft member.
+	moved := time.Now().Add(96 * time.Hour).UTC().Truncate(time.Minute).Format(time.RFC3339)
+	if code, body := f.put(t, u, s1, []int{s1, s2}, false, map[string]any{"send_at": moved}); code != http.StatusOK {
+		t.Fatalf("move: %d %s", code, body)
+	}
 	if code, body := f.put(t, u, s1, []int{s1, s2}, false, map[string]any{"send_at": nil}); code != http.StatusOK {
 		t.Fatalf("clear: %d %s", code, body)
 	}
-	caWant(t, "scheduled member", caRows(t, f.h.db, s1), "unschedule scheduled>draft user:77:setEditor:-")
+	caWant(t, "scheduled member", caRows(t, f.h.db, s1),
+		"reschedule scheduled>scheduled user:77:setEditor:-", "unschedule scheduled>draft user:77:setEditor:-")
 	caWant(t, "draft member", caRows(t, f.h.db, s2))
 
 	// A rename-only write records nothing (no status change).
 	if code, body := f.put(t, u, s1, []int{s1, s2}, false, map[string]any{"name": "Clear Sale Two"}); code != http.StatusOK {
 		t.Fatalf("rename: %d %s", code, body)
 	}
-	if n := caCount(t, f.h.db); n != 1 {
+	if n := caCount(t, f.h.db); n != 2 {
 		t.Fatalf("rows after a rename-only write: %d", n)
 	}
 
 	// I2 -- refused insert: 500, the scheduled member keeps its status and send time.
 	t1 := f.add(sc{name: "Hold Sale", status: "scheduled", sendAt: sAt})
 	t2 := f.add(sc{name: "Hold Sale", lang: "es", sendAt: sAt})
+	before1, before2 := f.row(t, t1)["send_at"], f.row(t, t2)["send_at"]
 	drop := refuseActionInserts(t, f.h.db)
 	if code, body := f.put(t, u, t1, []int{t1, t2}, false, map[string]any{"send_at": nil}); code != http.StatusInternalServerError {
 		t.Fatalf("clear with the insert refused: %d %s", code, body)
 	}
+	// Stage-4 S1 -- a refused reschedule rolls the moved send time back too.
+	if code, body := f.put(t, u, t1, []int{t1, t2}, false, map[string]any{"send_at": moved}); code != http.StatusInternalServerError {
+		t.Fatalf("move with the insert refused: %d %s", code, body)
+	}
 	drop()
-	if f.status(t, t1) != "scheduled" || f.row(t, t1)["send_at"] == nil || f.row(t, t2)["send_at"] == nil {
+	if f.status(t, t1) != "scheduled" || f.row(t, t1)["send_at"] != before1 || f.row(t, t2)["send_at"] != before2 || before1 == nil {
 		t.Fatal("the group write was not rolled back")
 	}
 }

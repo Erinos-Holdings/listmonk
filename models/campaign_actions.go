@@ -11,10 +11,12 @@ import (
 // insert-only campaign_actions table: who started, scheduled, paused, resumed, cancelled,
 // unscheduled or deleted each campaign, plus the sender's best-effort system rows.
 
-// The fixed action vocabulary (D2). The first seven are user actions; the last three are system-only.
+// The fixed action vocabulary (D2). The first eight are user actions; auto_pause and auto_cancel are
+// system-only; finish is the sender's (or a `finished` status request).
 const (
 	CampaignActionStart      = "start"
 	CampaignActionSchedule   = "schedule"
+	CampaignActionReschedule = "reschedule"
 	CampaignActionPause      = "pause"
 	CampaignActionResume     = "resume"
 	CampaignActionCancel     = "cancel"
@@ -86,9 +88,23 @@ func CampaignActionFor(from, to string) string {
 		return CampaignActionPause
 	case CampaignStatusCancelled:
 		return CampaignActionCancel
+	case CampaignStatusFinished:
+		// The status route accepts a `finished` request from any status (upstream); actor_kind tells
+		// a person from the sender.
+		return CampaignActionFinish
 	}
-	// No user route stores any other status (finished is the sender's alone); total all the same.
+	// Every campaign_status value is named above; total all the same.
 	return to
+}
+
+// CampaignActionForSave is the rule for a write that can also move the send time (the update route
+// and the group Edit, stage-4 S1): a campaign that was and stays `scheduled` with a different
+// send_at is a `reschedule`; anything else is CampaignActionFor.
+func CampaignActionForSave(from, to string, sendAtChanged bool) string {
+	if from == CampaignStatusScheduled && to == CampaignStatusScheduled && sendAtChanged {
+		return CampaignActionReschedule
+	}
+	return CampaignActionFor(from, to)
 }
 
 // LogLine is D6's one line per recorded row:

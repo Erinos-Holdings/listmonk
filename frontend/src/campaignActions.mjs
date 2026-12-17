@@ -3,7 +3,8 @@
 // Pure: t(key, params) translates, when(iso) formats a timestamp in the viewer's local time.
 //   latest -- the newest row as one line: "Paused by kaylinn · <when>", or for a system row
 //             "Paused automatically: too many errors" ("Finished automatically" with no reason).
-//   items  -- every row for the History list: action, from → to, who, when.
+//   items  -- every row for the History list: action, from → to, who, when. A `reschedule` (a moved
+//             send time, stage-4 S1) reads "scheduled → scheduled" under its own label.
 // No rows (or not an array) -> null: the page shows nothing.
 
 const statusLabel = (t, s) => (s ? t(`campaigns.status.${s}`) : '—');

@@ -15,36 +15,47 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/listmonk/models"
 	"github.com/labstack/echo/v4"
+	null "gopkg.in/volatiletech/null.v6"
 )
 
 // campaignActionState is lock-campaign-action-state's row.
 type campaignActionState struct {
-	Status string `db:"status"`
-	Name   string `db:"name"`
+	Status string    `db:"status"`
+	Name   string    `db:"name"`
+	SendAt null.Time `db:"send_at"`
 }
 
-// lockCampaignActionStateTx reads (and, the first time in tx, locks) the campaign's status and
-// name. sql.ErrNoRows when the campaign does not exist.
+// sendAtChanged reports whether the send time differs between two reads (NULL vs a time counts).
+func sendAtChanged(a, b null.Time) bool {
+	if a.Valid != b.Valid {
+		return true
+	}
+	return a.Valid && !a.Time.Equal(b.Time)
+}
+
+// lockCampaignActionStateTx reads (and, the first time in tx, locks) the campaign's status, name
+// and send time. sql.ErrNoRows when the campaign does not exist.
 func (c *Core) lockCampaignActionStateTx(tx *sqlx.Tx, id int) (campaignActionState, error) {
 	var st campaignActionState
 	err := tx.Stmtx(c.q.LockCampaignActionState).Get(&st, id)
 	return st, err
 }
 
-// recordTransitionTx is D3's insert after a user write in tx: it reads the status the write stored
-// (the row is already locked by tx) and, when D2's rule names an action for from -> stored, inserts
-// the row. nil, nil = nothing to record (the stored status equals the locked previous one).
-func (c *Core) recordTransitionTx(tx *sqlx.Tx, id int, from string, actor models.CampaignActor) (*models.CampaignAction, error) {
+// recordTransitionTx is D3's insert after a user write in tx: it reads what the write stored (the
+// row is already locked by tx) and, when the rule names an action for prev -> stored, inserts the
+// row: D2's status rule, plus `reschedule` for a scheduled campaign whose send time moved
+// (stage-4 S1). nil, nil = nothing to record.
+func (c *Core) recordTransitionTx(tx *sqlx.Tx, id int, prev campaignActionState, actor models.CampaignActor) (*models.CampaignAction, error) {
 	st, err := c.lockCampaignActionStateTx(tx, id)
 	if err != nil {
 		return nil, err
 	}
-	action := models.CampaignActionFor(from, st.Status)
+	action := models.CampaignActionForSave(prev.Status, st.Status, sendAtChanged(prev.SendAt, st.SendAt))
 	if action == "" {
 		return nil, nil
 	}
 	var row models.CampaignAction
-	if err := tx.Stmtx(c.q.InsertCampaignAction).Get(&row, id, st.Name, action, from, st.Status,
+	if err := tx.Stmtx(c.q.InsertCampaignAction).Get(&row, id, st.Name, action, prev.Status, st.Status,
 		actor.Kind, actor.UserID, actor.UserName); err != nil {
 		return nil, err
 	}

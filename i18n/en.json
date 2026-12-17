@@ -831,6 +831,7 @@
     "campaigns.actionLog.system": "System",
     "campaigns.actionLog.action.start": "Started",
     "campaigns.actionLog.action.schedule": "Scheduled",
+    "campaigns.actionLog.action.reschedule": "Rescheduled",
     "campaigns.actionLog.action.pause": "Paused",
     "campaigns.actionLog.action.resume": "Resumed",
     "campaigns.actionLog.action.cancel": "Cancelled",
