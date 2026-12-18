@@ -35,6 +35,10 @@ func TestMiddlewareEndsDisabledUserSession(t *testing.T) {
 	stays := h.user("stays", h.writerRole)
 	goneCl := h.sessionClient(gone)
 	staysCl := h.sessionClient(stays)
+	// Integrations CONNECTOR-SESSION-LENGTH-SPEC I9: a connector-class session of the disabled user
+	// (switch on, so only the disable can end it) is ended at its next use as the browser one is.
+	h.db.MustExec(`UPDATE users SET connector_access = TRUE WHERE id = $1`, gone)
+	goneConnCl := h.classSessionClient(gone, auth.SessionConnector)
 
 	h.db.MustExec(`UPDATE users SET status = 'disabled' WHERE id = $1`, gone)
 	// Both rows were last touched two hours ago, so an accepted request slides its row.
@@ -44,8 +48,12 @@ func TestMiddlewareEndsDisabledUserSession(t *testing.T) {
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "invalid session") {
 		t.Fatalf("disabled user's session: want 403 invalid session, got %d %s", rec.Code, rec.Body.String())
 	}
+	rec = goneConnCl.do(http.MethodGet, "/api/profile", "", "")
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "invalid session") {
+		t.Fatalf("disabled user's connector-class session: want 403 invalid session, got %d %s", rec.Code, rec.Body.String())
+	}
 	if n := h.sessionsOf(gone); n != 0 {
-		t.Fatalf("disabled user's session row survived: %d rows", n)
+		t.Fatalf("disabled user's session rows survived: %d rows", n)
 	}
 
 	// I5 -- the control: an enabled user's session is unaffected and slides.

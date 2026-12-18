@@ -284,7 +284,7 @@ func (a *App) OIDCFinish(c echo.Context) error {
 	}
 
 	// Set the session in the DB and cookie.
-	if err := a.auth.SaveSession(user, oidcToken, c); err != nil {
+	if err := a.auth.SaveSession(user, oidcToken, auth.SessionBrowser, c); err != nil {
 		return a.renderLoginPage(c, err)
 	}
 
@@ -579,7 +579,7 @@ func (a *App) doLogin(c echo.Context) error {
 	}
 
 	// Set the session in the DB and cookie.
-	if err := a.auth.SaveSession(user, "", c); err != nil {
+	if err := a.auth.SaveSession(user, "", auth.SessionBrowser, c); err != nil {
 		return err
 	}
 
@@ -647,7 +647,7 @@ func (a *App) doFirstTimeSetup(c echo.Context) error {
 	}
 
 	// Set the session in the DB and cookie.
-	if err := a.auth.SaveSession(user, "", c); err != nil {
+	if err := a.auth.SaveSession(user, "", auth.SessionBrowser, c); err != nil {
 		return err
 	}
 
@@ -887,8 +887,16 @@ func (a *App) doTwofaVerify(c echo.Context, token string, user auth.User, next s
 		return a.renderTwofaPage(c, token, next, user, a.i18n.T("globals.messages.invalidValue"))
 	}
 
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D2) -- the only function that names the
+	// connector class: a valid connector proof from a switched-on user opens a connector-class
+	// session; anything else signs in exactly as before, with a browser-class one.
+	class := auth.SessionBrowser
+	if a.connectorProofOK(c, token, user) {
+		class = auth.SessionConnector
+	}
+
 	// Invalidate the token and set the session.
-	if err := a.completeTwofaLogin(c, token, user); err != nil {
+	if err := a.completeTwofaLogin(c, token, user, class); err != nil {
 		return err
 	}
 

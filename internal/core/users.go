@@ -153,6 +153,15 @@ func (c *Core) DeleteUserSessions(userID int, excludeID string) error {
 	return nil
 }
 
+// DeleteUserConnectorSessions deletes the user's connector-class sessions only (Fork, integrations
+// CONNECTOR-SESSION-LENGTH-SPEC D5); their browser sessions are kept.
+func (c *Core) DeleteUserConnectorSessions(userID int) error {
+	if _, err := c.q.DeleteUserConnectorSessions.Exec(strconv.Itoa(userID)); err != nil {
+		return err
+	}
+	return nil
+}
+
 // DeleteUsers deletes a given user.
 func (c *Core) DeleteUsers(ids []int) error {
 	res, err := c.q.DeleteUsers.Exec(pq.Array(ids))

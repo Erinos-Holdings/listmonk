@@ -375,6 +375,8 @@ type Queries struct {
 	GetAPITokens       *sqlx.Stmt `query:"get-api-tokens"`
 	LoginUser          *sqlx.Stmt `query:"login-user"`
 	DeleteUserSessions *sqlx.Stmt `query:"delete-user-sessions"`
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D5).
+	DeleteUserConnectorSessions *sqlx.Stmt `query:"delete-user-connector-sessions"`
 
 	// Fork (two-factor, integrations PASSKEY-2FA-SPEC).
 	LockUserFactors        *sqlx.Stmt `query:"lock-user-factors"`

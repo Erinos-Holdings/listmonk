@@ -152,7 +152,7 @@ func (h *ppHarness) stepUpSession(userID int) func(echo.Context) {
 			h.t.Fatal(err)
 		}
 		rec := httptest.NewRecorder()
-		if err := h.app.auth.SaveSession(u, "", echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)); err != nil {
+		if err := h.app.auth.SaveSession(u, "", auth.SessionBrowser, echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)); err != nil {
 			h.t.Fatal(err)
 		}
 		for _, ck := range rec.Result().Cookies() {
@@ -373,7 +373,7 @@ func TestPasswordPolicySetPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 		rec := httptest.NewRecorder()
-		if err := app.auth.SaveSession(u, "", echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)); err != nil {
+		if err := app.auth.SaveSession(u, "", auth.SessionBrowser, echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)); err != nil {
 			t.Fatal(err)
 		}
 		for _, ck := range rec.Result().Cookies() {

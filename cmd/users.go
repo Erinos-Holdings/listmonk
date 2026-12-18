@@ -221,6 +221,16 @@ func (a *App) UpdateUser(c echo.Context) error {
 		}
 	}
 
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D5): with the Claude connector switch off
+	// after this update (written false, or the row made an API user), the user's connector-class
+	// sessions are deleted now, so switching off and on again cannot leave a sign-in alive. Their
+	// browser sessions are kept. Cleanup only -- the guarantee is the Middleware check.
+	if !user.ConnectorAccess {
+		if err := a.core.DeleteUserConnectorSessions(id); err != nil {
+			a.log.Printf("error destroying connector sessions on switching off user_id=%d: %v", id, err)
+		}
+	}
+
 	// Cache the API token for in-memory, off-DB /api/* request auth.
 	if _, err := cacheUsers(a.core, a.auth); err != nil {
 		return err

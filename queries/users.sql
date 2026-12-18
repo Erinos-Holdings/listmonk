@@ -186,6 +186,11 @@ UPDATE users SET twofa_type=$2::twofa_type, twofa_key=NULLIF($3, ''), updated_at
 -- name: delete-user-sessions
 DELETE FROM sessions WHERE data->>'user_id' = $1 AND ($2 = '' OR id != $2);
 
+-- name: delete-user-connector-sessions
+-- Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D5) -- a user's connector-class sessions only
+-- (the Claude connector switch went off); their browser sessions are kept.
+DELETE FROM sessions WHERE data->>'user_id' = $1 AND data->>'kind' = 'connector';
+
 -- Fork (two-factor, integrations PASSKEY-2FA-SPEC D5 to D8). Every factor writer runs in one
 -- transaction that first takes lock-user-factors, then reads get-user-factors (a new snapshot under
 -- READ COMMITTED, so it sees any writer that held the lock before), then writes. A check and its

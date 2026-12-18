@@ -150,13 +150,20 @@ func (h *twofaHarness) client() *twofaClient {
 // sessionClient is a client holding a fresh cookie session for the user (no login round trip).
 func (h *twofaHarness) sessionClient(id int) *twofaClient {
 	h.t.Helper()
+	return h.classSessionClient(id, auth.SessionBrowser)
+}
+
+// classSessionClient is sessionClient with the session's class (integrations
+// CONNECTOR-SESSION-LENGTH-SPEC D1).
+func (h *twofaHarness) classSessionClient(id int, class auth.SessionClass) *twofaClient {
+	h.t.Helper()
 	u, err := h.app.core.GetUser(id, "", "")
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
 	c := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
-	if err := h.app.auth.SaveSession(u, "", c); err != nil {
+	if err := h.app.auth.SaveSession(u, "", class, c); err != nil {
 		h.t.Fatal(err)
 	}
 	cl := h.client()

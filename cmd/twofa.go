@@ -483,11 +483,12 @@ func (a *App) twofaUser(tk twofaToken) (auth.User, error) {
 }
 
 // completeTwofaLogin ends a challenge or enrolment: the token is deleted, the nonce cookie cleared
-// and the session saved.
-func (a *App) completeTwofaLogin(c echo.Context, token string, u auth.User) error {
+// and the session saved. Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D2): class is the
+// session's class; only doTwofaVerify ever passes the connector class.
+func (a *App) completeTwofaLogin(c echo.Context, token string, u auth.User, class auth.SessionClass) error {
 	tmptokens.Delete(token)
 	a.setTwofaNonce(c, "", -1)
-	return a.auth.SaveSession(u, "", c)
+	return a.auth.SaveSession(u, "", class, c)
 }
 
 // twofaNext is the local path a finished challenge or enrolment redirects to. Anything that is
@@ -572,7 +573,7 @@ func (a *App) TwofaPasskeyFinish(c echo.Context) error {
 	if err := a.finishPasskeyLogin(u, "wa:"+token, req.Credential); err != nil {
 		return err
 	}
-	if err := a.completeTwofaLogin(c, token, u); err != nil {
+	if err := a.completeTwofaLogin(c, token, u, auth.SessionBrowser); err != nil {
 		return err
 	}
 	return redirectResp(c, req.Next)
@@ -625,7 +626,7 @@ func (a *App) EnrollPage(c echo.Context) error {
 		return c.Redirect(http.StatusFound, uriLogin)
 	}
 	a.endOtherSessions(u.ID, "")
-	if err := a.completeTwofaLogin(c, token, u); err != nil {
+	if err := a.completeTwofaLogin(c, token, u, auth.SessionBrowser); err != nil {
 		return err
 	}
 	return c.Redirect(http.StatusFound, next)
@@ -730,7 +731,7 @@ func (a *App) EnrollPasskeyFinish(c echo.Context) error {
 		return err
 	}
 	a.endOtherSessions(u.ID, "")
-	if err := a.completeTwofaLogin(c, token, u); err != nil {
+	if err := a.completeTwofaLogin(c, token, u, auth.SessionBrowser); err != nil {
 		return err
 	}
 	return redirectResp(c, req.Next)

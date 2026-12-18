@@ -92,6 +92,11 @@ type App struct {
 	// cmd/lists_sku_count.go.
 	skuCountProxy *skuCountProxy
 
+	// Fork (Claude connector session class, integrations CONNECTOR-SESSION-LENGTH-SPEC D2) -- the
+	// key of the connector proof, from ERINOS_CONNECTOR_SESSION_SECRET at boot; empty means every
+	// login gets a browser-class session. See cmd/connector_session.go.
+	connectorSessionSecret string
+
 	about         about
 	fnOptinNotify func(models.Subscriber, []int) (int, error)
 
@@ -366,6 +371,10 @@ func main() {
 	app.decisionDoc = decisionDoc
 	app.usageDecisions = dbDecisionStore{q: queries}
 	app.decisionNotice = newDecisionNotifier(os.Getenv("ERINOS_SLACK_NOTICES_WEBHOOK"), urlCfg.RootURL, lo)
+
+	// Fork (Claude connector session class, integrations CONNECTOR-SESSION-LENGTH-SPEC D2): read
+	// once; empty (or unset) turns connector-class sessions off, never a boot failure.
+	app.connectorSessionSecret = os.Getenv("ERINOS_CONNECTOR_SESSION_SECRET")
 
 	// Fork (documentation call-outs, integrations listmonk/DOC-CALLOUTS-SPEC D1/D2): the embedded
 	// registry (a malformed file is a build defect -- fail the boot) and the event table's store.

@@ -75,8 +75,10 @@ type Auth struct {
 	sess      *simplesessions.Manager
 	sessStore *postgres.Store
 	sessTouch *sql.Stmt
-	cb        *Callbacks
-	log       *log.Logger
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D3) -- writes a connector-class row's anchor.
+	sessAnchor *sql.Stmt
+	cb         *Callbacks
+	log        *log.Logger
 
 	// Fork (two-factor, integrations PASSKEY-2FA-SPEC D6) -- the atomic step-up attempt counter.
 	stepUpCount *sql.Stmt
@@ -94,7 +96,48 @@ const (
 	sessTTL         = time.Hour * 24 * 3
 	sessTouchAfter  = time.Hour
 	sessAbsoluteMax = time.Hour * 24 * 7
+
+	// Fork (integrations lambda/claude-connector/CONNECTOR-SESSION-LENGTH-SPEC D1): the connector
+	// class -- 90 days idle (sliding) and 180 days from login_at. The Claude connector's grant
+	// (lambda/claude-connector/contract.ts TTL.grantS) is pinned to connSessAbsoluteMax (I13).
+	connSessTTL         = time.Hour * 24 * 90
+	connSessAbsoluteMax = time.Hour * 24 * 180
 )
+
+// SessionClass is a session's class (integrations CONNECTOR-SESSION-LENGTH-SPEC D1), stored as the
+// server-side session variable "kind". Absent or any value other than SessionConnector is the
+// browser class.
+type SessionClass string
+
+const (
+	// SessionBrowser is the browser class: sessTTL idle, sessAbsoluteMax absolute. It is never
+	// written to the row (a browser-class session carries no "kind").
+	SessionBrowser SessionClass = ""
+	// SessionConnector is the connector class: connSessTTL idle, connSessAbsoluteMax absolute,
+	// read-only (D4), alive only while the user's Claude connector switch is on (D5). Only the
+	// authenticator-code login step with a valid connector proof opens one (D2).
+	SessionConnector SessionClass = "connector"
+
+	sessKindKey = "kind"
+)
+
+// idleOffset is the expiry-anchor offset of a class (D3): sessions.created_at is written as
+// NOW() + idleOffset, so the store's unchanged sessTTL rule expires the row idleOffset + sessTTL
+// after its last use. Zero for the browser class.
+func (c SessionClass) idleOffset() time.Duration {
+	if c == SessionConnector {
+		return connSessTTL - sessTTL
+	}
+	return 0
+}
+
+// absoluteMax is the class's cap counted from login_at (D3).
+func (c SessionClass) absoluteMax() time.Duration {
+	if c == SessionConnector {
+		return connSessAbsoluteMax
+	}
+	return sessAbsoluteMax
+}
 
 // New returns an initialize Auth instance.
 func New(cfg Config, db *sql.DB, cb *Callbacks, lo *log.Logger) (*Auth, error) {
@@ -126,12 +169,23 @@ func New(cfg Config, db *sql.DB, cb *Callbacks, lo *log.Logger) (*Auth, error) {
 	// Fork (session expiry). The store exposes no touch, so the sliding window is a direct
 	// statement on the sessions table. The WHERE makes it idempotent under concurrent
 	// requests and bounds writes to one per session per hour.
-	touch, err := db.Prepare(`UPDATE sessions SET created_at = NOW()
-		WHERE id = $1 AND created_at < NOW() - INTERVAL '1 second' * $2`)
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D3): $3 is the class's anchor offset in
+	// seconds (0 for a browser session), in both the SET and the WHERE -- an offset in SET alone
+	// would never match a future anchor and the session would never slide.
+	touch, err := db.Prepare(`UPDATE sessions SET created_at = NOW() + INTERVAL '1 second' * $3
+		WHERE id = $1 AND created_at < NOW() + INTERVAL '1 second' * $3 - INTERVAL '1 second' * $2`)
 	if err != nil {
 		return nil, err
 	}
 	a.sessTouch = touch
+
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D3): the expiry anchor written when a
+	// connector-class session is saved.
+	anchor, err := db.Prepare(`UPDATE sessions SET created_at = NOW() + INTERVAL '1 second' * $2 WHERE id = $1`)
+	if err != nil {
+		return nil, err
+	}
+	a.sessAnchor = anchor
 
 	// Fork (two-factor, integrations PASSKEY-2FA-SPEC D6). One statement reserves a step-up attempt
 	// on the session row (data is JSONB; the store writes values as JSON numbers), so concurrent
@@ -365,7 +419,10 @@ func (o *Auth) Middleware(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 
 		// Is it a cookie based session?
-		sess, user, err := o.validateSession(c)
+		// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D5): order in this branch -- validate
+		// (absolute cap by class) -> two-factor enforcement -> disabled user -> switch (D5) ->
+		// read-only (D4) -> touch.
+		sess, class, user, err := o.validateSession(c)
 		if err != nil {
 			c.Set(UserHTTPCtxKey, echo.NewHTTPError(http.StatusForbidden, "invalid session"))
 			return next(c)
@@ -393,8 +450,29 @@ func (o *Auth) Middleware(next echo.HandlerFunc) echo.HandlerFunc {
 			return next(c)
 		}
 
+		if class == SessionConnector {
+			// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D5): a connector-class session exists
+			// only while its user is a `user` with the Claude connector switch on. Otherwise it is
+			// ended and answered as an invalid session; a browser session of the user is unaffected.
+			if user.Type != UserTypeUser || !user.ConnectorAccess {
+				if err := sess.Destroy(); err != nil {
+					o.log.Printf("error destroying switched-off connector session: %v", err)
+				}
+				c.Set(UserHTTPCtxKey, echo.NewHTTPError(http.StatusForbidden, "invalid session"))
+				return next(c)
+			}
+
+			// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D4): a connector-class session can
+			// only read. Anything but GET, HEAD or POST /api/logout is refused with 403; the session
+			// is neither ended nor slid.
+			if !connectorMayRequest(c) {
+				c.Set(UserHTTPCtxKey, echo.NewHTTPError(http.StatusForbidden, "a Claude connector session can only read"))
+				return next(c)
+			}
+		}
+
 		// Fork (session expiry): sliding window + absolute cap. See sessTTL.
-		o.touchSession(sess)
+		o.touchSession(sess, class)
 
 		// Set the user details on the handler context.
 		c.Set(UserHTTPCtxKey, user)
@@ -437,8 +515,10 @@ func (o *Auth) Perm(next echo.HandlerFunc, perms ...string) echo.HandlerFunc {
 	}
 }
 
-// SaveSession creates and sets a session (post successful login/auth).
-func (o *Auth) SaveSession(u User, oidcToken string, c echo.Context) error {
+// SaveSession creates and sets a session (post successful login/auth). Fork (integrations
+// CONNECTOR-SESSION-LENGTH-SPEC D2): class is the session's class; every caller but the
+// authenticator-code login step passes SessionBrowser.
+func (o *Auth) SaveSession(u User, oidcToken string, class SessionClass, c echo.Context) error {
 	sess, err := o.sess.NewSession(c, c)
 	if err != nil {
 		o.log.Printf("error creating login session: %v", err)
@@ -447,20 +527,46 @@ func (o *Auth) SaveSession(u User, oidcToken string, c echo.Context) error {
 
 	// Fork (session expiry): login_at anchors the absolute cap. created_at on the row is
 	// "last touched" once the sliding window has moved it, so it cannot serve that role.
-	if err := sess.SetMulti(map[string]any{"user_id": u.ID, "oidc_token": oidcToken, "login_at": time.Now().Unix()}); err != nil {
+	vars := map[string]any{"user_id": u.ID, "oidc_token": oidcToken, "login_at": time.Now().Unix()}
+	if class == SessionConnector {
+		vars[sessKindKey] = string(SessionConnector)
+	}
+	if err := sess.SetMulti(vars); err != nil {
 		o.log.Printf("error setting login session: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "error creating session")
+	}
+
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D3): a connector-class row's created_at is
+	// its expiry anchor. A failed write leaves it at the browser idle length until its first touch
+	// (it fails short, never long).
+	if off := class.idleOffset(); off > 0 {
+		if _, err := o.sessAnchor.Exec(sess.ID(), int(off.Seconds())); err != nil {
+			o.log.Printf("error anchoring connector session: %v", err)
+		}
 	}
 
 	return nil
 }
 
+// connectorMayRequest is D4's allow-list for a connector-class session: GET, HEAD, or
+// POST /api/logout.
+func connectorMayRequest(c echo.Context) bool {
+	switch m := c.Request().Method; m {
+	case http.MethodGet, http.MethodHead:
+		return true
+	case http.MethodPost:
+		return c.Path() == "/api/logout"
+	}
+	return false
+}
+
 // touchSession slides the session's server-side window forward (at most once per
 // sessTouchAfter) and, when it did, re-issues the cookie so the browser's expiry slides
 // with it. Failures are logged and ignored: a keep-alive that did not land must never fail
-// an otherwise authenticated request.
-func (o *Auth) touchSession(sess *simplesessions.Session) {
-	res, err := o.sessTouch.Exec(sess.ID(), int(sessTouchAfter.Seconds()))
+// an otherwise authenticated request. Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D3): the
+// class's anchor offset moves a connector-class row to NOW() + offset.
+func (o *Auth) touchSession(sess *simplesessions.Session, class SessionClass) {
+	res, err := o.sessTouch.Exec(sess.ID(), int(sessTouchAfter.Seconds()), int(class.idleOffset().Seconds()))
 	if err != nil {
 		o.log.Printf("error touching session: %v", err)
 		return
@@ -493,18 +599,33 @@ func HashAPIToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// validateSession checks if the cookie session is valid (in the DB) and returns the session and user details.
-func (o *Auth) validateSession(c echo.Context) (*simplesessions.Session, User, error) {
+// validateSession checks if the cookie session is valid (in the DB) and returns the session, its
+// class and user details.
+func (o *Auth) validateSession(c echo.Context) (*simplesessions.Session, SessionClass, User, error) {
 	// Cookie session.
 	sess, err := o.sess.Acquire(context.TODO(), c, c)
 	if err != nil {
-		return nil, User{}, echo.NewHTTPError(http.StatusForbidden, err.Error())
+		return nil, SessionBrowser, User{}, echo.NewHTTPError(http.StatusForbidden, err.Error())
 	}
 
 	// Get the session variables.
 	vars, err := sess.GetMulti("user_id", "oidc_token")
 	if err != nil {
-		return nil, User{}, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		return nil, SessionBrowser, User{}, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+
+	// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D1): the session's class. A read that
+	// errors is answered as an invalid session and the row is left alone -- it must never fall
+	// back to the browser class, which would skip the connector checks (D4, D5). Absent (nil) or
+	// any other value is the browser class.
+	class := SessionBrowser
+	kind, err := sess.Get(sessKindKey)
+	if err != nil {
+		o.log.Printf("error reading session class: %v", err)
+		return nil, SessionBrowser, User{}, echo.NewHTTPError(http.StatusForbidden, "invalid session")
+	}
+	if s, ok := kind.(string); ok && s == string(SessionConnector) {
+		class = SessionConnector
 	}
 
 	// Fork (session expiry): absolute cap. A session older than sessAbsoluteMax since login
@@ -521,18 +642,19 @@ func (o *Auth) validateSession(c echo.Context) (*simplesessions.Session, User, e
 		if err := sess.Set("login_at", time.Now().Unix()); err != nil {
 			o.log.Printf("error stamping session login_at: %v", err)
 		}
-	} else if time.Since(time.Unix(int64(loginAt), 0)) > sessAbsoluteMax {
+	} else if time.Since(time.Unix(int64(loginAt), 0)) > class.absoluteMax() {
+		// Fork (integrations CONNECTOR-SESSION-LENGTH-SPEC D3): the cap of the session's class.
 		if err := sess.Destroy(); err != nil {
 			o.log.Printf("error destroying expired session: %v", err)
 		}
-		return nil, User{}, echo.NewHTTPError(http.StatusForbidden, "session expired")
+		return nil, SessionBrowser, User{}, echo.NewHTTPError(http.StatusForbidden, "session expired")
 	}
 
 	// Validate the user ID in the session.
 	userID, err := o.sessStore.Int(vars["user_id"], nil)
 	if err != nil || userID < 1 {
 		o.log.Printf("error fetching session user ID: %v", err)
-		return nil, User{}, echo.NewHTTPError(http.StatusInternalServerError, "invalid session.")
+		return nil, SessionBrowser, User{}, echo.NewHTTPError(http.StatusInternalServerError, "invalid session.")
 	}
 
 	// Fetch user details from the database.
@@ -541,7 +663,7 @@ func (o *Auth) validateSession(c echo.Context) (*simplesessions.Session, User, e
 		o.log.Printf("error fetching session user: %v", err)
 	}
 
-	return sess, user, err
+	return sess, class, user, err
 }
 
 // GetUser retrieves and returns the User object from an authenticated
