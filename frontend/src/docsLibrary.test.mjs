@@ -26,8 +26,9 @@ test('the tabs\' lists: Guides is the roster minus the hub, A-Z; Analysis is the
     'Building an Email', 'Campaign Mode', 'Curated Campaign Manager vs. Klaviyo',
     'Deliverability and Brand Health',
     'How do I connect my Claude Team account?', 'How Journeys and Automations Run', 'Journey Evidence Brief',
-    'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
-    'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Unsubscribes and Manage Preferences',
+    'Language Clone', 'Matrices', 'Reading Campaign Analytics', 'Sending a Campaign', 'Shop Link Attribution',
+    'Signing In and Account Security', 'SMS Admin', 'Sunset Policy', 'Translation Standard',
+    'Unsubscribes and Manage Preferences',
     'UTM Tracking', 'Views, Opens and Engagement',
     "Why Didn't They Get It?",
   ]);

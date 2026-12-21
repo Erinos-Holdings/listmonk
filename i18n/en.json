@@ -1116,6 +1116,8 @@
     "docs.signingIn": "Signing In and Account Security",
     "docs.buildingAnEmail": "Building an Email",
     "docs.brandAccess": "Brand Access and Roles",
+    "docs.languageClone": "Language Clone",
+    "docs.translationStandard": "Translation Standard",
     "docs.listmonkDocs": "Listmonk docs",
     "docs.callouts": "Call-outs",
     "callouts.scope": "{total} call-outs · {needs} need attention · {accepted} accepted, not yet published · {modify} awaiting us",

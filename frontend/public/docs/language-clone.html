@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Language Clone: how an English image-based email gets its Spanish, French, German and Italian draft versions from the designer's text-free images, for Marketing. Source of every rule: integrations listmonk/LANGUAGE-CLONE-SPEC.md (Part A) and lib/language-clone/. Written before the first live run (2026-12-21): the Status section says so and is updated at the release record, and again when the Marketing button (the spec's Part B) ships. Listed in the Documentation library (frontend/src/docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<title>Language Clone</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+html,body{margin:0}
+:root{
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#1c2321; --ink-2:#4a5553; --ink-3:#7a8683;
+  --line:#dcdfd9; --accent:#0e6b66; --accent-soft:#d9ecea; --warm:#a3541c; --warm-soft:#f6e4d6;
+  --good:#2a7a3b; --push:#b42318; --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#151a19; --surface:#1e2524; --ink:#eef1ee; --ink-2:#b8c2bf; --ink-3:#86928f;
+  --line:#2f3937; --accent:#5fc3bc; --accent-soft:#1b3a38; --warm:#e0955e; --warm-soft:#3b2a1d; --good:#6cc27e; --push:#ff8a7a; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:980px;margin:0}
+h1,h2,h3{font-family:var(--body);font-weight:600;line-height:1.25;text-wrap:balance;margin:0}
+h1{font-size:22px;letter-spacing:-.01em}
+h2{font-size:18px;margin-top:40px;margin-bottom:8px}
+h3{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:6px}
+p{margin:10px 0}
+.lede{font-size:15px;color:var(--ink-2)}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding-top:48px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+header .meta{color:var(--ink-3);font-size:.9rem;margin-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:0 4px;border-radius:3px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{margin-top:0;font-size:1.05rem}
+.card p{font-size:.95rem;margin:6px 0 0}
+.callout{background:var(--accent-soft);border:1px solid var(--line);padding:16px 18px;margin-top:18px}
+.callout p{margin:6px 0}
+.warn{border-left:3px solid var(--warm);padding:4px 0 4px 16px;margin:16px 0}
+.warn b{display:block}
+.warn p{margin:4px 0 0;font-size:.95rem;color:var(--ink-2)}
+.note{font-size:.88rem;color:var(--ink-3)}
+ol.flow{padding-left:0;list-style:none;counter-reset:m;margin-top:12px}
+ol.flow li{counter-increment:m;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(m);font-family:var(--display);font-size:18px;color:var(--accent);line-height:1}
+ol.flow li span{color:var(--ink-2);font-size:.95rem}
+ol.flow li{row-gap:4px}
+ol.flow li::before{grid-row:span 2}
+ol.flow li>b,ol.flow li>span{grid-column:2}
+ul.plain{padding-left:18px}
+ul.plain li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:14px;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+th{text-align:left;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Campaigns · Languages · Spanish · French · German · Italian</div>
+  <h1>Language Clone</h1>
+  <div class="meta">Robbie Jackson · 2026-12-21 · Language clone as built Dec 21, 2026, before its first live run.</div>
+</header>
+<p class="lede">Language clone builds the Spanish, French, German and Italian versions of an English email whose text is drawn inside its images. It takes the English campaign and the designer's text-free images ("blanks"), translates the text, and redraws it on the blanks in the brand's own type. It produces drafts only. A person reviews and starts each one.</p>
+<p class="meta">Related: <a href="/admin/docs/translation-standard" target="_blank" rel="noopener">Translation Standard</a> (the wording rules every translation follows) · <a href="/admin/docs/ai-inspect" target="_blank" rel="noopener">AI-Inspect</a> · <a href="/admin/docs/building-an-email" target="_blank" rel="noopener">Building an Email</a> · <a href="/admin/docs/campaign-mode" target="_blank" rel="noopener">Campaign Mode</a> (a send and its languages as one row) · <a href="/admin/docs/sending-a-campaign" target="_blank" rel="noopener">Sending a Campaign</a>.</p>
+
+<h2 id="summary">Summary</h2>
+<div class="cards">
+  <div class="card"><h3>What you supply</h3><p>The finished English campaign, the designer's blank images for it, and the brand's font files.</p></div>
+  <div class="card"><h3>What you get</h3><p>One draft campaign per language, with translated images, text blocks, buttons, subject, preheader and image descriptions.</p></div>
+  <div class="card"><h3>What it never does</h3><p>It never starts, schedules or changes a campaign. It never touches the English campaign.</p></div>
+  <div class="card"><h3>When it can't</h3><p>It refuses, and says which image and why, instead of producing a draft that looks wrong.</p></div>
+</div>
+
+<h2 id="status">Status and how to ask for one</h2>
+<div class="callout">
+  <p><b>There is no Language clone button yet.</b> Today a language clone is run for you: ask Robbie, naming the English campaign and where the designer's blanks are. A button on the campaign page, with a screen for the brand's fonts and kept-in-English terms, is planned as the next step.</p>
+  <p>As of Dec 21, 2026 the feature has been built and tested on the Thirsty Girl "First order" email in trial runs that create nothing. No language drafts have been created in the campaign manager yet.</p>
+</div>
+
+<h2 id="how-it-works">How it works</h2>
+<ol class="flow">
+  <li><b>Pair each English image with its blank</b><span>A blank belongs to an English image when the two are exactly the same pixel size. When several blanks are that size, the slice number in the file names decides.</span></li>
+  <li><b>Find the text</b><span>The text is whatever differs between the English image and its blank. Its position, size, colour and line spacing are measured from the English image.</span></li>
+  <li><b>Match the type</b><span>The brand's font and weights are chosen by redrawing the English text and comparing it, word by word, with the designer's own pixels. If the redrawn English does not match, nothing is built.</span></li>
+  <li><b>Translate</b><span>All text is translated in one pass per language, following the Translation Standard and the kept-in-English terms.</span></li>
+  <li><b>Redraw</b><span>The translation is drawn on the blank in the same place, wrapped around the artwork with the designer's own spacing.</span></li>
+  <li><b>Create the drafts</b><span>Each language becomes a draft campaign with the same name as the English, marked with its language, so the set shows as one send in Campaign mode.</span></li>
+</ol>
+
+<h2 id="designer">What the designer supplies</h2>
+<ul class="plain">
+  <li><b>One blank per image that has text</b>, exported at exactly the same pixel size as the English image, with the same slice number at the end of the file name. An image with no text (a logo header, a product photo) needs no blank.</li>
+  <li><b>All translatable text removed.</b> Text left in a blank stays as drawn, in English, in every language version. This can be on purpose (a signature such as "Founder of Thirsty Girl", ounce and millilitre labels on a diagram). The run lists every piece of text it saw and did not redraw, so nothing is left by accident.</li>
+  <li><b>A little spare room.</b> Translations run longer than English, German most of all. Extra background below and beside the text gives them somewhere to go.</li>
+  <li><b>The brand's font files</b> (.ttf or .otf). They are used to draw the text and are never uploaded to Media.</li>
+</ul>
+<p>Logos, wordmarks and lettering on a photographed product are artwork, not text. They are left alone.</p>
+
+<h2 id="layouts">Which emails it can do</h2>
+<div class="tablewrap"><table>
+  <tr><th>The English campaign</th><th>Result</th></tr>
+  <tr><td>Built in the visual editor, English, one list, a name that follows the naming standard</td><td>Required. Any other campaign is refused</td></tr>
+  <tr><td>Image text that is left-aligned in one column</td><td>Translated and redrawn</td></tr>
+  <tr><td>Text blocks, headings and buttons</td><td>Translated in place. Links, personalization and formatting are kept exactly</td></tr>
+  <tr><td>Image text that is centred, right-aligned or in more than one column</td><td>Refused, naming the image</td></tr>
+  <tr><td>Image text in more than one colour within one image</td><td>Refused, naming the image</td></tr>
+  <tr><td>An image with text but no blank</td><td>Refused, naming the image</td></tr>
+  <tr><td>A raw HTML block or an avatar block</td><td>Refused</td></tr>
+  <tr><td>A plain-text version filled in on the English campaign</td><td>Refused. Clear it first</td></tr>
+</table></div>
+<p class="note">A refusal for the layout stops all four languages, because the layout is the same in every language. Centred and multi-column text are planned for later.</p>
+
+<h2 id="translation">What is translated and what stays in English</h2>
+<div class="tablewrap"><table>
+  <tr><th>Translated</th><th>Kept exactly as in the English</th></tr>
+  <tr><td>Text drawn in images that have a blank</td><td>Brand names</td></tr>
+  <tr><td>Text blocks, headings and button labels</td><td>Product names, as the store shows them in that language</td></tr>
+  <tr><td>Subject and preheader</td><td>@handles, web addresses, email addresses and promo codes</td></tr>
+  <tr><td>Image descriptions (alt text)</td><td>The digits of every number, and a measurement's unit (oz, ml, g, %). A time of day may be written the local way (3 PM as 15 Uhr)</td></tr>
+  <tr><td></td><td>Links and personalization such as the first name</td></tr>
+</table></div>
+<p>Tone follows the <a href="/admin/docs/translation-standard#tone" target="_blank" rel="noopener">Translation Standard</a>: Spanish, Italian and German are informal, French is formal ("vous"). Its wording rules apply too, for example the Italian "Shop Now" button is always "ACQUISTA ADESSO". French gets its non-breaking spaces before <code>! ? : ;</code>. One rule of the standard is not applied: a local time is not added beside an event time, so an email that names a time needs that added by hand.</p>
+<p>A translation that changes a link, a personalization tag, a number or a kept term is thrown out and that language is refused.</p>
+
+<h2 id="fit">When a translation is too long</h2>
+<ol class="flow">
+  <li><b>Use the spare room</b><span>Text may wrap onto more lines and move the blocks below it down into free background.</span></li>
+  <li><b>Shorten the wording</b><span>If it still does not fit, the translation is rewritten shorter, up to two times. Both versions are listed so a translator can see what changed.</span></li>
+  <li><b>Reduce the size slightly</b><span>If it still does not fit, the type is reduced in small steps, never below 92% of the designer's size.</span></li>
+  <li><b>Refuse</b><span>If it still does not fit, that language is refused. The others are still built.</span></li>
+</ol>
+<p>Text never runs over artwork or off the image.</p>
+
+<h2 id="drafts">What a language draft carries over</h2>
+<div class="tablewrap"><table>
+  <tr><th>Item</th><th>In the language draft</th></tr>
+  <tr><td>Name, list, From, tags, headers, template</td><td>The same as the English</td></tr>
+  <tr><td>Journey settings (evergreen, delay)</td><td>The same as the English</td></tr>
+  <tr><td>Audience and skip settings (Smart Sending, the 60-day toggle, Audience, promo step)</td><td>The same as the English</td></tr>
+  <tr><td>Language</td><td>Set to the draft's language, so it sends only to people with that language</td></tr>
+  <tr><td>Images</td><td>New images in Media, named with the language, tagged with the brand</td></tr>
+  <tr><td>Schedule</td><td>Not carried. A draft has no send time</td></tr>
+  <tr><td>Status</td><td>Always Draft</td></tr>
+</table></div>
+
+<h2 id="existing">If a language version already exists</h2>
+<p>A language that already has a version of the campaign, in any status, is skipped. Language clone never changes an existing campaign.</p>
+<p>The drafts do not follow later edits to the English. If the English changes after its language versions were made, delete the language drafts and clone again.</p>
+
+<h2 id="before-starting">Before starting a language draft</h2>
+<ul class="plain">
+  <li><b>A translator reviews it.</b> Until the team is confident in the results, every language draft is read by its translator before it is started.</li>
+  <li><b>Run Inspect</b>, as for any campaign.</li>
+  <li><b>Check the notes from the run</b>: text that was left in English on purpose, lines that were shortened, and any size reduction.</li>
+</ul>
+<div class="warn"><b>A draft is not approved because it was generated.</b><p>The checks catch broken links, changed numbers and text that does not fit. They do not judge whether a sentence sounds right to a native speaker.</p></div>
+</div>
+</body>
+</html>
