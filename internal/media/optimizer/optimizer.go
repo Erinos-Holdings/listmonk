@@ -94,9 +94,7 @@ func Optimize(raw []byte, ext string) (Image, error) {
 		Height:      img.Bounds().Dy(),
 	}
 
-	if img.Bounds().Dx() > MaxImageWidth {
-		img = imaging.Resize(img, MaxImageWidth, 0, imaging.Lanczos)
-	}
+	img = ResizeToMaxWidth(img)
 
 	// Palette-quantized PNG: the strongest email-safe encoding for flat
 	// graphics, and the only lossy candidate that preserves transparency.
@@ -116,6 +114,17 @@ func Optimize(raw []byte, ext string) (Image, error) {
 	}
 
 	return best, nil
+}
+
+// ResizeToMaxWidth is the one resize of a still image: down to MaxImageWidth when wider (aspect
+// kept, Lanczos), never upsized, never re-encoded. Optimize and the Language clone upload route
+// (integrations LANGUAGE-CLONE-BUTTON-SPEC B2, Q12: resize only, never recompress) both call it, so
+// Media and the text-free images cannot drift.
+func ResizeToMaxWidth(img image.Image) image.Image {
+	if img.Bounds().Dx() > MaxImageWidth {
+		return imaging.Resize(img, MaxImageWidth, 0, imaging.Lanczos)
+	}
+	return img
 }
 
 // optimizeAnimatedGIF resizes an over-wide animation frame by frame:

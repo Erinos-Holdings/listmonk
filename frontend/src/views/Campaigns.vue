@@ -607,7 +607,9 @@
           <!-- Fork (naming standard, NAMING-STANDARD-SPEC D7/D3) -- the copy is `Clone<N> <name>`
                (naming.mjs::cloneName), the input limited to 30 with the hint and count; over 30 the
                server refuses on save (no silent truncation). -->
-          <a v-if="$can('campaigns:manage')" href="#" @click.prevent="promptClone(props.row)"
+          <!-- Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the glyph asks langClone.mjs::cloneEntry: today's
+               prompt, or (campaigns:lang_clone on a visual English row) the Standard / Language clone dialog. -->
+          <a v-if="$can('campaigns:manage')" href="#" @click.prevent="onClone(props.row)"
             data-cy="btn-clone" :aria-label="$t('globals.buttons.clone')">
             <b-tooltip :label="$t('globals.buttons.clone')" type="is-dark" append-to-body>
               <b-icon icon="file-multiple-outline" size="is-small" />
@@ -664,6 +666,13 @@
         :audiences="serverConfig.audiences || []" :brands="brandRows"
         @saved="onGroupEditSaved" @changed="getCampaigns" @busy="onGroupEditBusy" @close="closeGroupEdit" />
     </b-modal>
+
+    <!-- Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the Clone dialog (Standard clone / Language clone). -->
+    <b-modal scroll="keep" :aria-modal="true" :active="!!langCloneRow" :width="900"
+      :can-cancel="['escape', 'x']" @close="closeLangClone">
+      <lang-clone-dialog v-if="langCloneRow" :campaign="langCloneRow" @standard="onStandardClone"
+        @close="closeLangClone" />
+    </b-modal>
   </section>
 </template>
 
@@ -677,7 +686,9 @@ import EmptyPlaceholder from '../components/EmptyPlaceholder.vue';
 import GroupActionModal from '../components/GroupActionModal.vue';
 import GroupEditModal from '../components/GroupEditModal.vue';
 import InspectButton from '../components/InspectButton.vue';
+import LangCloneDialog from '../components/LangCloneDialog.vue';
 import { isSendPlus } from '../langs';
+import { cloneEntry } from '../langClone.mjs'; // eslint-disable-line import/extensions
 import {
   cloneAttribs, hasEnSplit, enSplit, skipSplitOf, smartSendingOf, toSendOf, audienceMembersOf,
 } from '../audience-box.mjs'; // eslint-disable-line import/extensions
@@ -747,6 +758,7 @@ export default Vue.extend({
     GroupActionModal,
     GroupEditModal,
     InspectButton,
+    LangCloneDialog,
   },
 
   // Fork (global brand, integrations GLOBAL-BRAND-SPEC D4/D7).
@@ -800,6 +812,8 @@ export default Vue.extend({
       // Integrations CAMPAIGN-GROUP-EDIT-SPEC D11 -- the group Edit form's state (anchor, the GET's
       // members / fields / review_enabled, the set brand's row), or null.
       groupEdit: null,
+      // Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the row whose Clone dialog is open, or null.
+      langCloneRow: null,
       inspectPollID: null,
       inspectPolling: false,
       // PAGE-STATE-SPEC D7 -- true while a restored list id awaits validation (mounted).
@@ -1380,6 +1394,26 @@ export default Vue.extend({
     // D2 -- a member row of an expanded group (it holds the Edit placeholder).
     isGroupMember(row) {
       return !!row && this.expandedMemberIds.has(row.id);
+    },
+
+    // Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the Clone glyph: today's prompt, or the dialog.
+    onClone(row) {
+      if (cloneEntry(row, (p) => this.$can(p)) === 'dialog') {
+        this.langCloneRow = row;
+        return;
+      }
+      this.promptClone(row);
+    },
+
+    // B8 -- the dialog's Standard clone: closes it and opens today's name prompt, as it is.
+    onStandardClone() {
+      const row = this.langCloneRow;
+      this.langCloneRow = null;
+      this.promptClone(row);
+    },
+
+    closeLangClone() {
+      this.langCloneRow = null;
     },
 
     // D7 -- the clone prompt: `Clone<N> <name>`, N over every campaign whose name carries the base

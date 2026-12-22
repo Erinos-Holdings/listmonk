@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<!-- Language Clone: how an English image-based email gets its Spanish, French, German and Italian draft versions from the designer's text-free images, for Marketing. Source of every rule: integrations listmonk/LANGUAGE-CLONE-SPEC.md (Part A) and lib/language-clone/. Written before the first live run (2026-12-21): the Status section says so and is updated at the release record, and again when the Marketing button (the spec's Part B) ships. Listed in the Documentation library (frontend/src/docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
+<!-- Language Clone: how an English image-based email gets its Spanish, French, German and Italian draft versions from the designer's text-free images, for Marketing. Source of every rule: integrations listmonk/LANGUAGE-CLONE-SPEC.md (Part A), listmonk/LANGUAGE-CLONE-BUTTON-SPEC.md (the Clone dialog) and lib/language-clone/. The Status section names who can use the dialog; update it when campaigns:lang_clone is granted. Listed in the Documentation library (frontend/src/docsLibrary.mjs), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). Refresh by editing this file and releasing the fork. -->
 <title>Language Clone</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -81,11 +81,39 @@ td:first-child{font-weight:600}
   <div class="card"><h3>When it can't</h3><p>It refuses, and says which image and why, instead of producing a draft that looks wrong.</p></div>
 </div>
 
-<h2 id="status">Status and how to ask for one</h2>
+<h2 id="status">Status and who can use it</h2>
 <div class="callout">
-  <p><b>There is no Language clone button yet.</b> Today a language clone is run for you: ask Robbie, naming the English campaign and where the designer's blanks are. A button on the campaign page, with a screen for the brand's fonts and kept-in-English terms, is planned as the next step.</p>
-  <p>The first language clone ran on Dec 21, 2026, on the Thirsty Girl "First order" email. It created four drafts with the same name as the English: Spanish, French, German and Italian. They are waiting for their translators' review and have not been started.</p>
+  <p><b>Language clone is a choice in the Clone dialog.</b> On the Campaigns list, the Clone icon of an English email built in the visual editor opens a dialog with two choices: <b>Standard clone</b> (the copy under a new name, exactly as before) and <b>Language clone</b>. Only people whose role holds the <code>campaigns:lang_clone</code> permission see the dialog; everyone else, and every other campaign, gets the usual Clone name box.</p>
+  <p>At release the permission is given to no role. It is switched on by granting it to a role, one person's role first. Until then a language clone can still be run for you: ask Robbie, naming the English campaign and where the designer's text-free images are.</p>
+  <p>The brand's font files are placed for it once per brand. A brand with no fonts placed is refused by name before anything is paid for.</p>
+  <p>The first language clone ran on Dec 21, 2026, on the Thirsty Girl "First order" email. It created four drafts with the same name as the English: Spanish, French, German and Italian.</p>
 </div>
+
+<h2 id="using">Using Language clone</h2>
+<ol class="flow">
+  <li><b>Open it</b><span>Click the Clone icon on the English campaign's row and choose Language clone. No name is asked: each language version has the English campaign's name.</span></li>
+  <li><b>Drop the text-free images</b><span>Drop the designer's files anywhere on the first step; each goes to the English image it matches. If a file name has no slice number and the automatic match cannot place it, drop that one file onto its slot to put it there. To replace a file, drop the new one again; each kept file has Remove.</span></li>
+  <li><b>Read the tracker</b><span>The left column numbers the English images in email order; the right column has a slot for each, with its state. Text blocks, headings and buttons show as thin grey rows: they are translated automatically, with nothing to upload. Above the tracker is the count, for example "3 of 5 matched". This check is free: nothing is translated yet.</span></li>
+  <li><b>Choose the languages and run the trial</b><span>All four are ticked. A language that already has a version shows "exists" and cannot be ticked. Run trial makes nothing yet; it takes 1 to 4 minutes, and you can close the dialog and come back to it.</span></li>
+  <li><b>Read the trial</b><span>It shows each pairing, anything refused and why, the English as it was read, and a tab per language: a preview of the whole email, every translated string beside its English, lines that were shortened (both versions), any size reduction, text left in English and terms kept in English.</span></li>
+  <li><b>Create drafts</b><span>Tick the languages to create and click Create drafts. Each becomes a draft with a link to it, built from exactly what the trial showed, with no new translation. A language left unticked can be created later from the same trial.</span></li>
+</ol>
+<div class="tablewrap"><table>
+  <tr><th>Slot state</th><th>What it means</th></tr>
+  <tr><td>Matched</td><td>The text-free image belongs to this English image</td></tr>
+  <tr><td>Same image number, wrong size</td><td>The file's slice number names this image but its pixel size differs (both sizes are shown). Export it again at the English image's size. A file you dropped onto the slot blocks the trial in this state</td></tr>
+  <tr><td>A different picture from the English image</td><td>The file differs from the English image by more than its text. Blocks the trial</td></tr>
+  <tr><td>Two files match this image</td><td>Remove one of the two files named. Blocks the trial</td></tr>
+  <tr><td>The image's layout reason</td><td>The text in this image is centred, right-aligned, in columns or in more than one colour (see <a href="#layouts">Which emails it can do</a>). Blocks the trial</td></tr>
+  <tr><td>No text-free image — fine only if this image has no text</td><td>Nothing was supplied for this image. Fine for a logo header or a photo; an image with text here is refused by the trial</td></tr>
+</table></div>
+<p>A file that matches no image in the email is listed under the tracker and ignored.</p>
+<ul class="plain">
+  <li><b>A trial lasts 7 days.</b> After that, run it again to create drafts.</li>
+  <li><b>If the English campaign is edited after the trial,</b> Create drafts is refused: run the trial again. A running automation's sends do not count as an edit.</li>
+  <li><b>Text-free images are kept with the campaign</b> and shown again when the dialog is reopened, until you remove them. They are never put in Media.</li>
+  <li><b>One trial at a time per campaign.</b> Reopening the dialog shows the latest trial, with a link back to the first step.</li>
+</ul>
 
 <h2 id="how-it-works">How it works</h2>
 <ol class="flow">
@@ -100,6 +128,7 @@ td:first-child{font-weight:600}
 <h2 id="designer">What the designer supplies</h2>
 <ul class="plain">
   <li><b>One blank per image that has text</b>, exported at exactly the same pixel size as the English image, with the same slice number at the end of the file name. An image with no text (a logo header, a product photo) needs no blank.</li>
+  <li><b>Dropped into the Clone dialog, never uploaded to Media.</b> The text-free images are kept with the campaign, privately. They are best exported 1200 pixels wide, the width Media gives the English images; a wider file is reduced to 1200 pixels without recompressing it, and a file over 4 MB after that is refused.</li>
   <li><b>All translatable text removed.</b> Text left in a blank stays as drawn, in English, in every language version. This can be on purpose (a signature such as "Founder of Thirsty Girl", ounce and millilitre labels on a diagram). The run lists every piece of text it saw and did not redraw, so nothing is left by accident.</li>
   <li><b>A little spare room.</b> Translations run longer than English, German most of all. Extra background below and beside the text gives them somewhere to go.</li>
   <li><b>The brand's font files</b> (.ttf or .otf). They are used to draw the text and are never uploaded to Media.</li>

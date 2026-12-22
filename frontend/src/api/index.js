@@ -719,6 +719,46 @@ export const generateAltsDraft = async (snapshot) => http.post(
   { camelCase: false, disableToast: true },
 );
 
+// integrations LANGUAGE-CLONE-BUTTON-SPEC B2/B8: the Clone dialog's Language clone, relayed by the
+// fork to the review Lambda (campaigns:lang_clone + manage access to the campaign). The Lambda's
+// JSON verbatim (camelCase: false); quiet -- the dialog shows every refusal as text
+// (langClone.mjs::errorText), never a toast.
+export const getLangCloneCheck = async (id) => http.get(
+  `/api/campaigns/${id}/lang-clone/check`,
+  { camelCase: false, disableToast: true },
+);
+
+export const uploadLangCloneBlank = async (id, file, slot) => {
+  const data = new FormData();
+  data.append('file', file);
+  if (slot) {
+    data.append('slot', slot);
+  }
+  return http.post(`/api/campaigns/${id}/lang-clone/blanks`, data, { camelCase: false, disableToast: true });
+};
+
+export const deleteLangCloneBlank = async (id, fileId) => http.delete(
+  `/api/campaigns/${id}/lang-clone/blanks/${encodeURIComponent(fileId)}`,
+  { camelCase: false, disableToast: true },
+);
+
+export const startLangClone = async (id, langs) => http.post(
+  `/api/campaigns/${id}/lang-clone`,
+  { langs },
+  { camelCase: false, disableToast: true },
+);
+
+export const getLangCloneStatus = async (id, jobId) => http.get(
+  `/api/campaigns/${id}/lang-clone`,
+  { params: jobId ? { job: jobId } : {}, camelCase: false, disableToast: true },
+);
+
+export const confirmLangClone = async (id, jobId, langs) => http.post(
+  `/api/campaigns/${id}/lang-clone/${encodeURIComponent(jobId)}/confirm`,
+  { langs },
+  { camelCase: false, disableToast: true },
+);
+
 // integrations DOCS-ASK-SPEC §3.4: the Documentation page's "Ask the docs" -- one question, one
 // answer (POST /api/docs/ask, the review Lambda's `{mode: "docs"}`); the Lambda's JSON verbatim.
 // Quiet: a failure is the column's own line, never a toast. The per-call timeout (30 s) is above the

@@ -230,7 +230,7 @@ func RequestAltsSnapshot(cfg ReviewConfig, snapshot json.RawMessage) (json.RawMe
 // postAlts is the one signing and relay helper for both alt bodies (ALT-ON-INSERT-SPEC D4): the
 // review.Sign headers over the body, a 200 relayed verbatim, anything else an error.
 func postAlts(cfg ReviewConfig, body []byte) (json.RawMessage, error) {
-	return postSigned(cfg, body, altsClient)
+	return postSigned(cfg, body, altsClient, maxAltsResponseBytes)
 }
 
 // DocsAskTimeout is the Docs Ask client timeout (integrations DOCS-ASK-SPEC §3.1, S1): above the
@@ -265,12 +265,14 @@ func RequestDocsAsk(cfg ReviewConfig, question, lang string, docs []DocPage, app
 	}{"docs", question, lang, docs, app}); err != nil {
 		return nil, err
 	}
-	return postSigned(cfg, bytes.TrimSpace(buf.Bytes()), docsAskClient)
+	return postSigned(cfg, bytes.TrimSpace(buf.Bytes()), docsAskClient, maxAltsResponseBytes)
 }
 
 // postSigned signs body (review.Sign headers), POSTs it to the review Lambda through client (or
-// cfg.Client) and returns a 200's JSON verbatim; anything else is an error.
-func postSigned(cfg ReviewConfig, body []byte, client *http.Client) (json.RawMessage, error) {
+// cfg.Client) and returns a 200's JSON verbatim; anything else is an error. limit caps the answer
+// read (integrations LANGUAGE-CLONE-BUTTON-SPEC B1: the alt and docs callers pass 1 MiB, the
+// Language clone's job image route 6 MiB); an answer cut at the limit is not JSON, so an error.
+func postSigned(cfg ReviewConfig, body []byte, client *http.Client, limit int64) (json.RawMessage, error) {
 	if cfg.URL == "" {
 		return nil, ErrReviewNotConfigured
 	}
@@ -294,7 +296,7 @@ func postSigned(cfg ReviewConfig, body []byte, client *http.Client) (json.RawMes
 		return nil, err
 	}
 	defer resp.Body.Close()
-	out, err := io.ReadAll(io.LimitReader(resp.Body, maxAltsResponseBytes))
+	out, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if err != nil {
 		return nil, err
 	}

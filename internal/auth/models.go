@@ -88,6 +88,11 @@ const (
 	// auth.Perm's role-id bypass.
 	PermCampaignsResend = "campaigns:resend"
 
+	// Fork (integrations listmonk/LANGUAGE-CLONE-BUTTON-SPEC B2) -- the Clone dialog's Language clone:
+	// the eight /api/campaigns/:id/lang-clone routes, each with manage access to the campaign too.
+	// Granting it to a person's role is the feature's go-live (gate G8); no migration grants it.
+	PermCampaignsLangClone = "campaigns:lang_clone"
+
 	// Fork (brand health, BRAND-HEALTH-SPEC D10).
 	PermBrandsGet    = "brands:get"
 	PermBrandsManage = "brands:manage"

@@ -247,6 +247,17 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/campaigns/:id/reviews/previous", pm(hasID(a.GetCampaignReviewPrevious), "campaigns:review"))
 		g.POST("/api/campaigns/:id/reviews/dispositions", pm(hasID(a.PostReviewDispositions), "campaigns:manage_all", "campaigns:manage"))
 		g.PATCH("/api/campaigns/:id/reviews/:jobId", pm(hasID(a.PatchCampaignReview), "campaigns:review"))
+		// integrations LANGUAGE-CLONE-BUTTON-SPEC B2: the Clone dialog's Language clone. campaigns:lang_clone
+		// only (each handler also checks manage access to the campaign); static segments (check,
+		// blanks) before :jobId.
+		g.GET("/api/campaigns/:id/lang-clone/check", pm(hasID(a.GetLangCloneCheck), "campaigns:lang_clone"))
+		g.POST("/api/campaigns/:id/lang-clone/blanks", pm(hasID(a.UploadLangCloneBlank), "campaigns:lang_clone"))
+		g.DELETE("/api/campaigns/:id/lang-clone/blanks/:fileId", pm(hasID(a.DeleteLangCloneBlank), "campaigns:lang_clone"))
+		g.GET("/api/campaigns/:id/lang-clone/blanks/:fileId/thumb", pm(hasID(a.GetLangCloneBlankThumb), "campaigns:lang_clone"))
+		g.POST("/api/campaigns/:id/lang-clone", pm(hasID(a.StartLangClone), "campaigns:lang_clone"))
+		g.GET("/api/campaigns/:id/lang-clone", pm(hasID(a.GetLangCloneStatus), "campaigns:lang_clone"))
+		g.GET("/api/campaigns/:id/lang-clone/:jobId/images/:name", pm(hasID(a.GetLangCloneJobImage), "campaigns:lang_clone"))
+		g.POST("/api/campaigns/:id/lang-clone/:jobId/confirm", pm(hasID(a.ConfirmLangClone), "campaigns:lang_clone"))
 		g.GET("/api/campaigns/:id", pm(hasID(a.GetCampaign), "campaigns:get_all", "campaigns:get"))
 		// Fork (campaign action log, integrations listmonk/CAMPAIGN-ACTION-LOG-SPEC D7): read-only; the
 		// per-campaign rows behind exactly GET /api/campaigns/:id's permissions (+ checkCampaignPerm in

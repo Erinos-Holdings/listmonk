@@ -43,7 +43,8 @@
             "campaigns:send",
             "campaigns:review",
             "campaigns:review_structure",
-            "campaigns:resend"
+            "campaigns:resend",
+            "campaigns:lang_clone"
         ]
     },
     {

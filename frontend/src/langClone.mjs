@@ -1,0 +1,172 @@
+// Fork (integrations listmonk/LANGUAGE-CLONE-BUTTON-SPEC B8) -- the pure helpers of the Clone
+// dialog's Language clone choice. The row glyph asks cloneEntry; the dialog lays out what
+// trackerView, dialogState and tickableLangs decide. Every rule the engine enforces is enforced
+// again by the review Lambda (checkPairing refuses a blocking slot before any model call): the
+// dialog's blocking rule is a convenience only (B5). Tested by langClone.test.mjs.
+
+export const CLONE_PERMISSION = 'campaigns:lang_clone';
+
+// The four languages a language clone builds (models.CampaignLangs minus en), in dialog order.
+export const CLONE_LANGS = Object.freeze(['es', 'fr', 'de', 'it']);
+
+// The tracker's slot states (the pairing check's own words, B5), each with its i18n key.
+export const SLOT_STATES = Object.freeze({
+  matched: 'campaigns.langClone.state.matched',
+  wrong_size: 'campaigns.langClone.state.wrongSize',
+  different_picture: 'campaigns.langClone.state.differentPicture',
+  two_files: 'campaigns.langClone.state.twoFiles',
+  outside_envelope: 'campaigns.langClone.state.outsideEnvelope',
+  empty: 'campaigns.langClone.state.empty',
+});
+
+// States that block Run trial whatever placed the file. A wrong size blocks only when the file was
+// assigned to the slot (a file placed by its number at the wrong size is shown and ignored).
+export const BLOCKING_STATES = Object.freeze(['different_picture', 'two_files', 'outside_envelope']);
+
+const LIVE_KINDS = ['Text', 'Heading', 'Button'];
+
+const langOf = (row) => {
+  const a = row && row.attribs;
+  const l = a && typeof a.lang === 'string' ? a.lang.trim() : '';
+  return l;
+};
+
+// A campaign row (never a group row) that is a visual campaign in English or with no language. A
+// member row of a set qualifies: an English campaign with one version already is a member.
+export function langCloneable(row) {
+  if (!row || typeof row !== 'object' || row.group === true) {
+    return false;
+  }
+  const type = row.contentType !== undefined ? row.contentType : row.content_type;
+  if (type !== 'visual') {
+    return false;
+  }
+  const l = langOf(row);
+  return l === '' || l === 'en';
+}
+
+// What the row's Clone glyph opens: 'dialog' (Standard clone / Language clone) only for a person
+// holding campaigns:lang_clone on a cloneable row; 'prompt' (today's name prompt) otherwise.
+export function cloneEntry(row, can) {
+  const allowed = typeof can === 'function' && !!can(CLONE_PERMISSION);
+  return allowed && langCloneable(row) ? 'dialog' : 'prompt';
+}
+
+// Whether one Image row blocks the trial.
+export function rowBlocks(row) {
+  if (!row || row.kind !== 'Image') {
+    return false;
+  }
+  if (BLOCKING_STATES.includes(row.state)) {
+    return true;
+  }
+  return row.state === 'wrong_size' && !!(row.file && row.file.assigned);
+}
+
+// The tracker's view of a check answer: every row in the email's order (Image rows numbered as the
+// check numbered them, Text / Heading / Button rows as thin rows), the matched count, the stored
+// files, the unmatched files, and whether anything blocks (with the reasons, as text).
+export function trackerView(check) {
+  const c = check && typeof check === 'object' ? check : {};
+  const rows = (Array.isArray(c.rows) ? c.rows : []).filter((r) => r && (r.kind === 'Image' || LIVE_KINDS.includes(r.kind)));
+  const images = rows.filter((r) => r.kind === 'Image');
+  const problems = (Array.isArray(c.problems) ? c.problems : []).map(String);
+  const blockedRows = images.filter(rowBlocks);
+  const matched = typeof c.matched === 'number' ? c.matched : images.filter((r) => r.state === 'matched').length;
+  return {
+    rows: rows.map((r) => (r.kind === 'Image'
+      ? {
+        ...r, live: false, blocks: rowBlocks(r), stateKey: SLOT_STATES[r.state] || SLOT_STATES.empty,
+      }
+      : { ...r, live: true, blocks: false })),
+    matched,
+    images: typeof c.images === 'number' ? c.images : images.length,
+    files: Array.isArray(c.files) ? c.files : [],
+    unmatched: Array.isArray(c.unmatched) ? c.unmatched : [],
+    problems,
+    blocks: problems.length > 0 || blockedRows.length > 0,
+    blockedSlots: blockedRows.map((r) => r.n),
+  };
+}
+
+// The languages the trial may be asked for: the four, minus those that already have a version.
+export function tickableLangs(check, langs = CLONE_LANGS) {
+  const existing = new Set(((check && check.langs && check.langs.existing) || []).map(String));
+  return langs.map((lang) => ({ lang, exists: existing.has(lang), tickable: !existing.has(lang) }));
+}
+
+// The dialog's step from a status answer (null = no job): 'choose' (step 1), 'trial' (running),
+// 'report' (ready: steps 2 and 3), 'failed'.
+export function dialogState(status) {
+  if (!status || typeof status !== 'object' || !status.jobId) {
+    return { step: 'choose', polling: false };
+  }
+  const s = status.state;
+  if (s === 'running') {
+    return { step: 'trial', polling: true };
+  }
+  if (s === 'creating') {
+    return { step: 'report', polling: true };
+  }
+  if (s === 'failed') {
+    return { step: 'failed', polling: false };
+  }
+  return { step: 'report', polling: false };
+}
+
+// A job's languages for step 3: each built language not yet created by this job can be ticked; a
+// created language carries its draft id; a create failure its message. Refused / skipped languages
+// carry their reason and cannot be confirmed.
+export function confirmLangs(status) {
+  const report = (status && status.report) || {};
+  const created = Array.isArray(status && status.created) ? status.created : [];
+  const seen = new Set();
+  return (Array.isArray(report.languages) ? report.languages : []).filter((l) => {
+    if (!l || seen.has(l.lang)) {
+      return false;
+    }
+    seen.add(l.lang);
+    return true;
+  }).map((l) => {
+    const done = created.filter((c) => c && c.lang === l.lang);
+    const ok = done.find((c) => typeof c.campaignId === 'number');
+    const failed = done.find((c) => c.error);
+    return {
+      lang: l.lang,
+      status: l.status,
+      reason: l.reason || '',
+      campaignId: ok ? ok.campaignId : null,
+      error: !ok && failed ? String(failed.error) : '',
+      confirmable: l.status === 'built' && !ok && !failed,
+    };
+  });
+}
+
+// The job image a language's preview is (B6: one stacked full-campaign image per language).
+export function previewOf(status, lang) {
+  const imgs = Array.isArray(status && status.images) ? status.images : [];
+  const p = imgs.find((i) => i && i.kind === 'preview' && i.lang === lang);
+  return p ? p.name : null;
+}
+
+// The fork's two image routes (B2): bytes, behind the person's access to the campaign.
+export function thumbUrl(root, campaignId, fileId) {
+  return `${String(root || '').replace(/\/+$/, '')}/api/campaigns/${campaignId}/lang-clone/blanks/${encodeURIComponent(fileId)}/thumb`;
+}
+
+export function jobImageUrl(root, campaignId, jobId, name) {
+  return `${String(root || '').replace(/\/+$/, '')}/api/campaigns/${campaignId}/lang-clone/${encodeURIComponent(jobId)}/images/${encodeURIComponent(name)}`;
+}
+
+// An error's text for the dialog: the fork's message (a refusal carries the engine's words), else
+// the HTTP status.
+export function errorText(e) {
+  const r = e && e.response;
+  if (r && r.data && typeof r.data.message === 'string' && r.data.message) {
+    return r.data.message;
+  }
+  if (r && r.status) {
+    return `HTTP ${r.status}`;
+  }
+  return e && e.message ? String(e.message) : 'error';
+}
