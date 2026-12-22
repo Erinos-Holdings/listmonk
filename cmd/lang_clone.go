@@ -2,7 +2,7 @@ package main
 
 // Fork (integrations listmonk/LANGUAGE-CLONE-BUTTON-SPEC B2) -- the Clone dialog's Language clone.
 // Eight relay routes to the review Lambda's signed clone modes. Each needs campaigns:lang_clone (the
-// route) AND manage access to the campaign (checkCampaignPerm, first in every handler). The fork
+// route) AND manage access to the campaign (langClonePerm, first in every handler). The fork
 // validates shape only and stores nothing; the Lambda repeats every check and owns the rest. The
 // campaign id in the path is the boundary: the Lambda builds every bucket key from it.
 //
@@ -156,13 +156,25 @@ func (a *App) langCloneRelayImage(c echo.Context, req any, limit int64) error {
 
 func badLangClone(msg string) error { return echo.NewHTTPError(http.StatusBadRequest, msg) }
 
+// langClonePerm is every route's first check (B2): campaigns:manage_all or campaigns:manage, then
+// manage access to the campaign. checkCampaignPerm alone is not enough: past manage_all it checks
+// only the campaign's lists against the user's get-or-manage lists, and these routes' pm() names
+// campaigns:lang_clone only (integrations stage-4 review S4-1).
+func (a *App) langClonePerm(id int, c echo.Context) error {
+	u := auth.GetUser(c)
+	if !u.HasPerm(auth.PermCampaignsManageAll) && !u.HasPerm(auth.PermCampaignsManage) {
+		return echo.NewHTTPError(http.StatusForbidden, a.i18n.Ts("globals.messages.permissionDenied", "name", auth.PermCampaignsManage))
+	}
+	return a.checkCampaignPerm(auth.PermTypeManage, id, c)
+}
+
 // langCloneBy is the signed-in username the Lambda records on an upload, a trial and a confirm.
 func langCloneBy(c echo.Context) string { return auth.GetUser(c).Username }
 
 // GetLangCloneCheck (GET /api/campaigns/:id/lang-clone/check) relays clone-check.
 func (a *App) GetLangCloneCheck(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	return a.langCloneRelayJSON(c, map[string]any{"mode": "clone-check", "campaignId": id})
@@ -202,7 +214,7 @@ func langCloneSize(raw []byte) ([]byte, string) {
 // sizes the file and signs clone-upload with its bytes, its name, the slot and the username.
 func (a *App) UploadLangCloneBlank(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, langCloneMaxUpload+(1<<20))
@@ -243,7 +255,7 @@ func (a *App) UploadLangCloneBlank(c echo.Context) error {
 // DeleteLangCloneBlank (DELETE /api/campaigns/:id/lang-clone/blanks/:fileId) signs clone-remove.
 func (a *App) DeleteLangCloneBlank(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	fileID := c.Param("fileId")
@@ -257,7 +269,7 @@ func (a *App) DeleteLangCloneBlank(c echo.Context) error {
 // (kind blank): a JPEG at most 400 px wide, made by the clone function.
 func (a *App) GetLangCloneBlankThumb(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	fileID := c.Param("fileId")
@@ -270,7 +282,7 @@ func (a *App) GetLangCloneBlankThumb(c echo.Context) error {
 // StartLangClone (POST /api/campaigns/:id/lang-clone {langs}) signs clone-start with the username.
 func (a *App) StartLangClone(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	langs, err := langCloneLangs(c)
@@ -283,7 +295,7 @@ func (a *App) StartLangClone(c echo.Context) error {
 // GetLangCloneStatus (GET /api/campaigns/:id/lang-clone, optional ?job=) relays clone-status.
 func (a *App) GetLangCloneStatus(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	req := map[string]any{"mode": "clone-status", "campaignId": id}
@@ -300,7 +312,7 @@ func (a *App) GetLangCloneStatus(c echo.Context) error {
 // (kind job); the response limit is 6 MiB (a preview is at most 3 MB, base64 in JSON).
 func (a *App) GetLangCloneJobImage(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	jobID, name := c.Param("jobId"), c.Param("name")
@@ -313,7 +325,7 @@ func (a *App) GetLangCloneJobImage(c echo.Context) error {
 // ConfirmLangClone (POST /api/campaigns/:id/lang-clone/:jobId/confirm {langs}) signs clone-confirm.
 func (a *App) ConfirmLangClone(c echo.Context) error {
 	id := getID(c)
-	if err := a.checkCampaignPerm(auth.PermTypeManage, id, c); err != nil {
+	if err := a.langClonePerm(id, c); err != nil {
 		return err
 	}
 	jobID := c.Param("jobId")

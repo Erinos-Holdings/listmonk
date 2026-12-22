@@ -3,7 +3,8 @@ package main
 // Fork -- integrations listmonk/LANGUAGE-CLONE-BUTTON-SPEC B-I8 (the permission half): each of the
 // eight routes needs campaigns:lang_clone AND manage access to the campaign. A user without the
 // permission -> 403 on all eight; with it but without access to the campaign's list -> 403 on all
-// eight; with both (and the review URL empty) -> 503, the first thing past the checks. Runs with
+// eight; with it and list read access but no campaigns:manage -> 403 on all eight (stage-4 S4-1);
+// with both (and the review URL empty) -> 503, the first thing past the checks. Runs with
 // LISTMONK_TEST_PG (newLinkHarness skips without it). The stub-door half is lang_clone_test.go.
 
 import (
@@ -37,6 +38,8 @@ func TestLangClonePermissionDB(t *testing.T) {
 	}{
 		{"no lang_clone (manage_all)", baUser([]string{"campaigns:manage_all", "campaigns:get_all", "campaigns:manage"}), http.StatusForbidden},
 		{"lang_clone without access to the campaign", listOnly("campaigns:lang_clone", "campaigns:manage", "campaigns:get"), http.StatusForbidden},
+		// S4-1: list read access passes checkCampaignPerm; without campaigns:manage the route refuses.
+		{"lang_clone + campaigns:get + lists:get_all (no manage)", baUser([]string{"campaigns:lang_clone", "campaigns:get", "lists:get_all"}), http.StatusForbidden},
 		{"lang_clone and manage_all", baUser([]string{"campaigns:lang_clone", "campaigns:manage_all"}), http.StatusServiceUnavailable},
 	}
 	routes := lcRoutes(t)
