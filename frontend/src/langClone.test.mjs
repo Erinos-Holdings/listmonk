@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BLOCKING_STATES, cloneEntry, confirmLangs, dialogState, dragHasFiles, langCloneable, noTextTickable, openSlots,
+  BLOCKING_STATES, cloneEntry, confirmLangs, createProgress, dialogState, dragHasFiles, langCloneable, noTextTickable, openSlots,
   previewOf, rowBlocks, tickableLangs, trackerView, trialProgress,
 } from './langClone.mjs'; // eslint-disable-line import/extensions
 
@@ -120,11 +120,24 @@ test('Run trial waits for every image to be matched or ticked "no text"', () => 
   assert.deepEqual(v.rows.map((r) => noTextTickable(r)), [false, false, true, true, false]);
 });
 
-test('the trial bar: a known progress line is a step of 3 + 2 per language', () => {
-  assert.deepEqual(trialProgress('starting', ['es', 'fr']), { n: 1, total: 7 });
-  assert.deepEqual(trialProgress('reading the images', ['es', 'fr']), { n: 3, total: 7 });
-  assert.deepEqual(trialProgress('translating fr', ['es', 'fr']), { n: 6, total: 7 });
-  assert.deepEqual(trialProgress('fitting fr', ['es', 'fr']), { n: 7, total: 7 });
+test('the trial bar: the share of the run already finished, by each step\'s weight', () => {
+  const four = ['es', 'fr', 'de', 'it'];
+  // 32 before the languages, 17 per language: 100 for four.
+  assert.deepEqual(trialProgress('starting', four), { pct: 0 });
+  assert.deepEqual(trialProgress('reading the images', four), { pct: 5 });
+  assert.deepEqual(trialProgress('matching the type', four), { pct: 20 });
+  assert.deepEqual(trialProgress('translating es', four), { pct: 32 });
+  assert.deepEqual(trialProgress('fitting es', four), { pct: 39 });
+  assert.deepEqual(trialProgress('fitting it', four), { pct: 90 });
+  // One language: the same steps over a smaller total, and it only ever rises.
+  const one = ['starting', 'reading the campaign', 'reading the images', 'matching the type', 'reading the glossary',
+    'translating de', 'fitting de'].map((p) => trialProgress(p, ['de']).pct);
+  assert.deepEqual(one, [...one].sort((a, b) => a - b));
+  assert.ok(one[one.length - 1] < 100);
+  assert.deepEqual(createProgress('created 2 of 4'), { n: 2, total: 4 });
+  assert.deepEqual(createProgress('created 9 of 4'), { n: 4, total: 4 });
+  assert.equal(createProgress('creating drafts'), null);
+  assert.equal(createProgress(null), null);
   // Unknown line or unknown languages (a reopened dialog): indeterminate.
   assert.equal(trialProgress('something else', ['es']), null);
   assert.equal(trialProgress('starting', []), null);

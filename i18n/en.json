@@ -564,7 +564,7 @@
     "campaigns.langClone.checkingMatches": "Checking the matches…",
     "campaigns.langClone.needAll": "Run trial is available when every image is matched or ticked as having no text. Still open: {slots}.",
     "campaigns.langClone.notFiles": "That was a link, not a file. Files dragged from the Box website can't be read here: drag them from Box Drive in Explorer or Finder, or download them first.",
-    "campaigns.langClone.trialStep": "Step {n} of {total}",
+    "campaigns.langClone.createdCount": "{n} of {total} created",
     "campaigns.langClone.checking": "Checking…",
     "campaigns.langClone.adding": "Adding:",
     "campaigns.langClone.unmatched": "These files match no image in this email (ignored):",

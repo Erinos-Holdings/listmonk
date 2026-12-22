@@ -105,18 +105,40 @@ export function noTextTickable(row) {
   return !!row && !row.live && row.state !== 'matched' && !row.blocks;
 }
 
-// A running trial's place among its steps, from the function's progress line and the languages
-// asked for: starting, reading the campaign, reading the images, then translating and fitting each
-// language. null when the line or the languages are unknown (the bar is then indeterminate).
+// A running trial's completion, from the function's progress line and the languages asked for.
+// Each step has a weight for how long it usually takes (the image read and the per-language work
+// are most of a run); pct is the weight of the steps already finished, so it is 0 while the first
+// step runs and never 100 while anything runs. null when the line or the languages are unknown.
+const TRIAL_STEPS = Object.freeze([
+  ['starting', 2], ['reading the campaign', 3], ['reading the images', 15], ['matching the type', 10], ['reading the glossary', 2],
+]);
+const TRANSLATE_WEIGHT = 7;
+const FIT_WEIGHT = 10;
+
 export function trialProgress(progress, langs) {
   const ls = Array.isArray(langs) ? langs : [];
   if (typeof progress !== 'string' || !ls.length) {
     return null;
   }
-  const steps = ['starting', 'reading the campaign', 'reading the images'];
-  ls.forEach((l) => steps.push(`translating ${l}`, `fitting ${l}`));
-  const i = steps.indexOf(progress.trim());
-  return i < 0 ? null : { n: i + 1, total: steps.length };
+  const steps = TRIAL_STEPS.map((s) => s.slice());
+  ls.forEach((l) => steps.push([`translating ${l}`, TRANSLATE_WEIGHT], [`fitting ${l}`, FIT_WEIGHT]));
+  const i = steps.findIndex((s) => s[0] === progress.trim());
+  if (i < 0) {
+    return null;
+  }
+  const total = steps.reduce((a, s) => a + s[1], 0);
+  const done = steps.slice(0, i).reduce((a, s) => a + s[1], 0);
+  return { pct: Math.round((done / total) * 100) };
+}
+
+// Create drafts' completion, from the function's "created N of M" line. null when it is not that.
+export function createProgress(progress) {
+  const m = typeof progress === 'string' ? progress.match(/^created (\d+) of (\d+)$/) : null;
+  if (!m || Number(m[2]) < 1) {
+    return null;
+  }
+  const n = Math.min(Number(m[1]), Number(m[2]));
+  return { n, total: Number(m[2]) };
 }
 
 // Whether a drag carries files (a link dragged from a web page, such as the Box website, does not).

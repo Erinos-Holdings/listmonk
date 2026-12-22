@@ -31,8 +31,7 @@
       <template v-else>
         <p v-if="error" class="has-text-danger" data-cy="lang-clone-error">{{ error }}</p>
         <div v-if="loading" data-cy="lang-clone-loading">
-          <p class="has-text-grey">{{ $t('campaigns.langClone.loading') }}</p>
-          <b-progress size="is-small" type="is-primary" />
+          <p class="has-text-grey"><span class="loader inline-spinner" /> {{ $t('campaigns.langClone.loading') }}</p>
         </div>
 
         <!-- Step 1 -- text-free images and languages. -->
@@ -51,14 +50,15 @@
           <p v-if="dropNote" class="has-text-danger" data-cy="lang-clone-drop-note">{{ dropNote }}</p>
 
           <div v-if="uploading" class="upload-progress" data-cy="lang-clone-upload-progress">
-            <p class="is-size-7">
-              {{ !uploadChecking
-                ? $t('campaigns.langClone.uploadProgress', { n: Math.min(uploadDone + 1, uploadTotal), total: uploadTotal })
-                : $t('campaigns.langClone.checkingMatches') }}
+            <template v-if="!uploadChecking">
+              <p class="is-size-7">
+                {{ $t('campaigns.langClone.uploadProgress', { n: Math.min(uploadDone + 1, uploadTotal), total: uploadTotal }) }}
+              </p>
+              <b-progress size="is-small" type="is-primary" :value="uploadDone" :max="uploadTotal" />
+            </template>
+            <p v-else class="is-size-7">
+              <span class="loader inline-spinner" /> {{ $t('campaigns.langClone.checkingMatches') }}
             </p>
-            <b-progress v-if="!uploadChecking" size="is-small" type="is-primary"
-              :value="uploadDone" :max="uploadTotal" />
-            <b-progress v-else size="is-small" type="is-primary" />
           </div>
 
           <ul v-if="tracker.problems.length" class="has-text-danger" data-cy="lang-clone-problems">
@@ -157,10 +157,10 @@
         <div v-if="step === 'trial'" data-cy="lang-clone-running">
           <h5 class="title is-6">{{ $t('campaigns.langClone.step2') }}</h5>
           <p>{{ $t('campaigns.langClone.running') }}</p>
-          <b-progress v-if="trialStep" size="is-small" type="is-primary" :value="trialStep.n - 1" :max="trialStep.total" />
-          <b-progress v-else size="is-small" type="is-primary" />
+          <b-progress v-if="trialStep" size="is-medium" type="is-primary" :value="trialStep.pct" :max="100"
+            show-value format="percent" :precision="0" />
           <p class="has-text-grey is-size-7" data-cy="lang-clone-trial-progress">
-            <span v-if="trialStep">{{ $t('campaigns.langClone.trialStep', trialStep) }} — </span>
+            <span v-if="!trialStep" class="loader inline-spinner" />
             <span v-if="status && status.progress">{{ status.progress }}</span>
           </p>
         </div>
@@ -260,8 +260,12 @@
               </span>
             </div>
             <div v-if="creating">
-              <p class="has-text-grey">{{ $t('campaigns.langClone.creating') }}</p>
-              <b-progress size="is-small" type="is-primary" />
+              <p class="has-text-grey">
+                <span v-if="!createStep" class="loader inline-spinner" />
+                {{ $t('campaigns.langClone.creating') }}
+                <span v-if="createStep">{{ $t('campaigns.langClone.createdCount', createStep) }}</span>
+              </p>
+              <b-progress v-if="createStep" size="is-small" type="is-primary" :value="createStep.n" :max="createStep.total" />
             </div>
             <p class="is-size-7">{{ $t('campaigns.langClone.closingLine') }}</p>
           </div>
@@ -294,7 +298,7 @@
 import Vue from 'vue';
 import { uris } from '../constants';
 import {
-  CLONE_LANGS, confirmLangs, dialogState, dragHasFiles, errorText, jobImageUrl, noTextTickable, openSlots, previewOf,
+  CLONE_LANGS, confirmLangs, createProgress, dialogState, dragHasFiles, errorText, jobImageUrl, noTextTickable, openSlots, previewOf,
   thumbUrl, tickableLangs, trackerView, trialProgress,
 } from '../langClone.mjs'; // eslint-disable-line import/extensions
 
@@ -363,8 +367,14 @@ export default Vue.extend({
       return openSlots(this.tracker, this.noText);
     },
 
+    // The status answer names the trial's languages; a trial started here knows them at once.
     trialStep() {
-      return trialProgress(this.status && this.status.progress, this.trialLangs);
+      const s = this.status || {};
+      return trialProgress(s.progress, Array.isArray(s.langs) && s.langs.length ? s.langs : this.trialLangs);
+    },
+
+    createStep() {
+      return createProgress(this.status && this.status.progress);
     },
 
     report() {
@@ -655,7 +665,7 @@ export default Vue.extend({
       try {
         await this.$api.confirmLangClone(this.campaign.id, this.status.jobId, this.confirmTicked);
         this.confirmTicked = [];
-        this.status = { ...this.status, state: 'creating' };
+        this.status = { ...this.status, state: 'creating', progress: '' };
         this.applyStatus();
       } catch (e) {
         this.error = errorText(e);
@@ -742,6 +752,11 @@ export default Vue.extend({
 }
 .lang-clone-step {
   position: relative;
+}
+.inline-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.35rem;
 }
 .upload-progress {
   margin: 0.5rem 0;
