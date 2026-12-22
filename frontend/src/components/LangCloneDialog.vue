@@ -2,8 +2,8 @@
   <!-- Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the Clone dialog: Standard clone (today's name
        prompt, the page's untouched promptClone) or Language clone (text-free images, a free pairing
        check, a trial, then Create drafts). Every decision is langClone.mjs's or the Lambda's; every
-       string from the check and the report is rendered as text. No page state is kept beyond the
-       open dialog. -->
+       string from the check and the report is rendered as text. The only state kept beyond the
+       open dialog is the "no text on this image" ticks, per campaign, in this browser. -->
   <div class="modal-card lang-clone-dialog" data-cy="lang-clone-dialog">
     <header class="modal-card-head">
       <p class="modal-card-title">
@@ -30,11 +30,15 @@
 
       <template v-else>
         <p v-if="error" class="has-text-danger" data-cy="lang-clone-error">{{ error }}</p>
-        <p v-if="loading" class="has-text-grey" data-cy="lang-clone-loading">{{ $t('campaigns.langClone.loading') }}</p>
+        <div v-if="loading" data-cy="lang-clone-loading">
+          <p class="has-text-grey">{{ $t('campaigns.langClone.loading') }}</p>
+          <b-progress size="is-small" type="is-primary" />
+        </div>
 
         <!-- Step 1 -- text-free images and languages. -->
         <div v-if="step === 'choose' && check" class="lang-clone-step" data-cy="lang-clone-step1"
-          @dragover.prevent @drop.prevent="onDrop($event, null)">
+          @dragover.prevent="onDragOver" @drop.prevent="onDrop($event, null)">
+          <b-loading :is-full-page="false" :active="checking && !uploading" />
           <h5 class="title is-6">{{ $t('campaigns.langClone.step1') }}</h5>
           <p class="is-size-7">{{ $t('campaigns.langClone.dropAnywhere') }}</p>
           <p>
@@ -44,6 +48,18 @@
                 data-cy="lang-clone-file-input" @change="onPick">
             </label>
           </p>
+          <p v-if="dropNote" class="has-text-danger" data-cy="lang-clone-drop-note">{{ dropNote }}</p>
+
+          <div v-if="uploading" class="upload-progress" data-cy="lang-clone-upload-progress">
+            <p class="is-size-7">
+              {{ !uploadChecking
+                ? $t('campaigns.langClone.uploadProgress', { n: Math.min(uploadDone + 1, uploadTotal), total: uploadTotal })
+                : $t('campaigns.langClone.checkingMatches') }}
+            </p>
+            <b-progress v-if="!uploadChecking" size="is-small" type="is-primary"
+              :value="uploadDone" :max="uploadTotal" />
+            <b-progress v-else size="is-small" type="is-primary" />
+          </div>
 
           <ul v-if="tracker.problems.length" class="has-text-danger" data-cy="lang-clone-problems">
             <li v-for="(p, i) in tracker.problems" :key="`p-${i}`">{{ p }}</li>
@@ -69,13 +85,21 @@
                   <p class="is-size-7 has-text-grey">{{ row.w }}×{{ row.h }} px</p>
                 </div>
                 <div class="column is-half tracker-slot" :class="{ 'is-blocking': row.blocks, 'is-empty': row.state === 'empty' }"
-                  :data-cy="`lang-clone-slot-${row.n}`" @dragover.prevent @drop.prevent.stop="onDrop($event, row.blockId)">
+                  :data-cy="`lang-clone-slot-${row.n}`" @dragover.prevent="onDragOver"
+                  @drop.prevent.stop="onDrop($event, row.blockId)">
                   <img v-if="slotThumb(row)" :src="slotThumb(row)" alt="" class="tracker-img">
                   <div v-else class="slot-outline" />
                   <p :class="stateClass(row)" :data-cy="`lang-clone-state-${row.n}`">
                     <strong>{{ $t(row.stateKey) }}</strong>
                   </p>
-                  <p v-if="row.file" class="is-size-7">{{ row.file.name }}</p>
+                  <p v-if="row.file" class="is-size-7">
+                    {{ row.file.name }}
+                    <span v-if="row.state === 'matched'" class="has-text-grey"> — {{ $t('campaigns.langClone.saved') }}</span>
+                  </p>
+                  <b-checkbox v-if="tickable(row)" v-model="noText" :native-value="row.blockId" size="is-small"
+                    :data-cy="`lang-clone-notext-${row.n}`" @input="saveNoText">
+                    {{ $t('campaigns.langClone.noText') }}
+                  </b-checkbox>
                   <p v-if="row.files && row.files.length" class="is-size-7">{{ row.files.join(', ') }}</p>
                   <p v-if="row.detail" class="is-size-7">{{ row.detail }}</p>
                   <p v-if="pendingFor(row.blockId)" class="is-size-7 has-text-grey">
@@ -107,9 +131,11 @@
             <ul class="is-size-7">
               <li v-for="f in tracker.files" :key="`f-${f.fileId}`" :data-cy="`lang-clone-file-${f.fileId}`">
                 {{ f.name }} ({{ f.w }}×{{ f.h }} px)
-                <a href="#" :class="{ 'is-disabled': busy }" @click.prevent="removeFile(f)">
+                <button type="button" class="button is-small is-text remove-file"
+                  :class="{ 'is-loading': removing === f.fileId }" :disabled="busy || uploading"
+                  @click.prevent="removeFile(f)">
                   {{ $t('campaigns.langClone.remove') }}
-                </a>
+                </button>
               </li>
             </ul>
           </div>
@@ -122,13 +148,21 @@
             </b-checkbox>
           </div>
           <p class="is-size-7">{{ $t('campaigns.langClone.trialFirst') }}</p>
+          <p v-if="open.length" class="is-size-7 has-text-warning-dark" data-cy="lang-clone-open-slots">
+            {{ $t('campaigns.langClone.needAll', { slots: open.join(', ') }) }}
+          </p>
         </div>
 
         <!-- Step 2 -- the trial running. -->
         <div v-if="step === 'trial'" data-cy="lang-clone-running">
           <h5 class="title is-6">{{ $t('campaigns.langClone.step2') }}</h5>
           <p>{{ $t('campaigns.langClone.running') }}</p>
-          <p v-if="status && status.progress" class="has-text-grey is-size-7">{{ status.progress }}</p>
+          <b-progress v-if="trialStep" size="is-small" type="is-primary" :value="trialStep.n - 1" :max="trialStep.total" />
+          <b-progress v-else size="is-small" type="is-primary" />
+          <p class="has-text-grey is-size-7" data-cy="lang-clone-trial-progress">
+            <span v-if="trialStep">{{ $t('campaigns.langClone.trialStep', trialStep) }} — </span>
+            <span v-if="status && status.progress">{{ status.progress }}</span>
+          </p>
         </div>
 
         <!-- A failed job. -->
@@ -225,7 +259,10 @@
                 <span v-else class="has-text-grey">{{ c.reason || c.status }}</span>
               </span>
             </div>
-            <p v-if="creating" class="has-text-grey">{{ $t('campaigns.langClone.creating') }}</p>
+            <div v-if="creating">
+              <p class="has-text-grey">{{ $t('campaigns.langClone.creating') }}</p>
+              <b-progress size="is-small" type="is-primary" />
+            </div>
             <p class="is-size-7">{{ $t('campaigns.langClone.closingLine') }}</p>
           </div>
         </div>
@@ -257,7 +294,8 @@
 import Vue from 'vue';
 import { uris } from '../constants';
 import {
-  CLONE_LANGS, confirmLangs, dialogState, errorText, jobImageUrl, previewOf, thumbUrl, tickableLangs, trackerView,
+  CLONE_LANGS, confirmLangs, dialogState, dragHasFiles, errorText, jobImageUrl, noTextTickable, openSlots, previewOf,
+  thumbUrl, tickableLangs, trackerView, trialProgress,
 } from '../langClone.mjs'; // eslint-disable-line import/extensions
 
 const POLL_MS = 3000;
@@ -284,6 +322,20 @@ export default Vue.extend({
       pending: [],
       queue: [],
       uploading: false,
+      uploadDone: 0,
+      uploadTotal: 0,
+      // The uploads are done and the check that follows them is being read.
+      uploadChecking: false,
+      // The pairing check is being read.
+      checking: false,
+      // The stored file being removed (its id), for the row's spinner.
+      removing: null,
+      // A drop that carried no file (a link dragged from a web page).
+      dropNote: '',
+      // Block ids ticked "no text on this image" (kept per campaign in this browser).
+      noText: [],
+      // The languages of the trial started from this open dialog (for the progress bar).
+      trialLangs: [],
       ticked: [],
       confirmTicked: [],
       activeLang: null,
@@ -302,7 +354,17 @@ export default Vue.extend({
     },
 
     canRun() {
-      return !this.busy && !this.uploading && !this.tracker.blocks && this.ticked.length > 0;
+      return !this.busy && !this.uploading && !this.checking && !this.tracker.blocks && !this.open.length
+        && this.ticked.length > 0;
+    },
+
+    // Image slots neither matched nor ticked "no text": Run trial waits for none.
+    open() {
+      return openSlots(this.tracker, this.noText);
+    },
+
+    trialStep() {
+      return trialProgress(this.status && this.status.progress, this.trialLangs);
     },
 
     report() {
@@ -347,7 +409,44 @@ export default Vue.extend({
         return;
       }
       this.choice = 'language';
+      this.loadNoText();
       this.openLanguage();
+    },
+
+    noTextKey() {
+      return `listmonk.langClone.noText.c${this.campaign.id}`;
+    },
+
+    loadNoText() {
+      try {
+        const v = JSON.parse(window.localStorage.getItem(this.noTextKey()) || '[]');
+        this.noText = Array.isArray(v) ? v.map(String) : [];
+      } catch (e) {
+        this.noText = [];
+      }
+    },
+
+    saveNoText() {
+      try {
+        window.localStorage.setItem(this.noTextKey(), JSON.stringify(this.noText));
+      } catch (e) {
+        // A browser that refuses storage keeps the ticks for the open dialog only.
+      }
+    },
+
+    tickable(row) {
+      return noTextTickable(row);
+    },
+
+    // The drop cursor shows only for a drag that carries files.
+    // A drag without files (a link from the Box website) gets no drop at all, so it is told here.
+    onDragOver(ev) {
+      const files = dragHasFiles(ev);
+      if (ev.dataTransfer) {
+        // eslint-disable-next-line no-param-reassign
+        ev.dataTransfer.dropEffect = files ? 'copy' : 'none';
+      }
+      this.dropNote = files ? '' : this.$t('campaigns.langClone.notFiles');
     },
 
     // Reopening the dialog shows the campaign's latest job; with none, step 1.
@@ -386,22 +485,36 @@ export default Vue.extend({
     async readCheck() {
       this.seq += 1;
       const { seq } = this;
+      this.checking = true;
       try {
         const check = await this.$api.getLangCloneCheck(this.campaign.id);
         if (seq !== this.seq) {
           return;
         }
+        this.checking = false;
         this.check = check;
         this.error = '';
+        // A slot that is now matched loses its "no text" tick: removing the file asks again.
+        const matched = new Set(this.tracker.rows.filter((r) => r.state === 'matched').map((r) => String(r.blockId)));
+        if (this.noText.some((b) => matched.has(b))) {
+          this.noText = this.noText.filter((b) => !matched.has(b));
+          this.saveNoText();
+        }
         const tickable = this.langRows.filter((l) => l.tickable).map((l) => l.lang);
         this.ticked = this.ticked.length ? this.ticked.filter((l) => tickable.includes(l)) : tickable;
       } catch (e) {
         this.error = errorText(e);
       }
+      if (seq === this.seq) {
+        this.checking = false;
+      }
       // The check has answered: the dropped files' own thumbnails give way to the stored ones,
       // except a file whose upload was refused (its reason stays shown).
-      this.pending.filter((p) => !p.error).forEach((p) => URL.revokeObjectURL(p.url));
-      this.pending = this.pending.filter((p) => p.error);
+      // A file still waiting to upload (dropped while the check ran) keeps its row.
+      const waiting = new Set(this.queue.map((q) => q.key));
+      const keep = (p) => p.error || waiting.has(p.key);
+      this.pending.filter((p) => !keep(p)).forEach((p) => URL.revokeObjectURL(p.url));
+      this.pending = this.pending.filter(keep);
     },
 
     backToStep1() {
@@ -413,6 +526,7 @@ export default Vue.extend({
 
     onPick(ev) {
       const files = Array.from((ev.target && ev.target.files) || []);
+      this.dropNote = '';
       this.enqueue(files, null);
       // eslint-disable-next-line no-param-reassign
       ev.target.value = '';
@@ -420,6 +534,8 @@ export default Vue.extend({
 
     onDrop(ev, slot) {
       const files = Array.from((ev.dataTransfer && ev.dataTransfer.files) || []);
+      // A link dragged from a web page (the Box website) carries no file: say so.
+      this.dropNote = files.length ? '' : this.$t('campaigns.langClone.notFiles');
       // A file dropped onto a slot is assigned there: one file per slot.
       this.enqueue(slot ? files.slice(0, 1) : files, slot);
     },
@@ -435,6 +551,10 @@ export default Vue.extend({
         });
         this.queue.push({ key, file: f, slot });
       });
+      // Files dropped while the post-upload check runs are counted when their own round starts.
+      if (!this.uploadChecking) {
+        this.uploadTotal += files.length;
+      }
       this.drain();
     },
 
@@ -455,9 +575,19 @@ export default Vue.extend({
             p.error = errorText(e);
           }
         }
+        this.uploadDone += 1;
       }
-      this.uploading = false;
+      // The bar stays (as "checking the matches") until the check has answered.
+      this.uploadChecking = true;
       await this.readCheck();
+      this.uploadChecking = false;
+      this.uploading = false;
+      this.uploadDone = 0;
+      this.uploadTotal = 0;
+      if (this.queue.length) {
+        this.uploadTotal = this.queue.length;
+        this.drain();
+      }
     },
 
     pendingFor(blockId) {
@@ -490,13 +620,16 @@ export default Vue.extend({
         return;
       }
       this.busy = true;
+      this.removing = f.fileId;
       try {
         await this.$api.deleteLangCloneBlank(this.campaign.id, f.fileId);
       } catch (e) {
         this.error = errorText(e);
       }
-      this.busy = false;
+      // The row's spinner stays until the check has answered without the file.
       await this.readCheck();
+      this.removing = null;
+      this.busy = false;
     },
 
     async runTrial() {
@@ -504,7 +637,8 @@ export default Vue.extend({
       this.error = '';
       try {
         const res = await this.$api.startLangClone(this.campaign.id, this.ticked);
-        this.status = { jobId: res.jobId, state: 'running', progress: '' };
+        this.trialLangs = this.ticked.slice();
+        this.status = { jobId: res.jobId, state: 'running', progress: 'starting' };
         this.applyStatus();
       } catch (e) {
         this.error = errorText(e);
@@ -605,6 +739,17 @@ export default Vue.extend({
 }
 .tracker-slot.is-empty strong {
   text-decoration: underline;
+}
+.lang-clone-step {
+  position: relative;
+}
+.upload-progress {
+  margin: 0.5rem 0;
+}
+.remove-file {
+  vertical-align: baseline;
+  height: auto;
+  padding: 0 0.25rem;
 }
 .matched-count {
   font-weight: 600;

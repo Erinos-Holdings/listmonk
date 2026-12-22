@@ -89,6 +89,42 @@ export function trackerView(check) {
   };
 }
 
+// Run trial waits for every Image row to be matched or ticked "no text on this image" (noText: the
+// ticked block ids). Returns the open slots' numbers: empty = ready. A tick counts only on a row
+// that is neither matched nor blocking; a blocking row is trackerView's `blocks`, not this list.
+// A convenience only: an image ticked in error is still refused by the trial ("needs a blank").
+export function openSlots(view, noText) {
+  const ticked = new Set((Array.isArray(noText) ? noText : []).map(String));
+  return ((view && view.rows) || [])
+    .filter((r) => !r.live && r.state !== 'matched' && !r.blocks && !ticked.has(String(r.blockId)))
+    .map((r) => r.n);
+}
+
+// Whether a row offers the "no text" tick: an Image row with nothing usable on it.
+export function noTextTickable(row) {
+  return !!row && !row.live && row.state !== 'matched' && !row.blocks;
+}
+
+// A running trial's place among its steps, from the function's progress line and the languages
+// asked for: starting, reading the campaign, reading the images, then translating and fitting each
+// language. null when the line or the languages are unknown (the bar is then indeterminate).
+export function trialProgress(progress, langs) {
+  const ls = Array.isArray(langs) ? langs : [];
+  if (typeof progress !== 'string' || !ls.length) {
+    return null;
+  }
+  const steps = ['starting', 'reading the campaign', 'reading the images'];
+  ls.forEach((l) => steps.push(`translating ${l}`, `fitting ${l}`));
+  const i = steps.indexOf(progress.trim());
+  return i < 0 ? null : { n: i + 1, total: steps.length };
+}
+
+// Whether a drag carries files (a link dragged from a web page, such as the Box website, does not).
+export function dragHasFiles(ev) {
+  const t = ev && ev.dataTransfer && ev.dataTransfer.types;
+  return !!t && Array.from(t).includes('Files');
+}
+
 // The languages the trial may be asked for: the four, minus those that already have a version.
 export function tickableLangs(check, langs = CLONE_LANGS) {
   const existing = new Set(((check && check.langs && check.langs.existing) || []).map(String));

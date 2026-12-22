@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BLOCKING_STATES, cloneEntry, confirmLangs, dialogState, langCloneable, previewOf, rowBlocks, tickableLangs, trackerView,
+  BLOCKING_STATES, cloneEntry, confirmLangs, dialogState, dragHasFiles, langCloneable, noTextTickable, openSlots,
+  previewOf, rowBlocks, tickableLangs, trackerView, trialProgress,
 } from './langClone.mjs'; // eslint-disable-line import/extensions
 
 const yes = (p) => p === 'campaigns:lang_clone';
@@ -100,6 +101,40 @@ test('blocking: a different picture, two files, a layout reason, an assigned wro
   assert.deepEqual(v.blockedSlots, [1]);
   assert.equal(trackerView({ problems: ['no fonts for brand thirstygirl'], rows: [image(1, 'matched')] }).blocks, true);
   assert.equal(trackerView(null).blocks, false);
+});
+
+test('Run trial waits for every image to be matched or ticked "no text"', () => {
+  const v = trackerView({
+    rows: [
+      image(1, 'matched'), { kind: 'Text', blockId: 't' }, image(2, 'empty'),
+      image(3, 'wrong_size', { file: { assigned: false } }), image(4, 'two_files'),
+    ],
+  });
+  // The blocking row is trackerView's business; the empty and ignored-wrong-size rows are open.
+  assert.deepEqual(openSlots(v, []), [2, 3]);
+  assert.deepEqual(openSlots(v, ['b2']), [3]);
+  assert.deepEqual(openSlots(v, ['b2', 'b3']), []);
+  // A tick on a matched or blocking row changes nothing; a stale tick is ignored.
+  assert.deepEqual(openSlots(v, ['b1', 'b4', 'gone']), [2, 3]);
+  assert.deepEqual(openSlots(null, null), []);
+  assert.deepEqual(v.rows.map((r) => noTextTickable(r)), [false, false, true, true, false]);
+});
+
+test('the trial bar: a known progress line is a step of 3 + 2 per language', () => {
+  assert.deepEqual(trialProgress('starting', ['es', 'fr']), { n: 1, total: 7 });
+  assert.deepEqual(trialProgress('reading the images', ['es', 'fr']), { n: 3, total: 7 });
+  assert.deepEqual(trialProgress('translating fr', ['es', 'fr']), { n: 6, total: 7 });
+  assert.deepEqual(trialProgress('fitting fr', ['es', 'fr']), { n: 7, total: 7 });
+  // Unknown line or unknown languages (a reopened dialog): indeterminate.
+  assert.equal(trialProgress('something else', ['es']), null);
+  assert.equal(trialProgress('starting', []), null);
+  assert.equal(trialProgress(null, ['es']), null);
+});
+
+test('a drag counts as files only when it carries them (a link from a web page does not)', () => {
+  assert.equal(dragHasFiles({ dataTransfer: { types: ['Files'] } }), true);
+  assert.equal(dragHasFiles({ dataTransfer: { types: ['text/uri-list', 'text/html'] } }), false);
+  assert.equal(dragHasFiles({}), false);
 });
 
 test('languages: an existing version shows and cannot be ticked', () => {
