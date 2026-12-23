@@ -156,11 +156,11 @@
       "group": "inspect-decisions",
       "page": "ai-inspect",
       "title": "Header and logo links",
-      "context": "Inspect blocks any link that skips the reader's own shop link, header logos included (it blocked the Spanish and French versions of Drop 3). The question: is there ever an approved reason to send a reader to the brand site instead of their creator's shop? Suggested: no exceptions; the header links to the shop link like every other link.",
+      "context": "Inspect blocks any link to the brand's site or the corporate shop that skips the reader's own shop link, header logos included (it blocked Drop 3 in Spanish and French). The question: is there ever an approved reason to send a reader to the brand site instead of their creator's shop? Suggested: no exceptions; the header links to the shop link like every other link to the brand's site.",
       "accept": "You adopt the Suggested column: no exceptions. Any change to Inspect comes in a later release, not by Publish. Publish records your decision on AI-Inspect's Decisions for Marketing table, adding \"Approved by <you>, <date>\" to the row.",
       "effect": "plain",
       "gates": [],
-      "history": [{ "date": "2026-12-07", "hash": "bba553e8855a9006793ca9e32f5272bbd9da068b2c4c1f825a9be9532e0587e5", "line": "Added to Call-outs." }]
+      "history": [{ "date": "2026-12-07", "hash": "bba553e8855a9006793ca9e32f5272bbd9da068b2c4c1f825a9be9532e0587e5", "line": "Added to Call-outs." }, { "date": "2026-12-23", "hash": "de7f70557343d6730f94e041fa13e12fec768abf2f4bce49e0af60b61d27a0c6", "line": "Reworded: since Dec 23, 2026 Inspect judges only links to the brand's own site or the corporate shop; a link to any other site is not judged. The question is unchanged." }]
     },
     {
       "key": "inspect-translated-taglines",

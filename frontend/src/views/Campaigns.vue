@@ -226,16 +226,6 @@
           </div>
         </template>
       </b-table-column>
-      <!-- Polish 2026-12-23 (the user): Lists sits between Status and Name. -->
-      <b-table-column v-slot="props" cell-class="lists" field="lists" :label="$t('globals.terms.lists')" width="15%">
-        <ul>
-          <li v-for="l in props.row.lists" :key="l.id">
-            <router-link :to="{ name: 'list', params: { id: l.id } }">
-              {{ l.name }}
-            </router-link>
-          </li>
-        </ul>
-      </b-table-column>
       <b-table-column v-slot="props" field="name" :label="$t('globals.fields.name')" width="25%" sortable
         header-class="cy-name">
         <!-- Campaign mode (D9): the standard +/- box (.expand-btn), the group brand's chip (the row's returned brand;
@@ -285,6 +275,16 @@
             </b-tag>
           </b-taglist>
         </div>
+      </b-table-column>
+      <!-- Polish 2026-12-23 (the user): Lists sits between Name and Lang. -->
+      <b-table-column v-slot="props" cell-class="lists" field="lists" :label="$t('globals.terms.lists')" width="15%">
+        <ul>
+          <li v-for="l in props.row.lists" :key="l.id">
+            <router-link :to="{ name: 'list', params: { id: l.id } }">
+              {{ l.name }}
+            </router-link>
+          </li>
+        </ul>
       </b-table-column>
       <!-- Polish 2026-11-14 (the user): the campaign's send language as its own column, right of
            Name, in plain text (the send-language code, EN+ with its hover; '—' with none) -- shown only

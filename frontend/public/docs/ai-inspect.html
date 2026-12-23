@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<!-- AI-Inspect: what the campaign review checks and why. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). A static copy of the Claude doc 'Campaign Inspect: What It Checks and Why' (Robbie Jackson, 2026-11-24), brought up to rubric 3.23 on 2026-11-29; refresh by editing this file and releasing the fork. -->
+<!-- AI-Inspect: what the campaign review checks and why. Linked from the left navigation's Documentation group (Navigation.vue), served to a logged-in user by /admin/docs/:page (cmd/handlers.go AdminDoc). A static copy of the Claude doc 'Campaign Inspect: What It Checks and Why' (Robbie Jackson, 2026-11-24), brought up to rubric 3.23 on 2026-11-29, its link rules to rubric 3.31 on 2026-12-23; refresh by editing this file and releasing the fork. -->
 <title>AI-Inspect: What It Checks and Why</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -74,9 +74,9 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
 <header>
   <div class="eyebrow">Campaign review · Writers, translators and designers</div>
   <h1>AI-Inspect: What It Checks and Why</h1>
-  <div class="meta">Checked against the Inspect rules on 2026-11-29 (rubric 3.23). First written 2026-11-24 by Robbie Jackson.</div>
+  <div class="meta">Checked against the Inspect rules on 2026-11-29 (rubric 3.23); the link rules on 2026-12-23 (rubric 3.31). First written 2026-11-24 by Robbie Jackson.</div>
 </header>
-<p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (why every link must be the reader's own shop link) · <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (the copy direction the journey drafts follow).</p>
+<p class="meta">Related: <a href="/admin/docs/shop-link-attribution" target="_blank" rel="noopener">Shop Link Attribution</a> (why every link to the brand's site must be the reader's own shop link) · <a href="/admin/docs/ai-journey-campaigns" target="_blank" rel="noopener">AI-generated Journey Campaigns</a> (the copy direction the journey drafts follow).</p>
 
 <h2 id="how-inspect-works">How Inspect works</h2>
 <p>Inspect runs 81 questions on every campaign before it can start: 66 fixed checks and 15 AI questions. Use this as the reference for writers, translators and any AI that drafts our emails. Write to it and the inspection comes back clean.</p>
@@ -101,9 +101,9 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td>Subject</td><td>80 characters or fewer, sentence case (not ALL CAPS), at most 2 emoji, not a repeat of a subject this brand already sent</td><td>Inspect&#x27;s own setting</td></tr>
   <tr><td>Preheader</td><td>Present, real text, says something the subject doesn&#x27;t, <b>100 characters or fewer</b></td><td>Inspect&#x27;s own setting. Not yet a Marketing decision (see <i>Decisions for Marketing</i>)</td></tr>
   <tr><td>Subject + preheader</td><td>Both in the campaign&#x27;s language, and both match what the body delivers</td><td>AI question</td></tr>
-  <tr><td>Links</td><td><b>Every link goes to the reader&#x27;s own shop link</b> on a brand with its own site (Curated, Ruze, Thirsty Girl, BNKD). No hard-coded brand-site links, including header logos and images</td><td>Our creator-attribution rule</td></tr>
-  <tr><td>Links</td><td>The main button says what it does and goes there; every image link goes where its picture promises</td><td>AI questions</td></tr>
-  <tr><td>Links</td><td>No link to another brand</td><td>Fixed check</td></tr>
+  <tr><td>Links</td><td><b>Every link to the brand&#x27;s own site or the corporate shop is the reader&#x27;s own shop link</b>, or carries their <code>ref=</code>, on a brand with its own site (Curated, Ruze, Thirsty Girl, BNKD). No hard-coded brand-site links, including header logos and images. A link to any other site (Instagram, an article) is not judged</td><td>Our creator-attribution rule</td></tr>
+  <tr><td>Links</td><td>A label that names a place goes there: a &quot;Shop&quot; button goes to the shop, &quot;Follow us on Instagram&quot; to Instagram. A general label (&quot;See it in action&quot;, &quot;Learn more&quot;) or a product picture can go to any site and never has to name it</td><td>AI questions</td></tr>
+  <tr><td>Links</td><td>A link to another brand is pointed out, in case it is a copy-and-paste slip</td><td>Fixed check (a warning; never blocks)</td></tr>
   <tr><td>Links</td><td>A help-center link (support.curatedby.you) opens the article in the campaign&#x27;s language when one exists</td><td>Fixed check (a warning)</td></tr>
   <tr><td>Footer</td><td>The official footer blocks only, never a copied footer</td><td>Legal and brand requirement</td></tr>
   <tr><td>Greeting</td><td>A first-name greeting always has a fallback (&quot;Hi there&quot;), the fallback word is in the campaign&#x27;s language (never the English &quot;there&quot; in a French, Spanish, German or Italian email), and the sentence still reads right without the name</td><td>Fixed checks + AI question</td></tr>
@@ -134,8 +134,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li>Preheader is real text: not blank, not a copy of the subject, not a placeholder, not ALL CAPS, and 100 characters or fewer (caps and length are warnings only).</li>
 </ul></li>
   <li><b>Links and creator attribution</b> — writer and designer<ul class="plain">
-  <li><b>Every link keeps the reader&#x27;s own shop link.</b> On a brand with its own site, any link that skips the reader&#x27;s shop link blocks; only a review admin can accept it. This is how a creator gets credit for the sale.</li>
-  <li>No link points at another brand.</li>
+  <li><b>Every link to the brand&#x27;s site keeps the reader&#x27;s own shop link.</b> On a brand with its own site, a link to the brand&#x27;s own site or the corporate shop that skips the reader&#x27;s shop link (or their <code>ref=</code>) blocks; only a review admin can accept it. This is how a creator gets credit for the sale. A link to any other site (a social post, an article) can&#x27;t carry a shop link and is never judged.</li>
+  <li>A link that points at another brand is a warning and never blocks: check that it isn&#x27;t a copy-and-paste slip.</li>
   <li>An image with no link is a warning: a reader who taps it goes nowhere.</li>
   <li>A help-center link that opens the article in another language is a warning: link the campaign&#x27;s language version if one exists.</li>
   <li>Links are well-formed, open, aren&#x27;t unsafe, and were all checked in time.</li>
@@ -185,8 +185,8 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td></td><td>Spelling and grammar, and brand and product names spelled as the brand spells them</td><td>Advisory</td></tr>
   <tr><td><b>Reader safety</b></td><td>Does every sentence still read right when the first name is missing?</td><td>Must decide</td></tr>
   <tr><td><b>Links and buttons</b></td><td>Is there one clear main call to action?</td><td>Must decide</td></tr>
-  <tr><td></td><td>Does the main button go where its label says (&quot;Shop&quot; goes to the reader&#x27;s own shop link)?</td><td>Must decide</td></tr>
-  <tr><td></td><td>Does every link and linked image go where its text or picture promises?</td><td>Advisory</td></tr>
+  <tr><td></td><td>Does the main button contradict its label? &quot;Shop&quot; goes to the reader&#x27;s own shop link; a general label (&quot;Follow along&quot;) can go to any site</td><td>Must decide</td></tr>
+  <tr><td></td><td>Does any link or linked image contradict its text (&quot;Follow us on Instagram&quot; going to Facebook)? A general label (&quot;See it in action&quot;) or a product picture never has to name the site it goes to</td><td>Advisory</td></tr>
   <tr><td></td><td>Do the logo and social icons go to this brand&#x27;s own site and profiles?</td><td>Advisory</td></tr>
   <tr><td><b>Images</b></td><td>Is text inside images readable on a phone?</td><td>Advisory</td></tr>
   <tr><td></td><td>Is one of the first three images this brand&#x27;s logo? When it finds one that isn&#x27;t registered yet, the Inspect window asks a reviewer to approve it</td><td>Advisory</td></tr>
@@ -212,7 +212,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><th>Topic</th><th>What Inspect does today</th><th>The question for you</th><th>Suggested</th></tr>
   <tr data-callout="inspect-preheader-length" id="callout-inspect-preheader-length"><td>Preheader length</td><td>Warns over 100 characters</td><td>What is our limit? Klaviyo advises under 60; some phones show as few as 34. Your standing direction is &quot;short, and support the subject&quot;</td><td>Warn over 60, so the key point fits in the first 34</td></tr>
   <tr data-callout="inspect-subject-length" id="callout-inspect-subject-length"><td>Subject length</td><td>Warns over 80 characters</td><td>Is 80 right, or should it be shorter to match the preheader rule?</td><td>Keep 80 unless you want one rule for both</td></tr>
-  <tr data-callout="inspect-header-links" id="callout-inspect-header-links"><td>Header and logo links</td><td>Blocks any link that skips the reader&#x27;s own shop link, header logos included (ES and FR on Drop 3)</td><td>Is there ever an approved reason to send a reader to the brand site instead of their creator&#x27;s shop?</td><td>No exceptions: the header links to the shop link like every other link</td></tr>
+  <tr data-callout="inspect-header-links" id="callout-inspect-header-links"><td>Header and logo links</td><td>Blocks any link to the brand&#x27;s own site or the corporate shop that skips the reader&#x27;s own shop link, header logos included (ES and FR on Drop 3). A link to any other site is not judged</td><td>Is there ever an approved reason to send a reader to the brand site instead of their creator&#x27;s shop?</td><td>No exceptions: the header links to the shop link like every other link to the brand&#x27;s site</td></tr>
   <tr data-callout="inspect-translated-taglines" id="callout-inspect-translated-taglines"><td>Translated taglines</td><td>Doesn&#x27;t compare with the website; the AI flagged the German &quot;Gestalte die Extras&quot; as unnatural</td><td>Should campaign taglines use the site&#x27;s approved translation (&quot;Kuratiere die Extras&quot;)?</td><td>Yes. Give translators the site&#x27;s tagline list as a glossary; Inspect could check it later</td></tr>
   <tr data-callout="inspect-accept-reason" id="callout-inspect-accept-reason"><td>Accepting a warning</td><td>Anyone can Accept risk on a warning</td><td>Should an Accept carry a one-line reason, so we can see why we chose to depart from the rule?</td><td>Yes, a reason on every Accept</td></tr>
 </table></div>
@@ -228,10 +228,10 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <tr><td></td><td>No deadline already past</td><td>Every deadline is still ahead at the send</td></tr>
   <tr><td></td><td>Taglines use the site&#x27;s own translation</td><td>Matches the website word for word</td></tr>
   <tr><td></td><td>Dates, prices and decimals written the local way</td><td>e.g. 27. November, 19,99 € in German</td></tr>
-  <tr><td><b>Links</b></td><td>Every link, including the header logo, images and buttons, uses the reader&#x27;s shop link (<i>Insert attribute</i> &gt; shop link). Never paste the brand&#x27;s website address</td><td>No hard-coded brand-site link anywhere</td></tr>
+  <tr><td><b>Links</b></td><td>Every link to the brand&#x27;s site, including the header logo, images and buttons, uses the reader&#x27;s shop link (<i>Insert attribute</i> &gt; shop link). Never paste the brand&#x27;s website address</td><td>No hard-coded brand-site link anywhere. A link to another site (Instagram, an article) is fine</td></tr>
   <tr><td></td><td>A single-product photo uses <i>Personalize product link</i></td><td>Product link, not the general shop</td></tr>
-  <tr><td></td><td>One clear main button whose label says where it goes</td><td>&quot;Shop&quot; goes to the shop link</td></tr>
-  <tr><td></td><td>No link to another brand</td><td>Only this brand&#x27;s links</td></tr>
+  <tr><td></td><td>One clear main button. A label that names a place goes there</td><td>&quot;Shop&quot; goes to the shop link; a general label (&quot;See it in action&quot;) can go to any site</td></tr>
+  <tr><td></td><td>Check any link to another brand: it is usually a copy-and-paste slip</td><td>A warning only; it never blocks</td></tr>
   <tr><td><b>Footer</b></td><td>Keep the official footer blocks the builder adds; never copy, edit or move them</td><td>Brand footer sits directly above the corporate footer</td></tr>
   <tr><td><b>Images</b></td><td>Upload every image through the media manager; never paste one in</td><td>Every image linked from the library</td></tr>
   <tr><td></td><td>Give every image a size, and a width when it sits in a column</td><td>No unsized images</td></tr>
@@ -251,7 +251,7 @@ input[type=checkbox]{vertical-align:middle;margin-right:6px}
   <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html" target="_blank" rel="noopener">WCAG 2.2: Contrast (Minimum)</a> and <a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html" target="_blank" rel="noopener">Non-text Contrast</a>, W3C: the 4.5:1 and 3:1 readability numbers.</li>
   <li><a href="https://webaim.org/resources/contrastchecker/" target="_blank" rel="noopener">WebAIM contrast checker</a>: to check a color pair yourself.</li>
   <li>Klaviyo&#x27;s campaign-writing guidance and Help Center: preview text under 60 characters; some mobile apps show as few as 34.</li>
-  <li>Every rule above is taken from the Inspect code as of 2026-11-29 (rubric version 3.23). The Nov 24 original was written against 3.9.</li>
+  <li>Every rule above is taken from the Inspect code as of 2026-11-29 (rubric version 3.23), the link rules as of 2026-12-23 (rubric version 3.31). The Nov 24 original was written against 3.9.</li>
 </ul>
 </div>
 </body>
