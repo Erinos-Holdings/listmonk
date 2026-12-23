@@ -226,6 +226,16 @@
           </div>
         </template>
       </b-table-column>
+      <!-- Polish 2026-12-23 (the user): Lists sits between Status and Name. -->
+      <b-table-column v-slot="props" cell-class="lists" field="lists" :label="$t('globals.terms.lists')" width="15%">
+        <ul>
+          <li v-for="l in props.row.lists" :key="l.id">
+            <router-link :to="{ name: 'list', params: { id: l.id } }">
+              {{ l.name }}
+            </router-link>
+          </li>
+        </ul>
+      </b-table-column>
       <b-table-column v-slot="props" field="name" :label="$t('globals.fields.name')" width="25%" sortable
         header-class="cy-name">
         <!-- Campaign mode (D9): the standard +/- box (.expand-btn), the group brand's chip (the row's returned brand;
@@ -294,15 +304,6 @@
       <b-table-column v-slot="props" field="promo_code" :label="$t('campaigns.promoCode')" width="7%">
         <span v-if="props.row.group" data-cy="group-promo-code">{{ props.row.code }}</span>
         <span v-else data-cy="campaign-promo-code">{{ promoCellsOf(props.row).code }}</span>
-      </b-table-column>
-      <b-table-column v-slot="props" cell-class="lists" field="lists" :label="$t('globals.terms.lists')" width="15%">
-        <ul>
-          <li v-for="l in props.row.lists" :key="l.id">
-            <router-link :to="{ name: 'list', params: { id: l.id } }">
-              {{ l.name }}
-            </router-link>
-          </li>
-        </ul>
       </b-table-column>
       <b-table-column v-slot="props" field="created_at" :label="$t('campaigns.timestamps')" width="19%" sortable
         header-class="cy-timestamp">
