@@ -133,9 +133,11 @@
           <!-- The reference (reviewNavigate.mjs referenceLine): the thumbnail IS the click-through,
                with the editor's block-number badge on its corner; a badge alone when there is no
                image (an official footer included); integrations REVIEW-LOCATIONS-SPEC D2/D3:
-               "Location: <Tab> › <Field>" as the link, "Location: Campaign <id>" in a new tab; plain
-               Location text for any other D location; REVIEW-STANCE-SPEC D2: no line for content with
-               no block. None under a logo card's own thumbnail (D5). -->
+               "Location: <Tab> › <Field>" as the link, "Location: Campaign <id>" in a new tab;
+               REVIEW-ADJACENT-LABELS-SPEC D6.2/D6.3 (superseding REVIEW-STANCE-SPEC D2's "no line"):
+               every other finding is "Location: Content", the link to the Content tab, then its plain
+               location words, unlinked, when there are any. None under a logo card's own thumbnail
+               (D5); a logo card with no block gets this standard line (D6.4). -->
           <template v-if="!logoRefOf(e)">
           <p v-if="reference(e.finding).kind === 'image'" class="where-line" data-cy="review-where">
             <a href="#" class="where-thumb" data-cy="btn-goto-block" :aria-label="$t('campaigns.review.gotoBlock', { n: reference(e.finding).n })"
@@ -150,15 +152,13 @@
           <p v-else-if="reference(e.finding).kind === 'field'" class="is-size-7" data-cy="review-where">
             <span class="has-text-grey">{{ $t('campaigns.review.location') }}:</span>
             <a href="#" data-cy="btn-goto-field" :aria-label="$t('campaigns.review.gotoField', { field: fieldText(reference(e.finding)) })"
-              @click.prevent="goto(null, reference(e.finding).target)">{{ fieldText(reference(e.finding)) }}</a>
+              @click.prevent="goto(null, reference(e.finding).target)">{{ fieldText(reference(e.finding)) }}</a><span
+                v-if="reference(e.finding).text" data-cy="review-where-text"> · {{ reference(e.finding).text }}</span>
           </p>
           <p v-else-if="reference(e.finding).kind === 'campaign'" class="is-size-7" data-cy="review-where">
             <span class="has-text-grey">{{ $t('campaigns.review.location') }}:</span>
             <a :href="campaignHref(reference(e.finding).campaignId)" target="_blank" rel="noopener" data-cy="review-campaign-link">{{
               $tc('globals.terms.campaign', 1) }} {{ reference(e.finding).campaignId }}</a>
-          </p>
-          <p v-else-if="reference(e.finding).kind === 'plain'" class="is-size-7" data-cy="review-where">
-            <span class="has-text-grey">{{ $t('campaigns.review.location') }}:</span> {{ reference(e.finding).text }}
           </p>
           </template>
           <!-- integrations REVIEW-CONVENTIONS-SPEC D5.6: an acknowledged suggestion says so and stays here. -->

@@ -213,19 +213,26 @@ test('the reference: image -- where.image first, else an image evidence; this ho
   assert.equal(referenceLine({ where, evidence: ev }, '').kind, 'badge', 'no origin -> no image');
 });
 
-test('the reference: plain and none', () => {
-  // A location that maps to no target (REVIEW-LOCATIONS-SPEC D3: `template:<id>` stays plain).
-  assert.deepEqual(referenceLine({ locationPlain: 'Template 12', location: 'template:12' }, ORIGIN), { kind: 'plain', text: 'Template 12' });
-  assert.deepEqual(referenceLine({ location: 'template:12' }, ORIGIN), { kind: 'plain', text: 'template:12' }, 'an older report');
-  assert.deepEqual(referenceLine({}, ORIGIN), { kind: 'none', text: '' });
+// integrations REVIEW-ADJACENT-LABELS-SPEC D6.2 (amended from "plain and none"): what was `plain` is
+// the Content link with the plain words after it; what was `none` is the Content link with no words;
+// `none` remains only for a missing finding.
+const CONTENT_LINK = (text) => ({
+  kind: 'field', target: 'content', labels: ['campaigns.content'], text,
+});
+test('the reference: the Content fallback (was plain and none)', () => {
+  // A location that maps to no target (REVIEW-LOCATIONS-SPEC D3: `template:<id>` maps to nothing).
+  assert.deepEqual(referenceLine({ locationPlain: 'Template 12', location: 'template:12' }, ORIGIN), CONTENT_LINK('Template 12'));
+  assert.deepEqual(referenceLine({ location: 'template:12' }, ORIGIN), CONTENT_LINK('template:12'), 'an older report');
+  assert.deepEqual(referenceLine({}, ORIGIN), CONTENT_LINK(''));
   assert.deepEqual(referenceLine(null, ORIGIN), { kind: 'none', text: '' });
+  assert.deepEqual(referenceLine(undefined, ORIGIN), { kind: 'none', text: '' });
   const bad = referenceLine({
     where: {
       block: 'block-"]', n: 2, label: 'text "x"', type: 'Text', image: `${ORIGIN}/uploads/a.png`,
     },
   }, ORIGIN);
-  assert.equal(bad.kind, 'plain', 'an invalid id is never a link');
-  assert.equal(bad.blockId, null);
+  assert.deepEqual(bad, CONTENT_LINK('the text "x" (block 2)'), 'an invalid id is never a block link');
+  assert.equal(bad.blockId, undefined);
 });
 
 // integrations REVIEW-LOCATIONS-SPEC I1 (D1, superseding REVIEW-NAVIGATION-SPEC I9): every block
@@ -278,8 +285,9 @@ test('REVIEW-LOCATIONS-SPEC I2: a location maps to its target, the campaign link
     'text copied from the hero', 'the status page', 'the CTA button', 'data attributes', 'preview text'].forEach((loc) => {
     assert.equal(locationRef(loc), null, loc);
   });
-  assert.deepEqual(referenceLine({ location: 'list:abc', locationPlain: 'The list' }, ORIGIN), { kind: 'plain', text: 'The list' });
-  assert.deepEqual(referenceLine({ location: 'unknown thing' }, ORIGIN), { kind: 'plain', text: 'unknown thing' });
+  // integrations REVIEW-ADJACENT-LABELS-SPEC D6.2 (amended): no longer plain -- the Content link, then the words.
+  assert.deepEqual(referenceLine({ location: 'list:abc', locationPlain: 'The list' }, ORIGIN), CONTENT_LINK('The list'));
+  assert.deepEqual(referenceLine({ location: 'unknown thing' }, ORIGIN), CONTENT_LINK('unknown thing'));
   assert.equal(locationRef(null), null);
   // campaign:<digits> -> the other campaign, a new-tab link built like fallbackUrl.
   assert.deepEqual(locationRef('campaign:463'), { campaignId: 463 });
@@ -300,23 +308,35 @@ test('REVIEW-LOCATIONS-SPEC I2: a location maps to its target, the campaign link
   assert.match(win, /\.map\(\(k\) => this\.\$tc\(k, 1\)\)\.join\(' › '\)/);
 });
 
-// integrations REVIEW-STANCE-SPEC I2 (D2): every former Content token, pattern, host and free-text
-// content word is CONTENT -- no Location line; an unmapped A free-text location shows no line either;
-// field targets and campaign:<id> are unchanged; a `target: 'content'` message is ignored.
-test('REVIEW-STANCE-SPEC I2: content with no section shows no Location line', () => {
+// integrations REVIEW-STANCE-SPEC I2 (D2), amended by REVIEW-ADJACENT-LABELS-SPEC I9 (D6, superseding
+// D2's "no Location line"): every former Content token, pattern, host and free-text content word is
+// CONTENT -- the Content link, no words after it; an unmapped A free-text location is the Content link
+// too; a D one carries its plain words after it; field targets and campaign:<id> are unchanged;
+// `content` is a valid target.
+test('REVIEW-ADJACENT-LABELS-SPEC I9: content with no section links to the Content tab', () => {
   const content = ['body', 'body_source', 'content', 'preview', 'structure', 'images', 'audience', 'pixel', 'logo',
     'clip', 'data', 'cid', 'embed', 'unsized', 'button', 'footer', 'footer:brand', 'Footer:Brand', 'a[3]', 'img[0]',
     'preview img[2]', 'https://example.com/x?y=1', 'email.curatedfor.you', 'I4 body text', 'the footer links', 'hero images'];
   content.forEach((loc) => {
     assert.deepEqual(locationRef(loc), { content: true }, loc);
     ['D2.1', 'A2.1'].forEach((id) => {
-      assert.deepEqual(referenceLine({ id, location: loc, locationPlain: 'the email\'s text' }, ORIGIN), { kind: 'none', text: '' }, `${id} ${loc}`);
+      assert.deepEqual(referenceLine({ id, location: loc, locationPlain: 'the email\'s text' }, ORIGIN), CONTENT_LINK(''), `${id} ${loc}`);
     });
   });
-  // An A free-text location that maps to nothing: no line; a D one keeps its plain text.
-  assert.deepEqual(referenceLine({ id: 'A2.1', location: 'hero headline', locationPlain: 'hero headline' }, ORIGIN), { kind: 'none', text: '' });
-  assert.deepEqual(referenceLine({ id: 'A5.2', location: 'template:12' }, ORIGIN), { kind: 'none', text: '' });
-  assert.deepEqual(referenceLine({ id: 'D2.6c', location: 'template:12', locationPlain: 'template:12' }, ORIGIN), { kind: 'plain', text: 'template:12' });
+  // An A free-text location that maps to nothing: the Content link alone; a D one adds its plain words.
+  assert.deepEqual(referenceLine({ id: 'A2.1', location: 'hero headline', locationPlain: 'hero headline' }, ORIGIN), CONTENT_LINK(''));
+  assert.deepEqual(referenceLine({ id: 'A5.2', location: 'template:12' }, ORIGIN), CONTENT_LINK(''));
+  assert.deepEqual(referenceLine({ id: 'D2.6c', location: 'template:12', locationPlain: 'template:12' }, ORIGIN), CONTENT_LINK('template:12'));
+  // The no-link findings of the spec's census (D3.5 logo, D3.4 images, D6.1 audience, D7.1 brand health, c651's A2.2).
+  [['D3.5', 'logo'], ['D3.4', 'images'], ['D6.1', 'audience'], ['A2.2', 'I4 body text']].forEach(([id, loc]) => {
+    assert.deepEqual(referenceLine({ id, location: loc }, ORIGIN), CONTENT_LINK(''), id);
+  });
+  assert.deepEqual(referenceLine({ id: 'D7.1', location: 'brand health', locationPlain: 'Brand health' }, ORIGIN), CONTENT_LINK('Brand health'));
+  // Never `none` / `plain` for a finding object, whatever it carries.
+  [{}, { id: 'A1.1' }, { id: 'D2.3', location: '' }, { location: 'x y z' }, { where: { block: 'bad id', n: 1, label: 'x' } }, { where: 'junk' }].forEach((f) => {
+    const k = referenceLine(f, ORIGIN).kind;
+    assert.ok(['image', 'badge', 'field', 'campaign'].includes(k), JSON.stringify(f));
+  });
   // Field targets and campaign links are unchanged, A and D alike.
   ['A1.2', 'D1.4b'].forEach((id) => {
     assert.equal(referenceLine({ id, location: 'subject' }, ORIGIN).kind, 'field', id);
@@ -331,14 +351,25 @@ test('REVIEW-STANCE-SPEC I2: content with no section shows no Location line', ()
     },
     location: 'I4 body text',
   }, ORIGIN).kind, 'badge');
-  // No `content` target: an old window's message is ignored everywhere.
-  assert.equal(isValidTarget('content'), false);
-  assert.equal(navRef(null, 'content'), null);
-  assert.equal(acceptSelect({
+  // REVIEW-ADJACENT-LABELS-SPEC D6.1 (amended from "no `content` target"): `content` is a valid target --
+  // the Content tab, no control selected -- through every target step.
+  assert.equal(isValidTarget('content'), true);
+  assert.deepEqual(TARGETS.content, { tab: 'content', selector: null, labels: ['campaigns.content'] });
+  assert.deepEqual(navRef(null, 'content'), { blockId: null, target: 'content' });
+  assert.deepEqual(acceptSelect({
     origin: ORIGIN, ourOrigin: ORIGIN, source: topWin(), self: topWin(), data: selectMessage(7, null, 'tk', 'content'), routeName: 'campaigns',
-  }), null);
-  assert.equal(fallbackUrl('/admin', 7, null, 'content'), null);
-  assert.equal(selectFromQuery({ target: 'content' }), null);
+  }), {
+    campaignId: 7, blockId: null, target: 'content', token: 'tk',
+  });
+  assert.equal(fallbackUrl('/admin', 7, null, 'content'), '/admin/campaigns/7?target=content#content');
+  assert.deepEqual(campaignLocation(7, null, 'content'), {
+    name: 'campaign', params: { id: '7' }, query: { target: 'content' }, hash: '#content',
+  });
+  assert.deepEqual(selectFromQuery({ target: 'content' }), { blockId: null, target: 'content' });
+  // D6.3: the window shows the words after the link, unlinked, only when there are any.
+  const win = readFileSync(new URL('./views/CampaignReview.vue', import.meta.url), 'utf8');
+  assert.match(win, /<\/a><span\s+v-if="reference\(e\.finding\)\.text" data-cy="review-where-text"> · \{\{ reference\(e\.finding\)\.text \}\}<\/span>/);
+  assert.doesNotMatch(win, /reference\(e\.finding\)\.kind === 'plain'/);
 });
 
 // integrations REVIEW-LOCATIONS-SPEC I3 (D6): a target round-trips through every block-keyed step;
@@ -348,10 +379,10 @@ test('REVIEW-LOCATIONS-SPEC I3: a target through clickDecision, selectMessage, a
   assert.equal(clickDecision({
     opener, ourOrigin: ORIGIN, campaignId: 7, target: 'subject',
   }), 'post');
-  // integrations REVIEW-STANCE-SPEC D2 / I2: `content` is no target any more -- an old window's click is ignored.
+  // integrations REVIEW-ADJACENT-LABELS-SPEC D6.1 (amended from REVIEW-STANCE-SPEC D2): `content` is a target again.
   assert.equal(clickDecision({
     opener, ourOrigin: ORIGIN, campaignId: 7, blockId: null, target: 'content',
-  }), 'ignore');
+  }), 'post');
   assert.equal(clickDecision({
     opener, ourOrigin: ORIGIN, campaignId: 7, target: 'nope',
   }), 'ignore', 'a target outside the list');
@@ -430,7 +461,7 @@ test('REVIEW-LOCATIONS-SPEC I4: targets resolve to an existing tab and selector;
     }
   });
   assert.deepEqual(targetOf('subject'), { tab: 'campaign', selector: '[name="subject"]' });
-  assert.equal(targetOf('content'), null); // integrations REVIEW-STANCE-SPEC D2
+  assert.deepEqual(targetOf('content'), { tab: 'content', selector: null }); // integrations REVIEW-ADJACENT-LABELS-SPEC D6.1 (was null, REVIEW-STANCE-SPEC D2)
   assert.equal(targetOf('nope'), null);
   assert.equal(isValidTarget('hasOwnProperty'), false);
   // focusControl: a fake DOM.

@@ -64,8 +64,10 @@ export const TARGETS = Object.freeze({
   headers: { tab: 'campaign', selector: '[name="headers"]', labels: ['globals.terms.campaign', 'campaigns.review.field.headers'] },
   archive_meta: { tab: 'archive', selector: '[name="archive_meta"]', labels: ['campaigns.archive', 'campaigns.archiveMeta'] },
   archive_slug: { tab: 'archive', selector: '[name="archive_slug"]', labels: ['campaigns.archive', 'campaigns.archiveSlug'] },
-  // integrations REVIEW-STANCE-SPEC D2: no `content` target -- a content callout names its block or
-  // shows no Location line (an old window's `target: 'content'` is ignored).
+  // integrations REVIEW-ADJACENT-LABELS-SPEC D6.1 (superseding REVIEW-STANCE-SPEC D2's "no Location
+  // line"): the Content tab -- the editor -- with no block selected; every finding with no block, field
+  // or campaign link falls back to it (referenceLine).
+  content: { tab: 'content', selector: null, labels: ['campaigns.content'] },
 });
 
 export function isValidTarget(t) {
@@ -107,8 +109,9 @@ export function focusControl(root, selector) {
 
 // ------------------------------------------------------------------ a finding's location (D2/D3)
 
-// integrations REVIEW-STANCE-SPEC D2: the former D3 Content tokens, patterns, hosts and words are
-// CONTENT -- a third outcome, rendered with no Location line.
+// The former D3 Content tokens, patterns, hosts and words are CONTENT -- a third outcome
+// (integrations REVIEW-STANCE-SPEC D2); integrations REVIEW-ADJACENT-LABELS-SPEC D6.2: referenceLine
+// shows it as the `content` target's link ("Location: Content"), with no words after it.
 const CONTENT = 'content';
 
 // Exact tokens -> target (or CONTENT).
@@ -476,23 +479,26 @@ export function isImageUrl(origin, s) {
 //              maps to a target (locationRef): "Location: <Tab> › <Field>", the text the link;
 //              `labels` are TARGETS' i18n keys;
 //   `campaign` -- `campaign:<id>` (D1.8b, D1.4c): "Location: Campaign <id>", a new-tab link;
-//   `plain` -- an id that fails validation, or a D `location` that maps to nothing:
-//              `locationPlain`, else the raw `location` (an older report);
-//   `none`  -- nothing to show: integrations REVIEW-STANCE-SPEC D2 -- a content location with no
-//              block `where` (the former "Content" tokens, patterns, hosts and words), and any A
-//              location that is no field target and no campaign link.
+//   `field` with target `content` -- integrations REVIEW-ADJACENT-LABELS-SPEC D6.2 (superseding
+//              REVIEW-STANCE-SPEC D2's "no Location line"): EVERY other finding -- "Location: Content",
+//              the link to the Content tab, then `text` unlinked when it is not empty: the plain
+//              location words (a D `location` that maps to nothing: `locationPlain`, else `location`;
+//              an invalid block id: "the <label> (block <n>)"); empty for a content location with no
+//              block `where` and for any A location that is no field target and no campaign link;
+//   `none`  -- only for a missing finding.
 // `text` is the label words ("the <label>") for image/badge -- the number is the badge. The window
 // never re-derives a name. REVIEW-LOCATIONS-SPEC D1: an official footer's block is linkable too --
 // a badge, never a thumbnail (its block is in the document; selecting it shows where it is).
 export function referenceLine(finding, origin) {
-  const f = finding || {};
+  if (!finding || typeof finding !== 'object') return { kind: 'none', text: '' };
+  const f = finding;
+  // REVIEW-ADJACENT-LABELS-SPEC D6.2: the one fallback -- the Content tab, with any plain words after it.
+  const content = (text) => ({
+    kind: 'field', target: CONTENT, labels: TARGETS[CONTENT].labels, text,
+  });
   const w = f.where;
   if (w && typeof w === 'object' && typeof w.label === 'string' && Number.isInteger(w.n)) {
-    if (!isValidBlockId(w.block)) {
-      return {
-        kind: 'plain', text: `the ${w.label} (block ${w.n})`, n: w.n, blockId: null,
-      };
-    }
+    if (!isValidBlockId(w.block)) return content(`the ${w.label} (block ${w.n})`);
     const own = typeof w.image === 'string' ? w.image.trim() : '';
     const ev = typeof f.evidence === 'string' ? f.evidence.trim() : '';
     let image = null;
@@ -508,16 +514,12 @@ export function referenceLine(finding, origin) {
   const ref = locationRef(f.location);
   if (ref && ref.target) return { kind: 'field', target: ref.target, labels: TARGETS[ref.target].labels };
   if (ref && ref.campaignId) return { kind: 'campaign', campaignId: ref.campaignId };
-  // integrations REVIEW-STANCE-SPEC D2: content with no section shows no Location line -- and so does
-  // any other A-tier location (free text such as "hero headline").
-  if ((ref && ref.content) || (typeof f.id === 'string' && f.id.startsWith('A'))) return { kind: 'none', text: '' };
-  if (typeof f.locationPlain === 'string' && f.locationPlain) {
-    return { kind: 'plain', text: f.locationPlain };
-  }
-  if (typeof f.location === 'string' && f.location) {
-    return { kind: 'plain', text: f.location };
-  }
-  return { kind: 'none', text: '' };
+  // REVIEW-ADJACENT-LABELS-SPEC D6.2: content with no section, and any other A-tier location (free
+  // text such as "hero headline"), link to the Content tab with no words after it.
+  if ((ref && ref.content) || (typeof f.id === 'string' && f.id.startsWith('A'))) return content('');
+  if (typeof f.locationPlain === 'string' && f.locationPlain) return content(f.locationPlain);
+  if (typeof f.location === 'string' && f.location) return content(f.location);
+  return content('');
 }
 
 // §4.2: the thumbnail of the image a finding is located at, or null -- never one the evidence
