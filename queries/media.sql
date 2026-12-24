@@ -30,6 +30,25 @@ SELECT * FROM media WHERE
 -- name: delete-media
 DELETE FROM media WHERE id=$1 RETURNING filename;
 
+-- name: delete-unreferenced-media
+-- Fork (integrations listmonk/LANGUAGE-CLONE-CLEANUP-SPEC D3 condition 2) -- a deleted language
+-- version's translated images, run after its campaign row is gone: each media row of $1 whose
+-- filename occurs in no remaining campaign's body, body_source or frozen_template_body and in no
+-- template's body, and whose id is on no campaign_media row (an attachment). strpos, never LIKE, so
+-- `_` and `%` in a name are literal; a false match keeps the image (the safe side). One statement:
+-- the check and the delete cannot be split by another write. Returns what was deleted.
+DELETE FROM media m
+    WHERE m.id = ANY($1::INT[])
+      AND NOT EXISTS (
+        SELECT 1 FROM campaigns c
+        WHERE STRPOS(c.body, m.filename) > 0
+           OR STRPOS(COALESCE(c.body_source, ''), m.filename) > 0
+           OR STRPOS(COALESCE(c.frozen_template_body, ''), m.filename) > 0
+      )
+      AND NOT EXISTS (SELECT 1 FROM templates t WHERE STRPOS(t.body, m.filename) > 0)
+      AND NOT EXISTS (SELECT 1 FROM campaign_media cm WHERE cm.media_id = m.id)
+    RETURNING m.id, m.filename;
+
 
 -- name: update-media-meta
 -- Fork (dark-mode readiness) -- DARK-MODE-SPEC D4/D5. Merges a key set into media.meta so a

@@ -422,6 +422,13 @@ export function flattenGroups(results, expanded = new Set()) {
   return out;
 }
 
+// Integrations LANGUAGE-CLONE-CLEANUP-SPEC D5 -- the group row (of flattenGroups' rows) whose members
+// include the campaign id: the group the Clone dialog's close expands so the new drafts show. null
+// when the campaign is a singleton (its own row, no group) or not on the page.
+export function groupHolding(rows, id) {
+  return (Array.isArray(rows) ? rows : []).find((r) => r && r.group && Array.isArray(r.memberIds) && r.memberIds.includes(id)) || null;
+}
+
 // G5 amendment (2026-11-27) -- a group row's send line, the sum of what each member row shows: an
 // unstarted member its To send (toSendOf(c), the live audience; "…"/"—" while its read is pending
 // or failed -- stateOf), a started member its Sent / To send (statsOf(c): the live poll's row when

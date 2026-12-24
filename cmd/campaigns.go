@@ -820,9 +820,14 @@ func (a *App) DeleteCampaign(c echo.Context) error {
 
 	// Delete the campaign from the DB.
 	// Fork (campaign action log, D3 (d)) -- the delete and its row are one statement.
-	if err := a.core.DeleteCampaign(id, campaignActor(c)); err != nil {
+	gone, err := a.core.DeleteCampaign(id, campaignActor(c))
+	if err != nil {
 		return err
 	}
+
+	// Fork (integrations LANGUAGE-CLONE-CLEANUP-SPEC D1/D3) -- what Language clone stored for it;
+	// never fails the delete.
+	a.cleanupDeletedCampaigns(gone)
 
 	return c.JSON(http.StatusOK, okResp{true})
 }
@@ -893,9 +898,13 @@ func (a *App) DeleteCampaigns(c echo.Context) error {
 
 	// Delete the campaigns from the DB.
 	// Fork (campaign action log, D3 (d)) -- one `delete` row per deleted campaign, same statement.
-	if err := a.core.DeleteCampaigns(ids, query, hasAllPerm, permittedLists, evergreen, campaignActor(c)); err != nil {
+	gone, err := a.core.DeleteCampaigns(ids, query, hasAllPerm, permittedLists, evergreen, campaignActor(c))
+	if err != nil {
 		return err
 	}
+
+	// Fork (integrations LANGUAGE-CLONE-CLEANUP-SPEC D1/D3) -- as DeleteCampaign.
+	a.cleanupDeletedCampaigns(gone)
 
 	return c.JSON(http.StatusOK, okResp{true})
 }

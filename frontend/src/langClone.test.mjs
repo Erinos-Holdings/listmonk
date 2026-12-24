@@ -7,8 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BLOCKING_STATES, cloneEntry, confirmLangs, createProgress, dialogState, dragHasFiles, langCloneable, noTextTickable, openSlots,
-  previewOf, rowBlocks, tickableLangs, trackerView, trialProgress,
+  BLOCKING_STATES, cloneEntry, confirmLangs, createProgress, createdDraftIds, dialogState, dragHasFiles, langCloneable, noTextTickable,
+  openSlots, previewOf, rowBlocks, showCloseInspect, tickableLangs, trackerView, trialProgress,
 } from './langClone.mjs'; // eslint-disable-line import/extensions
 
 const yes = (p) => p === 'campaigns:lang_clone';
@@ -191,4 +191,44 @@ test('confirm: only built languages not yet created can be ticked; a later confi
   assert.equal(failed.find((r) => r.lang === 'fr').confirmable, false);
   assert.equal(previewOf(status, 'fr'), 'preview-fr.jpg');
   assert.equal(previewOf(status, 'es'), null);
+});
+
+// Integrations LANGUAGE-CLONE-CLEANUP-SPEC I16 / I17 -- "Close & Inspect drafts".
+test('I16: the drafts offered are exactly this trial\'s created drafts, none for a failed or uncreated language', () => {
+  const status = {
+    jobId: 'j',
+    state: 'ready',
+    report: {
+      languages: [
+        { lang: 'es', status: 'built' },
+        { lang: 'fr', status: 'built' },
+        { lang: 'de', status: 'built' },
+        { lang: 'it', status: 'refused', reason: 'does not fit' },
+      ],
+    },
+    // es created; fr created but its read-back failed (the draft exists); de failed to create.
+    created: [
+      { lang: 'es', campaignId: 900, mediaIds: [1] },
+      {
+        lang: 'fr', campaignId: 901, mediaIds: [2], error: 'read-back failed',
+      },
+      { lang: 'de', error: 'upload failed' },
+    ],
+  };
+  assert.deepEqual(createdDraftIds(confirmLangs(status)), [900, 901]);
+  assert.deepEqual(createdDraftIds(confirmLangs({ ...status, created: [] })), [], 'nothing created yet');
+  assert.deepEqual(createdDraftIds(null), []);
+});
+
+test('I17: the button shows only on the report step, with AI-Inspect on, not creating, and a draft', () => {
+  const on = {
+    step: 'report', reviewEnabled: true, creating: false, draftIds: [900],
+  };
+  assert.equal(showCloseInspect(on), true);
+  assert.equal(showCloseInspect({ ...on, step: 'trial' }), false, 'not the report step');
+  assert.equal(showCloseInspect({ ...on, step: 'choose' }), false, 'not the report step');
+  assert.equal(showCloseInspect({ ...on, reviewEnabled: false }), false, 'AI-Inspect off');
+  assert.equal(showCloseInspect({ ...on, creating: true }), false, 'creating');
+  assert.equal(showCloseInspect({ ...on, draftIds: [] }), false, 'no draft');
+  assert.equal(showCloseInspect(), false);
 });

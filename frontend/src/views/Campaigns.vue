@@ -671,8 +671,8 @@
     <!-- Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the Clone dialog (Standard clone / Language clone). -->
     <b-modal scroll="keep" :aria-modal="true" :active="!!langCloneRow" :width="900"
       :can-cancel="['escape', 'x']" @close="closeLangClone">
-      <lang-clone-dialog v-if="langCloneRow" :campaign="langCloneRow" @standard="onStandardClone"
-        @close="closeLangClone" />
+      <lang-clone-dialog v-if="langCloneRow" :campaign="langCloneRow" :review-enabled="groupCtx.reviewEnabled"
+        @standard="onStandardClone" @drafts="langCloneDrafts = true" @inspect="onLangCloneInspect" @close="closeLangClone" />
     </b-modal>
   </section>
 </template>
@@ -726,7 +726,7 @@ import {
 import {
   GROUP_ACTIONS, flattenGroups, tablePaging, inspectButtonOrder, groupOpenPlan, groupAnalyticsRoute, groupSendLine, memberRows, statusSummaryText, statusTdAttrs,
   confirmable, duplicateLangPairs, filterOn, freshGroupMembers, groupActionPlan, groupActionState, groupPreviewRoute,
-  resumeBacklog, runGroupInspect, isInspectable,
+  resumeBacklog, runGroupInspect, isInspectable, groupHolding,
   eligibleMembers,
   displayedRunningIds, displayedState, groupInspectState, overlayRunning, pollIds, refetchOnReturn, settledIds, supersededIds,
 } from '../campaignGroups.mjs'; // eslint-disable-line import/extensions
@@ -815,6 +815,8 @@ export default Vue.extend({
       groupEdit: null,
       // Integrations LANGUAGE-CLONE-BUTTON-SPEC B8 -- the row whose Clone dialog is open, or null.
       langCloneRow: null,
+      // Create drafts was confirmed in the open Clone dialog (its close refreshes the list).
+      langCloneDrafts: false,
       inspectPollID: null,
       inspectPolling: false,
       // PAGE-STATE-SPEC D7 -- true while a restored list id awaits validation (mounted).
@@ -1413,8 +1415,68 @@ export default Vue.extend({
       this.promptClone(row);
     },
 
-    closeLangClone() {
+    // Integrations LANGUAGE-CLONE-CLEANUP-SPEC D6 -- "Close & Inspect drafts": one Inspect tab per
+    // draft of this trial, every tab opened synchronously in the click (openReviewWindow). A draft
+    // whose row is on the page takes that row's own decision (open, start, or nothing when
+    // disabled); a draft not on the page yet is new and starts with a fresh run token. A blocked tab
+    // is counted in the group glyph's toast. Then one quiet start per `start` draft, not waiting for
+    // the list, and the dialog closes as Close does after Create drafts (D5).
+    onLangCloneInspect(ids) {
+      const src = this.langCloneRow;
+      const rows = this.pageRows();
+      const plan = [];
+      (Array.isArray(ids) ? ids : []).forEach((id) => {
+        const row = rows.find((r) => r && r.id === id);
+        if (row) {
+          const decision = this.inspectDecision(row);
+          if (decision === 'open' || decision === 'start') {
+            plan.push({ c: row, decision });
+          }
+          return;
+        }
+        // Never the English source: only the ids the dialog offers (this trial's drafts). A new
+        // language version is a draft of its English campaign's type.
+        plan.push({ c: { id, status: 'draft', type: (src && src.type) || 'regular' }, decision: 'start' });
+      });
+      let blocked = 0;
+      plan.forEach(({ c, decision }) => {
+        const attrs = inspectLinkAttrs(c, decision, this.$router, decision === 'start' ? newToken() : undefined);
+        if (!this.openReviewWindow(c, attrs)) {
+          blocked += 1;
+        }
+      });
+      if (blocked > 0) {
+        this.$utils.toast(this.$tc('campaigns.group.popupsBlocked', blocked, { num: blocked }), 'is-warning');
+      }
+      const starts = plan.filter((p) => p.decision === 'start').map((p) => p.c);
+      if (starts.length) {
+        this.startInspections(starts);
+      }
+      this.langCloneDrafts = true;
+      this.closeLangClone();
+    },
+
+    // Closing after Create drafts (the user, 2026-12-23): the list is read again so the new drafts
+    // show, and in Campaign mode the group now holding the cloned campaign is expanded (a group's
+    // key is its newest member, so the drafts change it and an open group would otherwise close).
+    async closeLangClone() {
+      const row = this.langCloneRow;
+      const drafts = this.langCloneDrafts;
       this.langCloneRow = null;
+      this.langCloneDrafts = false;
+      if (!row || !drafts) {
+        return;
+      }
+      await this.getCampaigns();
+      if (!this.groupMode) {
+        return;
+      }
+      // The group row holding the cloned campaign (campaignGroups.mjs::groupHolding, CLEANUP-SPEC D5).
+      const group = groupHolding(flattenGroups((this.campaigns && this.campaigns.results) || []), row.id);
+      if (group && !this.expandedGroups.includes(group.key)) {
+        this.expandedGroups.push(group.key);
+        this.savePage();
+      }
     },
 
     // D7 -- the clone prompt: `Clone<N> <name>`, N over every campaign whose name carries the base

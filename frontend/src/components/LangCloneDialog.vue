@@ -138,6 +138,8 @@
                 </button>
               </li>
             </ul>
+            <!-- Integrations LANGUAGE-CLONE-CLEANUP-SPEC D4. -->
+            <p class="is-size-7 has-text-grey" data-cy="lang-clone-stored-deleted">{{ $t('campaigns.langClone.storedDeleted') }}</p>
           </div>
 
           <h6 class="title is-7 langs-title">{{ $t('campaigns.langClone.languages') }}</h6>
@@ -279,6 +281,11 @@
 
     <footer class="modal-card-foot">
       <b-button data-cy="lang-clone-close" @click="$emit('close')">{{ $t('globals.buttons.close') }}</b-button>
+      <!-- Integrations LANGUAGE-CLONE-CLEANUP-SPEC D6 -- the page opens and starts Inspect for this
+           trial's drafts in the same click, then closes the dialog as Close does. -->
+      <b-button v-if="closeInspectShown" data-cy="lang-clone-close-inspect" @click="$emit('inspect', draftIds)">
+        {{ $t('campaigns.langClone.closeInspect') }}
+      </b-button>
       <b-button v-if="!choice" type="is-primary" :disabled="!pick" data-cy="lang-clone-continue" @click="onContinue">
         {{ $t('globals.buttons.continue') }}
       </b-button>
@@ -298,8 +305,8 @@
 import Vue from 'vue';
 import { uris } from '../constants';
 import {
-  CLONE_LANGS, confirmLangs, createProgress, dialogState, dragHasFiles, errorText, jobImageUrl, noTextTickable, openSlots, previewOf,
-  thumbUrl, tickableLangs, trackerView, trialProgress,
+  CLONE_LANGS, confirmLangs, createProgress, createdDraftIds, dialogState, dragHasFiles, errorText, jobImageUrl, noTextTickable,
+  openSlots, previewOf, showCloseInspect, thumbUrl, tickableLangs, trackerView, trialProgress,
 } from '../langClone.mjs'; // eslint-disable-line import/extensions
 
 const POLL_MS = 3000;
@@ -310,6 +317,8 @@ export default Vue.extend({
   props: {
     // The campaign row whose Clone glyph opened the dialog.
     campaign: { type: Object, required: true },
+    // AI-Inspect is on (the page's groupCtx.reviewEnabled): "Close & Inspect drafts" may show (D6).
+    reviewEnabled: { type: Boolean, default: false },
   },
 
   data() {
@@ -395,6 +404,17 @@ export default Vue.extend({
 
     creating() {
       return !!this.status && this.status.state === 'creating';
+    },
+
+    // Integrations LANGUAGE-CLONE-CLEANUP-SPEC D6 -- this trial's created drafts, and the button's rule.
+    draftIds() {
+      return createdDraftIds(this.confirmRows);
+    },
+
+    closeInspectShown() {
+      return showCloseInspect({
+        step: this.report ? this.step : null, reviewEnabled: this.reviewEnabled, creating: this.creating, draftIds: this.draftIds,
+      });
     },
 
     polling() {
@@ -665,6 +685,8 @@ export default Vue.extend({
       try {
         await this.$api.confirmLangClone(this.campaign.id, this.status.jobId, this.confirmTicked);
         this.confirmTicked = [];
+        // The page refreshes its list when the dialog closes after drafts were asked for.
+        this.$emit('drafts');
         this.status = { ...this.status, state: 'creating', progress: '' };
         this.applyStatus();
       } catch (e) {

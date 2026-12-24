@@ -170,3 +170,17 @@ func (c *Core) DeleteMedia(id int) (string, error) {
 
 	return fname, nil
 }
+
+// DeleteUnreferencedMedia deletes the media rows of ids that nothing left points at (integrations
+// LANGUAGE-CLONE-CLEANUP-SPEC D3 condition 2, one statement) and returns the deleted rows (id and
+// filename only). The caller removes the stored files.
+func (c *Core) DeleteUnreferencedMedia(ids []int) ([]media.Media, error) {
+	var out []media.Media
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if err := c.q.DeleteUnreferencedMedia.Select(&out, pq.Array(ids)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

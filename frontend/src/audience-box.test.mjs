@@ -383,6 +383,21 @@ test('audience: a clone carries attribs.audience (A9)', () => {
   assert.equal(src.audience, 'charity', 'input not mutated');
 });
 
+// --- integrations LANGUAGE-CLONE-CLEANUP-SPEC I14 ---
+
+test('lang clone: a standard clone keeps lang_clone without its media list (I14)', () => {
+  const src = {
+    lang: 'es',
+    lang_clone: {
+      source: 651, by: 'alice', job: 'j', media: [701, 702],
+    },
+  };
+  assert.deepEqual(cloneAttribs(src), { lang: 'es', lang_clone: { source: 651, by: 'alice', job: 'j' } });
+  assert.deepEqual(src.lang_clone.media, [701, 702], 'input not mutated');
+  // A record with no media list is carried as it is.
+  assert.deepEqual(cloneAttribs({ lang_clone: { source: 1 } }), { lang_clone: { source: 1 } });
+});
+
 test('audience: To send subtracts the list audience outside the Audience; the badge and the skip rows never count them', () => {
   // 1000 in the list's audience, 900 outside the Audience; of the 100 members 6 are Smart Sending skips
   // (the server's shares already exclude the excluded).

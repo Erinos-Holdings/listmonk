@@ -154,6 +154,15 @@ func TestSuperAdminHoldsEveryPermission(t *testing.T) {
 			}
 			continue
 		}
+		// The second: integrations listmonk/LANGUAGE-CLONE-BUTTON-SPEC Q3 grants campaigns:lang_clone
+		// to no role at release (granting it is the go-live, gate G8). Super Admin reaches the
+		// routes and the dialog through the same role-id bypass (gate G7 was run that way).
+		if p == "campaigns:lang_clone" {
+			if have[p] {
+				t.Fatal("role 1 holds campaigns:lang_clone -- LANGUAGE-CLONE-BUTTON-SPEC Q3 grants it to no role by migration")
+			}
+			continue
+		}
 		if !have[p] {
 			missing = append(missing, p)
 		}

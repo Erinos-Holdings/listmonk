@@ -883,30 +883,50 @@ func (c *Core) UpdateCampaignArchive(id int, enabled bool, tplID int, meta model
 	return nil
 }
 
+// deletedCampaignRow is one row of the delete statements: the action row and, beside it, the deleted
+// campaign's cleanup fields (integrations LANGUAGE-CLONE-CLEANUP-SPEC D3).
+type deletedCampaignRow struct {
+	models.CampaignAction
+	models.CampaignCleanup
+}
+
+// splitDeleted hands the action part to logCampaignActions as before and returns the cleanup part.
+func (c *Core) splitDeleted(rows []deletedCampaignRow) []models.CampaignCleanup {
+	out := make([]models.CampaignCleanup, 0, len(rows))
+	for _, r := range rows {
+		c.logCampaignActions(r.CampaignAction)
+		cl := r.CampaignCleanup
+		cl.CampaignID = r.CampaignAction.CampaignID
+		out = append(out, cl)
+	}
+	return out
+}
+
 // DeleteCampaign deletes a campaign. Fork (campaign action log, CAMPAIGN-ACTION-LOG-SPEC D3 (d)) --
-// delete-campaign records the `delete` row by actor in the same statement.
-func (c *Core) DeleteCampaign(id int, actor models.CampaignActor) error {
-	var rows []models.CampaignAction
+// delete-campaign records the `delete` row by actor in the same statement. Fork (LANGUAGE-CLONE-
+// CLEANUP-SPEC D3) -- it returns the deleted row's cleanup fields for the handler.
+func (c *Core) DeleteCampaign(id int, actor models.CampaignActor) ([]models.CampaignCleanup, error) {
+	var rows []deletedCampaignRow
 	if err := c.q.DeleteCampaign.Select(&rows, id, actor.Kind, actor.UserID, actor.UserName); err != nil {
 		c.log.Printf("error deleting campaign: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return nil, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorDeleting", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 
 	}
 
 	if len(rows) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest,
+		return nil, echo.NewHTTPError(http.StatusBadRequest,
 			c.i18n.Ts("globals.messages.notFound", "name", "{globals.terms.campaign}"))
 	}
-	c.logCampaignActions(rows...)
 
-	return nil
+	return c.splitDeleted(rows), nil
 }
 
 // DeleteCampaigns deletes multiple campaigns by IDs or by query.
 // evergreen (fork) scopes a by-query delete to automations (true) or broadcasts (false); nil applies no filter.
 // Fork (campaign action log, D3 (d)) -- one `delete` row per deleted campaign by actor, same statement.
-func (c *Core) DeleteCampaigns(ids []int, query string, hasAllPerm bool, permittedLists []int, evergreen *bool, actor models.CampaignActor) error {
+// Fork (LANGUAGE-CLONE-CLEANUP-SPEC D3) -- the deleted rows' cleanup fields are returned.
+func (c *Core) DeleteCampaigns(ids []int, query string, hasAllPerm bool, permittedLists []int, evergreen *bool, actor models.CampaignActor) ([]models.CampaignCleanup, error) {
 	var queryStr string
 
 	if len(ids) > 0 {
@@ -915,16 +935,15 @@ func (c *Core) DeleteCampaigns(ids []int, query string, hasAllPerm bool, permitt
 		queryStr = makeSearchString(query)
 	}
 
-	var rows []models.CampaignAction
+	var rows []deletedCampaignRow
 	if err := c.q.DeleteCampaigns.Select(&rows, pq.Array(ids), queryStr, hasAllPerm, pq.Array(permittedLists), evergreen,
 		actor.Kind, actor.UserID, actor.UserName); err != nil {
 		c.log.Printf("error deleting campaigns: %v", err)
-		return echo.NewHTTPError(http.StatusInternalServerError,
+		return nil, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorDeleting", "name", "{globals.terms.campaigns}", "error", pqErrMsg(err)))
 	}
-	c.logCampaignActions(rows...)
 
-	return nil
+	return c.splitDeleted(rows), nil
 }
 
 // CampaignHasLists checks if a campaign has any of the given list IDs.

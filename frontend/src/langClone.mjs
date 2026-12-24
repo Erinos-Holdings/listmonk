@@ -200,6 +200,22 @@ export function confirmLangs(status) {
   });
 }
 
+// Integrations LANGUAGE-CLONE-CLEANUP-SPEC D6 -- the drafts "Close & Inspect drafts" offers: exactly
+// this trial's created drafts (confirmLangs rows carrying a campaignId), never the English source;
+// none for a failed or uncreated language.
+export function createdDraftIds(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && Number.isInteger(r.campaignId) && r.campaignId > 0)
+    .map((r) => r.campaignId);
+}
+
+// D6 -- the button shows when the trial result step is showing, AI-Inspect is on, the job is not
+// creating, and at least one draft of this trial exists.
+export function showCloseInspect({
+  step, reviewEnabled, creating, draftIds,
+} = {}) {
+  return step === 'report' && !!reviewEnabled && !creating && Array.isArray(draftIds) && draftIds.length > 0;
+}
+
 // The job image a language's preview is (B6: one stacked full-campaign image per language).
 export function previewOf(status, lang) {
   const imgs = Array.isArray(status && status.images) ? status.images : [];

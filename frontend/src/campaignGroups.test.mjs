@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import {
   GROUP_ACTIONS, MODES, MODE_APPLICABILITY, MODE_PREF, bucketMatrix, flattenGroups, flattenTree, groupAnalyticsRoute, tablePaging,
+  groupHolding,
   inspectButtonOrder, groupOpenPlan,
   groupCellTip, groupRow, groupedTableRows, langCodes, memberRows, modeApplicability, modeNote, nameKey, nodeMembers,
   normalizeMode, pickerFill, pickerLabel, sortTree, statusSummary, statusSummaryText, statusTdAttrs, groupSendLine,
@@ -395,6 +396,13 @@ test('flattenGroups and memberRows', () => {
   }])[0];
   assert.equal(stepRow.code, 'BF');
   assert.equal(stepRow.step, 2);
+  // Integrations LANGUAGE-CLONE-CLEANUP-SPEC I15 -- the group to expand after Create drafts: the
+  // group row holding the campaign (a set, a series); none for a singleton or an absent id.
+  assert.equal(groupHolding(flat, 1), flat[0]);
+  assert.equal(groupHolding(flat, 4), flat[2]);
+  assert.equal(groupHolding(flat, 2), null, 'a singleton has no group');
+  assert.equal(groupHolding(flat, 99), null, 'absent');
+  assert.equal(groupHolding(null, 1), null);
   assert.deepEqual(groupAnalyticsRoute(v), { name: 'campaignAnalytics', query: { id: [3, 1] } });
   // CAMPAIGN-GROUP-EDIT-SPEC E15 (replaces CAMPAIGN-GROUP-RENAME S1) -- Edit, Start, Pause,
   // Schedule, Cancel, Preview, Analytics and Delete act; Resume is gone; Clone "Not available for a

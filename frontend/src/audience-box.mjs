@@ -139,6 +139,14 @@ export const cloneAttribs = (attribs) => {
   delete out.silentSkip;
   delete out.promo_step;
   delete out.promoStep;
+  // Fork (integrations LANGUAGE-CLONE-CLEANUP-SPEC D2) -- `lang_clone.media` lists the images Create
+  // drafts made for THAT draft, which its delete may remove; a copy keeps the rest of the record but
+  // never the list, so a never-sent copy cannot delete images its sent original put in inboxes.
+  if (out.lang_clone && typeof out.lang_clone === 'object' && 'media' in out.lang_clone) {
+    const rest = { ...out.lang_clone };
+    delete rest.media;
+    out.lang_clone = rest;
+  }
   return out;
 };
 

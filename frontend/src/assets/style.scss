@@ -3629,18 +3629,13 @@ section.campaigns {
       border-left: 3px solid $grey-lighter;
     }
 
-    // The row action glyphs are 14.5px on every table (`.main table td.actions a .icon.is-small`). A
-    // single row's AI glyph matches them; the group's inspection strip (its AI glyph and language
-    // toggles) keeps its size.
-    td.actions .inspect-strip a.inspect-btn .icon.is-small {
-      width: 1rem;
-      height: 1rem;
-      font-size: inherit;
-    }
-    // A single row's AI glyph on a dark fill (white ink: passed, running, failed) 1px smaller --
-    // light-on-dark ink reads larger than the same glyph blue on white (the user, 2026-12-09). Not
-    // the strip (its parent is .inspect-strip), not the light tints or blocked's dark ink.
-    td.actions div:not(.inspect-strip) > a.inspect-btn:not(.inspect-disabled):is(.is-passed, .is-running, .is-failed) .icon.is-small {
+    // The row action glyphs are 14.5px on every table (`.main table td.actions a .icon.is-small`).
+    // The AI glyph matches them on a single row AND in a group's inspection strip (the user,
+    // 2026-12-23: the strip's glyph was the strip's 12px text size, smaller than a member row's).
+    // The AI glyph on a dark fill (white ink: passed, running, failed) 1px smaller -- light-on-dark
+    // ink reads larger than the same glyph blue on white (the user, 2026-12-09). Not the light
+    // tints or blocked's dark ink.
+    td.actions a.inspect-btn:not(.inspect-disabled):is(.is-passed, .is-running, .is-failed) .icon.is-small {
       width: 1rem;
       height: 1rem;
       font-size: 1rem;

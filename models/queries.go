@@ -269,6 +269,8 @@ type Queries struct {
 	GetMedia    *sqlx.Stmt `query:"get-media"`
 	QueryMedia  *sqlx.Stmt `query:"query-media"`
 	DeleteMedia *sqlx.Stmt `query:"delete-media"`
+	// Fork (integrations LANGUAGE-CLONE-CLEANUP-SPEC D3).
+	DeleteUnreferencedMedia *sqlx.Stmt `query:"delete-unreferenced-media"`
 	// Fork (dark-mode readiness) -- DARK-MODE-SPEC D4/D5.
 	UpdateMediaMeta *sqlx.Stmt `query:"update-media-meta"`
 	// Fork (media tags) -- MEDIA-TAGS-SPEC 3.3.

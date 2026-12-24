@@ -2178,12 +2178,22 @@ ORDER BY t.tag;
 -- deletes the campaign and records its `delete` row (from_status = the deleted row's status,
 -- to_status NULL), so neither happens without the other. $2 actor_kind, $3 user_id, $4 user_name.
 -- No row returned = no campaign deleted.
+-- Fork (integrations LANGUAGE-CLONE-CLEANUP-SPEC D3) -- `gone` also returns what the delete's cleanup
+-- needs from the deleted row itself (a language version or not, its lang_clone.media, started_at,
+-- sent); each action row is returned joined to them. Still one statement.
 WITH gone AS (
-    DELETE FROM campaigns WHERE id=$1 RETURNING id, name, status
+    DELETE FROM campaigns WHERE id=$1
+    RETURNING id, name, status, (attribs -> 'lang_clone') IS NOT NULL AS lang_clone,
+        (attribs -> 'lang_clone' -> 'media')::TEXT AS clone_media, started_at, sent
+),
+logged AS (
+    INSERT INTO campaign_actions (campaign_id, campaign_name, action, from_status, to_status, actor_kind, user_id, user_name)
+        SELECT id, name, 'delete', status::TEXT, NULL, $2, $3, $4 FROM gone
+        RETURNING *
 )
-INSERT INTO campaign_actions (campaign_id, campaign_name, action, from_status, to_status, actor_kind, user_id, user_name)
-    SELECT id, name, 'delete', status::TEXT, NULL, $2, $3, $4 FROM gone
-    RETURNING *;
+SELECT logged.*, gone.lang_clone AS cleanup_lang_clone, gone.clone_media AS cleanup_media,
+    gone.started_at AS cleanup_started_at, gone.sent AS cleanup_sent
+    FROM logged JOIN gone ON gone.id = logged.campaign_id;
 
 -- name: delete-campaigns
 -- Fork (campaign action log, D3 (d)) -- the bulk delete records one `delete` row per deleted
@@ -2205,11 +2215,18 @@ AND (
 -- Fork (evergreen). The by-query delete is scoped to automations (true) or broadcasts (false).
 -- NULL applies no filter, and an explicit id list is never scoped.
 AND (CARDINALITY($1::INT[]) > 0 OR $5::BOOLEAN IS NULL OR c.evergreen = $5)
-RETURNING c.id, c.name, c.status
+-- Fork (LANGUAGE-CLONE-CLEANUP-SPEC D3) -- the cleanup fields, as delete-campaign.
+RETURNING c.id, c.name, c.status, (c.attribs -> 'lang_clone') IS NOT NULL AS lang_clone,
+    (c.attribs -> 'lang_clone' -> 'media')::TEXT AS clone_media, c.started_at, c.sent
+),
+logged AS (
+    INSERT INTO campaign_actions (campaign_id, campaign_name, action, from_status, to_status, actor_kind, user_id, user_name)
+        SELECT id, name, 'delete', status::TEXT, NULL, $6, $7, $8 FROM gone
+        RETURNING *
 )
-INSERT INTO campaign_actions (campaign_id, campaign_name, action, from_status, to_status, actor_kind, user_id, user_name)
-    SELECT id, name, 'delete', status::TEXT, NULL, $6, $7, $8 FROM gone
-    RETURNING *;
+SELECT logged.*, gone.lang_clone AS cleanup_lang_clone, gone.clone_media AS cleanup_media,
+    gone.started_at AS cleanup_started_at, gone.sent AS cleanup_sent
+    FROM logged JOIN gone ON gone.id = logged.campaign_id;
 
 -- name: register-campaign-view
 WITH view AS (
