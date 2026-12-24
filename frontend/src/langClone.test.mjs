@@ -218,6 +218,10 @@ test('I16: the drafts offered are exactly this trial\'s created drafts, none for
   assert.deepEqual(createdDraftIds(confirmLangs(status)), [900, 901]);
   assert.deepEqual(createdDraftIds(confirmLangs({ ...status, created: [] })), [], 'nothing created yet');
   assert.deepEqual(createdDraftIds(null), []);
+  // S4-1: drafts that existed when the dialog opened are not offered; only the ones made since.
+  assert.deepEqual(createdDraftIds(confirmLangs(status), [900]), [901]);
+  assert.deepEqual(createdDraftIds(confirmLangs(status), [900, 901]), [], 'a reopened dialog offers none');
+  assert.deepEqual(createdDraftIds(confirmLangs(status), null), [900, 901]);
 });
 
 test('I17: the button shows only on the report step, with AI-Inspect on, not creating, and a draft', () => {

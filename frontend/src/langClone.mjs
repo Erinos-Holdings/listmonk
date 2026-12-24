@@ -202,10 +202,14 @@ export function confirmLangs(status) {
 
 // Integrations LANGUAGE-CLONE-CLEANUP-SPEC D6 -- the drafts "Close & Inspect drafts" offers: exactly
 // this trial's created drafts (confirmLangs rows carrying a campaignId), never the English source;
-// none for a failed or uncreated language.
-export function createdDraftIds(rows) {
+// none for a failed or uncreated language. `seen` (stage 4 S4-1) is the ids that already existed when
+// this opening of the dialog first read the job: they are left out, so the button offers only drafts
+// created in THIS opening -- an id the page does not show is then really new (never an inspected
+// draft filtered off the page, never a draft deleted since).
+export function createdDraftIds(rows, seen = []) {
+  const old = new Set(Array.isArray(seen) ? seen : []);
   return (Array.isArray(rows) ? rows : []).filter((r) => r && Number.isInteger(r.campaignId) && r.campaignId > 0)
-    .map((r) => r.campaignId);
+    .map((r) => r.campaignId).filter((id) => !old.has(id));
 }
 
 // D6 -- the button shows when the trial result step is showing, AI-Inspect is on, the job is not

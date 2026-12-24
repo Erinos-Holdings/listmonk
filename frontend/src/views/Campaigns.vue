@@ -1436,7 +1436,9 @@ export default Vue.extend({
         }
         // Never the English source: only the ids the dialog offers (this trial's drafts). A new
         // language version is a draft of its English campaign's type.
-        plan.push({ c: { id, status: 'draft', type: (src && src.type) || 'regular' }, decision: 'start' });
+        // Stage 4 S4-1: one whose start this page already posted (a second click) opens, never starts.
+        const decision = overlayRunning(this.inspectOverlay[id]) ? 'open' : 'start';
+        plan.push({ c: { id, status: 'draft', type: (src && src.type) || 'regular' }, decision });
       });
       let blocked = 0;
       plan.forEach(({ c, decision }) => {
@@ -1467,7 +1469,7 @@ export default Vue.extend({
       if (!row || !drafts) {
         return;
       }
-      await this.getCampaigns();
+      await this.refreshCampaigns();
       if (!this.groupMode) {
         return;
       }

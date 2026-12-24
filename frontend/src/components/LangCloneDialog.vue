@@ -354,6 +354,9 @@ export default Vue.extend({
       activeLang: null,
       pollID: null,
       seq: 0,
+      // The draft ids the job already held when this opening first read it (stage 4 S4-1):
+      // "Close & Inspect drafts" offers only the drafts created since.
+      seenDraftIds: [],
     };
   },
 
@@ -408,7 +411,7 @@ export default Vue.extend({
 
     // Integrations LANGUAGE-CLONE-CLEANUP-SPEC D6 -- this trial's created drafts, and the button's rule.
     draftIds() {
-      return createdDraftIds(this.confirmRows);
+      return createdDraftIds(this.confirmRows, this.seenDraftIds);
     },
 
     closeInspectShown() {
@@ -492,6 +495,7 @@ export default Vue.extend({
         }
       }
       this.applyStatus();
+      this.seenDraftIds = createdDraftIds(this.confirmRows);
       if (this.step === 'choose') {
         await this.readCheck();
       }
